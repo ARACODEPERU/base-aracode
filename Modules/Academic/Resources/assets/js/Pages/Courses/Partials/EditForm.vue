@@ -51,6 +51,9 @@ const form = useForm({
     description: props.course.description,
     usine: props.course.usine || '',
     course_date: props.course.course_year+'-'+props.course.course_month+'-'+props.course.course_day,
+    // Datos de calendario que muestra la ficha de negociacion.
+    course_end_date: props.course.course_end_date || null,
+    sessions_count: props.course.sessions_count ?? null,
     category_id: props.course.category_id,
     image: null,
     image_preview: getImage(props.course.image),
@@ -202,6 +205,25 @@ const handleImageCompressed = (file) => {
 
                 />
                 <InputError :message="form.errors.course_date" class="mt-2" />
+            </div>
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel for="course_end_date" value="Fecha Fin" />
+                <TextInput
+                    id="course_end_date"
+                    v-model="form.course_end_date"
+                    type="date"
+                />
+                <InputError :message="form.errors.course_end_date" class="mt-2" />
+            </div>
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel for="sessions_count" value="N.° de sesiones en vivo" />
+                <TextInput
+                    id="sessions_count"
+                    v-model="form.sessions_count"
+                    type="number"
+                    min="0"
+                />
+                <InputError :message="form.errors.sessions_count" class="mt-2" />
             </div>
             <div class="col-span-6 sm:col-span-3 ">
                 <InputLabel for="price" value="Precio *" />

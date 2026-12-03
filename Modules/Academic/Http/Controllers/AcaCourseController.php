@@ -156,6 +156,9 @@ class AcaCourseController extends Controller
             [
                 'description' => 'required',
                 'course_date' => 'required',
+                // Datos de calendario que usa la ficha de negociacion: son opcionales.
+                'course_end_date' => 'nullable|date|after_or_equal:course_date',
+                'sessions_count' => 'nullable|integer|min:0|max:32767',
                 'category_id' => 'required',
                 'image' => 'required',
                 'modality_id' => 'required',
@@ -173,6 +176,8 @@ class AcaCourseController extends Controller
             'course_day' => date('d', $timestamp),
             'course_month' => date('m', $timestamp),
             'course_year' => date('Y', $timestamp),
+            'course_end_date' => $request->filled('course_end_date') ? $request->get('course_end_date') : null,
+            'sessions_count' => $request->filled('sessions_count') ? (int) $request->get('sessions_count') : null,
             'category_id' => $request->get('category_id'),
             'modality_id' => $request->get('modality_id'),
             'type_description' => $request->get('type_description'),
@@ -281,6 +286,9 @@ class AcaCourseController extends Controller
             [
                 'description' => 'required',
                 'course_date' => 'required',
+                // Datos de calendario que usa la ficha de negociacion: son opcionales.
+                'course_end_date' => 'nullable|date|after_or_equal:course_date',
+                'sessions_count' => 'nullable|integer|min:0|max:32767',
                 'category_id' => 'required',
                 'modality_id' => 'required',
                 'type_description' => 'required',
@@ -298,6 +306,8 @@ class AcaCourseController extends Controller
         $course->course_day = date('d', $timestamp);
         $course->course_month = date('m', $timestamp);
         $course->course_year = date('Y', $timestamp);
+        $course->course_end_date = $request->filled('course_end_date') ? $request->get('course_end_date') : null;
+        $course->sessions_count = $request->filled('sessions_count') ? (int) $request->get('sessions_count') : null;
         $course->category_id = $request->get('category_id');
         $course->modality_id = $request->get('modality_id');
         $course->type_description = $request->get('type_description');

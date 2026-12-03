@@ -25,6 +25,9 @@ class AcaCourse extends Model
         'course_day',
         'course_month',
         'course_year',
+        // Fecha de fin y numero de sesiones en vivo: los usa la ficha de negociacion.
+        'course_end_date',
+        'sessions_count',
         'category_id',
         'image',
         'modality_id',
@@ -42,6 +45,8 @@ class AcaCourse extends Model
 
     protected $casts = [
         'round_grades' => 'boolean',
+        'course_end_date' => 'date:Y-m-d',
+        'sessions_count' => 'integer',
     ];
 
     protected static function boot()

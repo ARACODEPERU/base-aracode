@@ -22,8 +22,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Modules\Academic\Entities\AcaCourse;
 use Modules\Commercial\Entities\CommercialNegotiation;
 use Modules\Commercial\Entities\CommercialNegotiationInvoice;
+use Modules\Commercial\Support\BaseTexts;
 use Modules\Commercial\Support\CommercialLegalLinks;
 use Modules\Commercial\Support\NegotiationConfirmedRecipients;
 
@@ -80,6 +82,10 @@ class CommercialNegotiationPublicController extends Controller
             // Enlaces legales que el cliente debe aceptar: se configuran en
             // Comercial > Configuracion y aqui llegan ya como URL utilizable.
             'legalLinks' => CommercialLegalLinks::all(),
+            // Datos del curso asociado (inicio, fin, sesiones y brochure) para el
+            // bloque de fechas, y los textos base editables en Configuraciones.
+            'course_details' => $this->courseDetails($negotiation),
+            'base_texts' => BaseTexts::forNegotiation(),
         ]);
     }
 
@@ -710,6 +716,51 @@ class CommercialNegotiationPublicController extends Controller
                     'tiene_enlace_pago' => (bool) $cb->has_payment_link,
                 ])
                 ->values(),
+        ];
+    }
+
+    /**
+     * Datos del curso asociado a la negociacion para el bloque de fechas de la
+     * ficha. Si la negociacion no trae un curso (una suscripcion, por ejemplo)
+     * devuelve null y la ficha no muestra el bloque D.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function courseDetails(CommercialNegotiation $negotiation): ?array
+    {
+        $item = $negotiation->items->firstWhere('item_type', 'course');
+
+        if (! $item) {
+            return null;
+        }
+
+        $course = AcaCourse::with('brochure')->find($item->item_id);
+
+        if (! $course) {
+            return null;
+        }
+
+        $inicio = null;
+
+        if (filled($course->course_year) && filled($course->course_month) && filled($course->course_day)) {
+            try {
+                $inicio = \Carbon\Carbon::createFromDate(
+                    (int) $course->course_year,
+                    (int) $course->course_month,
+                    (int) $course->course_day
+                )->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y');
+            } catch (\Throwable) {
+                $inicio = null;
+            }
+        }
+
+        return [
+            'inicio' => $inicio,
+            'fin' => $course->course_end_date
+                ? $course->course_end_date->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y')
+                : null,
+            'sesiones' => $course->sessions_count !== null ? (int) $course->sessions_count : null,
+            'brochure_url' => filled($course->brochure?->path_file) ? $course->brochure->path_file : null,
         ];
     }
 

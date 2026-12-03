@@ -9,7 +9,8 @@ import {
     faUser,
     faDna,
     faClock,
-    faBell
+    faBell,
+    faFileLines
 } from "@fortawesome/free-solid-svg-icons";
 
 const menuConfig = {
@@ -88,6 +89,13 @@ const menuConfig = {
             text: "Errores",
             icom: faBug,
             permissions: "conf_errores",
+        },
+        {
+            route: route("security_base_texts"),
+            status: false,
+            text: "Textos base",
+            icom: faFileLines,
+            permissions: "conf_textos",
         },
 
     ],
