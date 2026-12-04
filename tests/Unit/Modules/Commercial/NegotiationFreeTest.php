@@ -21,6 +21,9 @@ use Modules\Commercial\Entities\CommercialNegotiation;
 use Modules\Commercial\Entities\CommercialNegotiationItem;
 use Modules\Commercial\Http\Controllers\CommercialNegotiationProcessController;
 use Modules\Commercial\Support\NegotiationWebhookPayload;
+use Modules\Security\Entities\SecurityBaseText;
+use Modules\Security\Entities\SecurityBaseTextCourse;
+use Modules\Security\Entities\SecurityBaseTextOption;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -65,6 +68,10 @@ class NegotiationFreeTest extends TestCase
         'Modules/Commercial/Database/Migrations/2026_09_15_000002_add_boleta_third_party_to_commercial_negotiation_invoices_table.php',
         // La confirmacion del cliente guarda el banco de origen de la transferencia.
         'Modules/Commercial/Database/Migrations/2026_11_14_000003_add_bank_transfer_fields_to_commercial_negotiations_table.php',
+        // La constancia de aceptacion guarda la version vigente del documento legal
+        // del CMS, asi que la tabla de documentos existe tambien en la prueba.
+        'Modules/CMS/Database/Migrations/2026_12_02_000001_create_cms_legal_documents_table.php',
+        'Modules/CMS/Database/Migrations/2026_12_02_000003_add_sections_to_cms_legal_documents_table.php',
     ];
 
     protected function setUp(): void
@@ -80,7 +87,7 @@ class NegotiationFreeTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['aca_student_subscriptions', 'aca_subscription_types', 'aca_cap_registrations', 'aca_courses', 'identity_document_type', 'parameters'] as $table) {
+        foreach (['aca_student_subscriptions', 'aca_subscription_types', 'aca_cap_registrations', 'aca_courses', 'identity_document_type', 'cms_legal_documents', 'security_base_text_courses', 'security_base_texts', 'security_base_text_options', 'parameters'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -710,6 +717,56 @@ class NegotiationFreeTest extends TestCase
             'sunat_code' => '01',
             'number_characters' => 8,
         ]);
+
+        // Casillas legales del bloque F: el alta del cliente exige las tres
+        // aceptaciones, asi que el envio valida contra esta tabla. Se crea con sus
+        // tres filas de fabrica, como la migracion del bloque.
+        Schema::dropIfExists('security_base_text_options');
+
+        Schema::create('security_base_text_options', function (Blueprint $table) {
+            $table->id();
+            $table->string('key', 30)->unique();
+            $table->string('label', 255)->nullable();
+            $table->string('url', 500)->nullable();
+            $table->string('legal_type', 40)->nullable();
+            $table->boolean('visible')->default(true);
+            $table->timestamps();
+        });
+
+        foreach (SecurityBaseTextOption::defaultRows() as $row) {
+            SecurityBaseTextOption::query()->create($row);
+        }
+
+        // Bloques de Textos base: el bloque F guarda el permiso para configurar
+        // sus casillas por curso y cada bloque su visible maestro.
+        Schema::dropIfExists('security_base_texts');
+
+        Schema::create('security_base_texts', function (Blueprint $table) {
+            $table->id();
+            $table->string('code', 1)->unique();
+            $table->string('name', 120)->nullable();
+            $table->string('place', 255)->nullable();
+            $table->longText('body')->nullable();
+            $table->boolean('visible')->default(true);
+            $table->boolean('allow_course_config')->default(true);
+            $table->timestamps();
+        });
+
+        foreach (SecurityBaseText::defaultRows() as $row) {
+            SecurityBaseText::query()->create($row);
+        }
+
+        // Visibilidad de los bloques por curso (vacia: todo sigue visible).
+        Schema::dropIfExists('security_base_text_courses');
+
+        Schema::create('security_base_text_courses', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('course_id')->index();
+            $table->string('key', 30);
+            $table->boolean('visible')->default(true);
+            $table->timestamps();
+            $table->unique(['course_id', 'key']);
+        });
 
         // Parametros del sistema: de aqui salen los enlaces legales (PN00002-PN00004)
         // que el alta publica deja como constancia de aceptacion.

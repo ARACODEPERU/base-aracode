@@ -401,11 +401,35 @@ class OnliItemController extends Controller
         $items = OnliItem::join('aca_courses', 'onli_items.item_id', '=', 'aca_courses.id')
         ->leftJoin('aca_teachers', 'aca_teachers.id', '=', 'aca_courses.teacher_id')
         ->leftJoin('people', 'people.id', '=', 'aca_teachers.person_id')
-        ->leftJoin('users', 'users.person_id', '=', 'people.id')
-        ->leftJoin('aca_course_landings', 'aca_course_landings.course_id', '=', 'aca_courses.id')
+        // Un solo usuario y una sola landing por persona/curso. Sin estas
+        // subconsultas el join repetía el ítem (dos usuarios del mismo
+        // docente o varias landings) y el carrito sumaba el precio dos veces.
+        ->leftJoinSub(
+            DB::table('users')
+                ->select('person_id', DB::raw('MIN(id) as id'))
+                ->whereNotNull('person_id')
+                ->groupBy('person_id'),
+            'user_pick',
+            'user_pick.person_id',
+            '=',
+            'people.id'
+        )
+        ->leftJoin('users', 'users.id', '=', 'user_pick.id')
+        ->leftJoinSub(
+            DB::table('aca_course_landings')
+                ->select('course_id', DB::raw('MAX(id) as id'))
+                ->groupBy('course_id'),
+            'landing_pick',
+            'landing_pick.course_id',
+            '=',
+            'aca_courses.id'
+        )
+        ->leftJoin('aca_course_landings', 'aca_course_landings.id', '=', 'landing_pick.id')
         ->whereIn('onli_items.id', $ids)
         ->select(
             'onli_items.id as id',
+            // Curso del ítem: con él se resuelven las casillas legales por curso.
+            'onli_items.item_id as item_id',
             'onli_items.name as name',
             'onli_items.image as image',
             'onli_items.price as price',
@@ -426,8 +450,21 @@ class OnliItemController extends Controller
         // Verificar si se encontró el ítem
         if (count($items) > 0) {
 
+            // Todos los ítems del carrito son cursos (la consulta une aca_courses),
+            // así que el curso de cada uno es su item_id. El carrito muestra las
+            // casillas legales que al menos uno de sus cursos pide (unión) y oculta
+            // las que todos sus cursos tienen apagadas, siempre bajo Textos base.
+            $courseIds = $items->pluck('item_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
             return response()->json([
-                'items' => $items
+                'items' => $items,
+                'legal_checks' => \Modules\Commercial\Support\LegalChecks::options($courseIds),
+                'legal_fields' => array_keys(\Modules\Commercial\Support\LegalChecks::rules($courseIds)),
             ]);
         } else {
             return response()->json(['error' => 'Ítem no encontrado'], 404);

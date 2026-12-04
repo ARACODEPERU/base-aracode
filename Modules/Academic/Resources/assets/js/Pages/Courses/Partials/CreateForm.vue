@@ -10,6 +10,7 @@ import Keypad from '@/Components/Keypad.vue';
 import Swal2 from 'sweetalert2';
 import { ref, watch } from 'vue';
 import ImageCompressorjs from '@/Components/ImageCompressorjs.vue';
+import BaseTextVisibility from './BaseTextVisibility.vue';
 
 const props = defineProps({
     modalities: {
@@ -31,8 +32,20 @@ const props = defineProps({
     P000018: {
         type: Boolean,
         default: false,
+    },
+    // Visibilidad de los textos base en el curso: qué bloques se pueden
+    // configurar y el valor por defecto de cada uno.
+    base_text_settings: {
+        type: Object,
+        default: () => ({}),
     }
 });
+
+// En el alta todo arranca visible; el curso puede apagar cada bloque permitido.
+const baseTextsInitial = Object.fromEntries([
+    ...(props.base_text_settings.blocks ?? []).map((block) => [block.code, block.value !== false]),
+    ...(props.base_text_settings.options ?? []).map((option) => [option.key, option.value !== false]),
+]);
 
 const form = useForm({
     status: true,
@@ -54,7 +67,9 @@ const form = useForm({
     discount: 0,
     discount_applies: '02',
     auto_certificate: false,
-    round_grades: false
+    round_grades: false,
+    // Visibilidad de los textos base en este curso.
+    base_texts: baseTextsInitial
 });
 
 // image_preview solo alimenta la vista previa local: se enviaba tambien al
@@ -315,6 +330,11 @@ const handleImageCompressed = (file) => {
                     </div>
                 </div>
             </div>
+
+            <BaseTextVisibility
+                v-model="form.base_texts"
+                :settings="base_text_settings"
+            />
         </template>
 
         <template #actions>

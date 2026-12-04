@@ -23,6 +23,11 @@ const props = defineProps({
     P000018: {
         type: Boolean,
         default: false,
+    },
+    // Visibilidad de los textos base: en el alta todo arranca visible.
+    base_text_settings: {
+        type: Object,
+        default: () => ({}),
     }
 });
 
@@ -43,6 +48,7 @@ const props = defineProps({
                 :types="types"
                 :sectors="sectors"
                 :P000018="P000018"
+                :base_text_settings="base_text_settings"
             />
         </div>
     </AppLayout>

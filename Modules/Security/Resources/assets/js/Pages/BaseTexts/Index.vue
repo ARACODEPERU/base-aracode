@@ -22,10 +22,26 @@ const props = defineProps({
 // propio formulario con texto, enlace y visibilidad.
 const textBlocks = computed(() => props.blocks.filter((block) => block.code !== "F"));
 
-// Cada bloque tiene su propio formulario: se guarda uno sin tocar los demas.
+// El check del bloque F decide si sus casillas se pueden configurar por curso.
+const fBlock = computed(() => props.blocks.find((block) => block.code === "F") ?? null);
+
+// Cada bloque tiene su propio formulario: se guarda uno sin tocar los demás. Además
+// del texto lleva la visibilidad maestra y el permiso para configurarlo por curso.
 const forms = Object.fromEntries(
-    textBlocks.value.map((block) => [block.code, useForm({ body: block.body ?? "" })])
+    textBlocks.value.map((block) => [
+        block.code,
+        useForm({
+            body: block.body ?? "",
+            visible: Boolean(block.visible),
+            allow_course_config: Boolean(block.allow_course_config),
+        }),
+    ])
 );
+
+// Permiso del bloque F: gobierna sus tres casillas legales.
+const fForm = useForm({
+    allow_course_config: Boolean(fBlock.value?.allow_course_config ?? true),
+});
 
 // Cada casilla del bloque F se guarda por separado: texto, enlace y visibilidad.
 const optionForms = Object.fromEntries(
@@ -61,6 +77,24 @@ const save = (block) => {
             window.alertaSistema(
                 "No se pudo guardar",
                 "Revisa el texto: no debe superar los 10.000 caracteres.",
+                "error"
+            );
+        },
+    });
+};
+
+const saveF = () => {
+    if (fForm.processing) return;
+
+    fForm.put(route("security_base_texts_update", "F"), {
+        preserveScroll: true,
+        onSuccess: () => {
+            window.alertaSistema("Casillas guardadas", "Se guardó la configuración del bloque F.", "success");
+        },
+        onError: () => {
+            window.alertaSistema(
+                "No se pudo guardar",
+                "Revisa la configuración del bloque F.",
                 "error"
             );
         },
@@ -108,6 +142,21 @@ const saveOption = (option) => {
                     negociación y el carrito. El bloque F son las casillas legales de la ficha. Cada bloque se
                     guarda por separado; si un texto queda vacío no se muestra en la pantalla que lo usa.
                 </p>
+                <div class="mt-3 rounded-md bg-primary/5 p-3 text-xs text-gray-600 dark:text-gray-300">
+                    <p class="font-semibold">Cómo manda la visibilidad</p>
+                    <p class="mt-1">
+                        1. <strong>Visible en la web</strong>: si está desmarcado, el bloque no se ve en ningún
+                        lado, aunque un curso lo tenga activo.
+                    </p>
+                    <p class="mt-1">
+                        2. <strong>Permitir configurar en el curso</strong>: si está desmarcado, el bloque se ve
+                        en todos los cursos y el check del curso se ignora.
+                    </p>
+                    <p class="mt-1">
+                        3. En el curso, <strong>Visible en este curso</strong> manda solo si el permiso anterior
+                        está marcado.
+                    </p>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
@@ -124,6 +173,39 @@ const saveOption = (option) => {
                         <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                             Bloque {{ block.code }}
                         </span>
+                    </div>
+
+                    <div class="mb-3 space-y-2 rounded-md border border-gray-200 p-3 dark:border-gray-700">
+                        <label
+                            :for="`visible-${block.code}`"
+                            class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >
+                            <input
+                                :id="`visible-${block.code}`"
+                                v-model="forms[block.code].visible"
+                                type="checkbox"
+                                class="form-checkbox text-primary"
+                            />
+                            Visible en la web
+                        </label>
+                        <label
+                            :for="`allow-${block.code}`"
+                            class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >
+                            <input
+                                :id="`allow-${block.code}`"
+                                v-model="forms[block.code].allow_course_config"
+                                type="checkbox"
+                                class="form-checkbox text-primary"
+                            />
+                            Permitir configurar en el curso
+                        </label>
+                        <p v-if="! forms[block.code].visible" class="text-xs font-medium text-warning">
+                            Oculto: no se muestra en ninguna pantalla ni en ningún curso.
+                        </p>
+                        <p v-else-if="! forms[block.code].allow_course_config" class="text-xs text-gray-500 dark:text-gray-400">
+                            Se muestra en todos los cursos: el check del curso no se toma en cuenta.
+                        </p>
                     </div>
 
                     <p
@@ -156,7 +238,7 @@ const saveOption = (option) => {
                     </details>
 
                     <p v-if="! bodyOf(block)" class="mt-2 text-xs font-medium text-warning">
-                        Sin texto: este bloque no se muestra en la negociación.
+                        Sin texto: este bloque no se muestra en ninguna pantalla.
                     </p>
 
                     <div class="mt-4 flex justify-end">
@@ -175,16 +257,48 @@ const saveOption = (option) => {
 
                 <!-- Bloque F: casillas legales que el cliente marca en la ficha -->
                 <div class="panel flex flex-col p-5 xl:col-span-2">
-                    <div class="mb-4">
-                        <h3 class="text-base font-semibold text-gray-800 dark:text-white">
-                            Bloque F · Casillas
-                        </h3>
-                        <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">
-                            Son las casillas que el cliente marca en la ficha de negociación. El texto entre
-                            corchetes se enlaza al documento; si una casilla no está marcada como visible no se
-                            muestra en la web.
-                        </p>
+                    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-800 dark:text-white">
+                                Bloque F · Casillas
+                            </h3>
+                            <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">
+                                Son las casillas que el cliente marca en la ficha de negociación. El texto entre
+                                corchetes se enlaza al documento; si una casilla no está visible no se muestra en
+                                la web.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <label
+                                v-if="fBlock"
+                                for="allow-F"
+                                class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+                            >
+                                <input
+                                    id="allow-F"
+                                    v-model="fForm.allow_course_config"
+                                    type="checkbox"
+                                    class="form-checkbox text-primary"
+                                />
+                                Permitir configurar en el curso
+                            </label>
+                            <button
+                                v-if="fBlock"
+                                type="button"
+                                class="btn btn-primary btn-sm"
+                                :class="{ 'opacity-50': fForm.processing }"
+                                :disabled="fForm.processing"
+                                @click="saveF"
+                            >
+                                <FontAwesomeIcon :icon="faFloppyDisk" class="mr-2 h-4 w-4" />
+                                Guardar permiso
+                            </button>
+                        </div>
                     </div>
+
+                    <p v-if="fBlock && ! fForm.allow_course_config" class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+                        Las tres casillas se muestran en todos los cursos: el check del curso no se toma en cuenta.
+                    </p>
 
                     <div class="space-y-4">
                         <div

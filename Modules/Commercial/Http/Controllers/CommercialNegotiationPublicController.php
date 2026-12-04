@@ -26,9 +26,8 @@ use Modules\Academic\Entities\AcaCourse;
 use Modules\Commercial\Entities\CommercialNegotiation;
 use Modules\Commercial\Entities\CommercialNegotiationInvoice;
 use Modules\Commercial\Support\BaseTexts;
-use Modules\Commercial\Support\CommercialLegalLinks;
 use Modules\Commercial\Support\LegalAcceptance;
-use Modules\Security\Entities\SecurityBaseTextOption;
+use Modules\Commercial\Support\LegalChecks;
 use Modules\Commercial\Support\NegotiationConfirmedRecipients;
 
 class CommercialNegotiationPublicController extends Controller
@@ -83,18 +82,26 @@ class CommercialNegotiationPublicController extends Controller
             'bankAccounts' => BankAccount::with('bank')->where('status', 1)->get(),
             // Casillas legales visibles, editadas en Configuraciones > Textos base
             // (bloque F): llegan con su texto, su enlace ya resuelto y en el orden
-            // en que se muestran en la ficha.
-            'legal_checks' => $this->legalChecks(),
+            // en que se muestran en la ficha, filtradas por el curso cuando la
+            // negociacion es de un unico curso.
+            'legal_checks' => $this->legalChecks($this->negotiationCourseIds($negotiation)),
             // Datos del curso asociado (inicio, fin, sesiones y brochure) para el
             // bloque de fechas, y los textos base editables en Configuraciones.
             'course_details' => $this->courseDetails($negotiation),
-            'base_texts' => BaseTexts::forNegotiation(),
+            // Visibilidad por curso: la ficha solo respeta el check del curso cuando
+            // la negociacion es de un unico curso. Con dos o mas cursos manda la
+            // configuracion de Textos base.
+            'base_texts' => BaseTexts::forNegotiation($this->negotiationCourseIds($negotiation)),
         ]);
     }
 
     public function store(Request $request, $token)
     {
         $negotiation = CommercialNegotiation::where('token', $token)->firstOrFail();
+
+        // Visibilidad por curso: un solo curso respeta su check; con dos o mas
+        // cursos manda Textos base.
+        $courseIds = $this->negotiationCourseIds($negotiation);
 
         // Enlace vencido: se marca como "No hubo respuesta" y se bloquea el envio.
         if ($negotiation->status === 'pendiente'
@@ -175,7 +182,7 @@ class CommercialNegotiationPublicController extends Controller
 
         // Casillas legales: solo se exigen las visibles en la ficha. Una casilla
         // que el negocio oculto no llega al formulario y por eso no se pide.
-        $request->validate($this->legalRules());
+        $request->validate($this->legalRules($courseIds));
 
         $isRuc = (string) $data['document_type_id'] === '6';
 
@@ -300,7 +307,7 @@ class CommercialNegotiationPublicController extends Controller
                     'legal_accepted' => LegalAcceptance::record($request, [
                         'declared_location' => $locationPayload['ubigeo_description'] ?? null,
                         'declared_country' => $isForeignLocation ? $foreignCountry : 'Perú',
-                    ]),
+                    ], $courseIds),
                 ]),
                 'voucher_path' => $voucherPath ?: $negotiation->voucher_path,
                 // La fecha de emision del comprobante por defecto es la fecha en que el
@@ -636,35 +643,46 @@ class CommercialNegotiationPublicController extends Controller
 
     /**
      * Casillas legales visibles en la ficha, con su enlace ya resuelto a URL.
+     * El carrito usa el mismo helper para pintar el bloque «Antes de pagar».
      *
+     * @param  array<int, int|string>  $courseIds
      * @return array<int, array<string, mixed>>
      */
-    private function legalChecks(): array
+    private function legalChecks(array $courseIds = []): array
     {
-        $links = CommercialLegalLinks::all();
-
-        return collect(SecurityBaseTextOption::forNegotiation())
-            ->map(fn (array $check) => array_merge($check, [
-                'url' => $links[$check['key']] ?? $check['url'],
-            ]))
-            ->values()
-            ->all();
+        return LegalChecks::options($courseIds);
     }
 
     /**
      * Reglas de las aceptaciones legales: solo las casillas visibles en la ficha.
      *
+     * @param  array<int, int|string>  $courseIds
      * @return array<string, array<int, string>>
      */
-    private function legalRules(): array
+    private function legalRules(array $courseIds = []): array
     {
-        $rules = [];
+        return LegalChecks::rules($courseIds);
+    }
 
-        foreach ($this->legalChecks() as $check) {
-            $rules[$check['field']] = ['required', 'accepted'];
-        }
+    /**
+     * Cursos asociados a la negociacion. La ficha respeta el check del curso
+     * solo cuando hay exactamente un curso; con dos o mas (o ninguno) devuelve
+     * la lista vacia y manda solo la configuracion de Textos base.
+     *
+     * @return array<int, int>
+     */
+    private function negotiationCourseIds(CommercialNegotiation $negotiation): array
+    {
+        $courseIds = $negotiation->items
+            ->where('item_type', 'course')
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
 
-        return $rules;
+        return count($courseIds) === 1 ? $courseIds : [];
     }
 
     /**

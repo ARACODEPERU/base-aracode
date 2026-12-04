@@ -16,6 +16,13 @@ use Illuminate\Database\Eloquent\Model;
  * separado en la pantalla de Textos base. Cada casilla puede apuntar a un tipo
  * de documento legal del CMS: de ahí sale la versión que se guarda cuando el
  * cliente acepta.
+ *
+ * Visibilidad, en este orden:
+ *  1. `visible` de la casilla: si está apagado, no se ve en ningún lado.
+ *  2. `allow_course_config` del bloque F: si está apagado, las tres casillas se
+ *     ven en todos los cursos y el check del curso se ignora.
+ *  3. La fila del curso (SecurityBaseTextCourse) manda solo si el permiso
+ *     anterior está marcado; sin fila, la casilla se muestra.
  */
 class SecurityBaseTextOption extends Model
 {
@@ -124,17 +131,29 @@ class SecurityBaseTextOption extends Model
     }
 
     /**
-     * Casillas que se muestran en la ficha: visibles y con texto. Las ocultas no
-     * llegan al formulario y por eso tampoco se exigen al enviar.
+     * Casillas que un curso muestra en la ficha: visibles, con texto y, si el
+     * bloque F permite configurarlo, con el check del curso en la unión de sus
+     * cursos (basta que uno la muestre; sin fila se muestra).
      *
+     * @param  array<int, int|string>  $courseIds
      * @return array<int, array<string, mixed>>
      */
-    public static function forNegotiation(): array
+    public static function forNegotiation(array $courseIds = []): array
     {
+        $courseIds = array_values(array_unique(array_filter(
+            array_map('intval', $courseIds),
+            fn (int $id) => $id > 0
+        )));
+
+        $filterByCourse = $courseIds !== [] && self::fBlockAllowsCourseConfig();
+        $hidden = $filterByCourse ? self::hiddenKeys($courseIds) : [];
+
         return self::ordered()
-            // getAttribute: dentro de la clase, $option->visible leería la propiedad
-            // protegida del modelo ($visible de Eloquent) en vez del atributo.
+            // getAttribute: dentro de la clase, $option->visible leería la
+            // propiedad protegida del modelo ($visible de Eloquent) en vez del
+            // atributo.
             ->filter(fn (self $option) => (bool) $option->getAttribute('visible') && trim((string) $option->label) !== '')
+            ->reject(fn (self $option) => isset($hidden[$option->key]))
             ->map(fn (self $option) => [
                 'key' => $option->key,
                 'field' => self::field($option->key),
@@ -144,5 +163,38 @@ class SecurityBaseTextOption extends Model
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Claves ocultas para todos los cursos de la lista: las que tienen fila en
+     * alguno de los cursos y ninguna fila marcada (unión).
+     *
+     * @param  array<int, int>  $courseIds
+     * @return array<string, bool>
+     */
+    private static function hiddenKeys(array $courseIds): array
+    {
+        $hidden = [];
+
+        foreach (SecurityBaseTextCourse::query()->whereIn('course_id', $courseIds)->get() as $row) {
+            $hidden[$row->key] = isset($hidden[$row->key]) ? $hidden[$row->key] : true;
+
+            if ((bool) $row->getAttribute('visible')) {
+                $hidden[$row->key] = false;
+            }
+        }
+
+        return array_filter($hidden, fn (bool $isHidden) => $isHidden);
+    }
+
+    /**
+     * Permiso del bloque F en Textos base. Si está apagado, el check del curso
+     * no aplica y las casillas se ven en todos los cursos.
+     */
+    private static function fBlockAllowsCourseConfig(): bool
+    {
+        $allow = SecurityBaseText::query()->where('code', 'F')->value('allow_course_config');
+
+        return $allow === null ? true : (bool) $allow;
     }
 }

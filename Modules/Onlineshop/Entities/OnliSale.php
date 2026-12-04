@@ -28,6 +28,7 @@ class OnliSale extends Model
         'response_id',
         'response_date_approved',
         'response_payer',
+        'legal_accepted',
         'response_payment_method_id',
         'response_credit_card',
         'response_refunds',
@@ -36,6 +37,15 @@ class OnliSale extends Model
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
         'fbclid', 'gclid', 'referer', 'landing_url', 'traffic_source',
         'currency', 'exchange_rate'
+    ];
+
+    /**
+     * Constancia de las aceptaciones legales del carrito (misma forma que
+     * client_data.legal_accepted de la ficha de negociación): se guarda como
+     * JSON y se lee como arreglo.
+     */
+    protected $casts = [
+        'legal_accepted' => 'array',
     ];
 
     protected static function newFactory()

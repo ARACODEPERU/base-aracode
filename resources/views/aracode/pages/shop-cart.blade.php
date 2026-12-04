@@ -196,30 +196,28 @@
                                             </div>
                                         </div>
                                         </div>
-                                        {{-- Consentimiento del titular: se pide aqui, antes de que
-                                             salga cualquier dato personal (el telefono alimenta la
-                                             recuperacion de carritos y los datos de facturacion se
-                                             envian al finalizar). El servidor tambien lo valida. --}}
-                                        <div class="flex items-start gap-3 mb-3">
-                                            <input type="checkbox" id="acepto" name="acepto" value="1" required class="mt-1">
-                                            <label for="acepto" class="text-sm text-ara-slate-500">
-                                                He leído y acepto los
-                                                <a href="{{ route('terminos_condiciones') }}" target="_blank" rel="noopener" class="text-ara-blue hover:underline">Términos y Condiciones</a>
-                                                y la
-                                                <a href="{{ route('politica_privacidad') }}" target="_blank" rel="noopener" class="text-ara-blue hover:underline">Política de Privacidad</a>,
-                                                y autorizo el tratamiento de mis datos para completar esta compra. *
-                                            </label>
-                                        </div>
+                                        {{-- Aceptaciones legales del bloque F: mismos textos, misma
+                                             fuente (Textos base) y misma constancia que la ficha
+                                             de negociación. El script mueve el bloque justo encima
+                                             del botón de pago del Brick y el pago queda
+                                             bloqueado hasta marcar las tres casillas (el servidor
+                                             también las exige antes de cobrar). --}}
                                         <div id="cardPaymentBrick_container"></div>
-                                        <div class="secure-payment-note">
-                                            <span class="secure-payment-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" role="img" focusable="false" xmlns="http://www.w3.org/2000/svg">
-                                                    <path opacity="0.5" d="M2 16C2 13.1716 2 11.7574 2.87868 10.8787C3.75736 10 5.17157 10 8 10H16C18.8284 10 20.2426 10 21.1213 10.8787C22 11.7574 22 13.1716 22 16C22 18.8284 22 20.2426 21.1213 21.1213C20.2426 22 18.8284 22 16 22H8C5.17157 22 3.75736 22 2.87868 21.1213C2 20.2426 2 18.8284 2 16Z" fill="#1C274C"/>
-                                                    <path d="M12.75 14C12.75 13.5858 12.4142 13.25 12 13.25C11.5858 13.25 11.25 13.5858 11.25 14V18C11.25 18.4142 11.5858 18.75 12 18.75C12.4142 18.75 12.75 18.4142 12.75 18V14Z" fill="#1C274C"/>
-                                                    <path d="M6.75 8C6.75 5.10051 9.10051 2.75 12 2.75C14.8995 2.75 17.25 5.10051 17.25 8V10.0036C17.8174 10.0089 18.3135 10.022 18.75 10.0546V8C18.75 4.27208 15.7279 1.25 12 1.25C8.27208 1.25 5.25 4.27208 5.25 8V10.0546C5.68651 10.022 6.18264 10.0089 6.75 10.0036V8Z" fill="#1C274C"/>
-                                                </svg>
-                                            </span>
-                                            <span>Al continuar, aceptas nuestros <a href="{{ route('terms_main') }}" target="_blank" rel="noopener noreferrer">t&eacute;rminos y condiciones</a> y confirmas que los datos ingresados son correctos.</span>
+                                        <div id="antes-de-pagar" class="legal-pay-block is-parked">
+                                            <p class="legal-pay-title">Antes de pagar</p>
+                                            @foreach ($legal_checks as $check)
+                                                <div class="legal-pay-check" data-key="{{ $check['key'] }}">
+                                                    <input type="checkbox" id="{{ $check['field'] }}" name="{{ $check['field'] }}" value="1">
+                                                    <label for="{{ $check['field'] }}">
+                                                        {{ $check['label_parts']['before'] }}<a href="{{ $check['url'] }}" target="_blank" rel="noopener noreferrer">{{ $check['label_parts']['link'] }}</a>{{ $check['label_parts']['after'] }}
+                                                    </label>
+                                                </div>
+                                            @endforeach
+                                            @php $legalCheckCount = count($legal_checks); @endphp
+                                            <p class="legal-pay-hint" id="legal-pay-hint" aria-live="polite" @if ($legalCheckCount === 0) style="display: none" @endif>
+                                                {{ $legalCheckCount === 1 ? 'Marca la casilla para habilitar el pago.' : "Marca las {$legalCheckCount} casillas para habilitar el pago." }}
+                                            </p>
+                                            <p class="legal-pay-confirm">Confirmo que los datos ingresados son correctos.</p>
                                         </div>
                                     </div>
                                 </div>
@@ -259,7 +257,7 @@
                         </div>
                     </section>
 
-                    <section id="step-final" class="checkout-panel d-none">
+                    <section id="step-final" class="checkout-panel is-collapsed">
                         <div class="account-shell">
                             <div class="card checkout-progress-card">
                                 <div class="checkout-steps">
@@ -1734,6 +1732,95 @@
             text-underline-offset: 2px;
         }
 
+        /* En esta pagina el utilitario d-none no oculta (el CSS compilado no lo
+           trae): el bloque se oculta con su propia clase. */
+        .legal-pay-block.is-parked {
+            display: none;
+        }
+
+        /* Lo mismo con los pasos del checkout: d-none no oculta, asi que el paso
+           inactivo (pago o cuenta) se oculta con su propia clase. */
+        .checkout-panel.is-collapsed {
+            display: none;
+        }
+
+        .legal-pay-block {
+            margin-top: 18px;
+            padding: 14px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .legal-pay-block.is-legal-made {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+        }
+
+        .legal-pay-block.is-legal-missing {
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+
+        .legal-pay-title {
+            margin: 0 0 8px;
+            color: #0f172a;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .legal-pay-check {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .legal-pay-check input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            flex-basis: 15px;
+            margin-top: 2px;
+            accent-color: #dc2626;
+            cursor: pointer;
+        }
+
+        .legal-pay-check label {
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .legal-pay-check a {
+            color: #2563eb;
+            font-weight: 700;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .legal-pay-hint {
+            margin: 8px 0 0;
+            color: #b45309;
+            font-weight: 700;
+        }
+
+        .legal-pay-block.is-legal-made .legal-pay-hint {
+            color: #15803d;
+        }
+
+        .legal-pay-confirm {
+            margin: 8px 0 0;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .is-legal-locked {
+            opacity: 0.65;
+            cursor: not-allowed !important;
+        }
+
         #cardPaymentBrick_container {
             margin-bottom: -18px;
             overflow: hidden;
@@ -2729,6 +2816,39 @@
             fill: #60a5fa;
         }
 
+        body.dark-only .legal-pay-block {
+            border-color: #334155;
+            background: #0f172a;
+            color: #cbd5e1;
+        }
+
+        body.dark-only .legal-pay-block.is-legal-made {
+            border-color: #166534;
+            background: #052e16;
+        }
+
+        body.dark-only .legal-pay-block.is-legal-missing {
+            border-color: #7f1d1d;
+            background: #450a0a;
+        }
+
+        body.dark-only .legal-pay-title,
+        body.dark-only .legal-pay-confirm {
+            color: #f1f5f9;
+        }
+
+        body.dark-only .legal-pay-check a {
+            color: #60a5fa;
+        }
+
+        body.dark-only .legal-pay-hint {
+            color: #fbbf24;
+        }
+
+        body.dark-only .legal-pay-block.is-legal-made .legal-pay-hint {
+            color: #4ade80;
+        }
+
         body.dark-only .checkout-step-text {
             color: #94a3b8;
         }
@@ -3199,6 +3319,9 @@
             cartIds = carrito.map(item => parseInt(item.id)).filter(Boolean);
 
             if (!cartIds.length) {
+                // Sin cursos no hay filtro por curso: se muestra la configuracion
+                // de Textos base completa.
+                applyLegalCheckVisibility(null);
                 renderEmptyCart();
                 return;
             }
@@ -3217,6 +3340,9 @@
                     cartItems = data.items;
                     checkoutTotal = cartItems.reduce((sum, item) => sum + Number(item.price), 0);
                     renderCart();
+                    // Casillas que exigen los cursos del carrito (union, bajo Textos
+                    // base): las que ninguno pide se ocultan y no se exigen.
+                    applyLegalCheckVisibility(data.legal_checks);
                     resetPaymentState();
                     if (checkoutTotal <= 0) {
                         startFreeCheckout();
@@ -3286,6 +3412,7 @@
             document.getElementById('cart').innerHTML = '<tr><td colspan="4" class="px-4 py-5 text-center">No has elegido ningun curso.</td></tr>';
             updateCartTotalDisplay();
             document.getElementById('total_productos').textContent = 'Sin cursos seleccionados';
+            parkLegalPayBlock();
             parkPaymentPhoneField();
             document.getElementById('cardPaymentBrick_container').innerHTML = '<div class="mp-loading-message p-4 text-center">Agrega cursos para cargar el pago.</div>';
             updateFreeCheckoutView();
@@ -3363,6 +3490,7 @@
             mercadoPublicKey = null;
             paymentInitializing = false;
             unmountMercadoPago();
+            parkLegalPayBlock();
             parkPaymentPhoneField();
             document.getElementById('cardPaymentBrick_container').innerHTML = `
                 <div class="free-checkout-message">
@@ -3380,6 +3508,8 @@
                     </button>
                 </div>
             `;
+            moveLegalPayBlockBeforePayButton();
+            syncLegalPayState();
             updateFreeCheckoutView();
         }
 
@@ -3466,6 +3596,7 @@
 
         async function renderMercadoPago(currentPaymentVersion) {
             const container = document.getElementById('cardPaymentBrick_container');
+            parkLegalPayBlock();
             parkPaymentPhoneField();
             container.innerHTML = '<div class="mp-loading-message p-4 text-center">Cargando formulario seguro de MercadoPago...</div>';
 
@@ -3505,6 +3636,10 @@
                             container.querySelectorAll('.mp-loading-message').forEach(message => message.remove());
                             parkPaymentPhoneField();
                             attachMercadoPagoPhoneGuard();
+                            attachLegalPayGuard();
+                            moveLegalPayBlockBeforePayButton();
+                            attachLegalPayObserver();
+                            syncLegalPayState();
                             hideAlert();
                             // Inyectar estilos dark en shadow DOM de MercadoPago
                             injectDarkStylesIntoShadowDOM();
@@ -3514,8 +3649,9 @@
                             cardFormData = normalizeCardFormData(cardFormData);
                             lastCardholderName = getCardholderName(cardFormData);
 
+                            // La ruta del cobro del carrito es POST (routes/aracode.php).
                             return requestJson(routes.payment, {
-                                method: 'PUT',
+                                method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
                                     'X-CSRF-TOKEN': csrfToken
@@ -3523,7 +3659,10 @@
                                 body: JSON.stringify({
                                     item_id: cartIds,
                                     currency: cartCurrency,
-                                    cardFormData: Object.assign({}, cardFormData, JSON.parse(localStorage.getItem('traffic_tracking') || '{}'))
+                                    cardFormData: Object.assign({}, cardFormData, JSON.parse(localStorage.getItem('traffic_tracking') || '{}')),
+                                    // Las tres aceptaciones viajan antes del cobro: el
+                                    // servidor no llama a MercadoPago si falta alguna.
+                                    ...legalAcceptancePayload()
                                 })
                             }, 30000)
                                 .then((data) => {
@@ -3532,7 +3671,7 @@
                                     if (!payer.names && lastCardholderName) {
                                         payer.names = lastCardholderName;
                                     }
-                                    savePendingPaidCheckout(data.sale_id, payer);
+                                    savePendingPaidCheckout(data.sale_id, payer, legalAcceptancePayload());
                                     fillPayerData(payer);
                                     showStep('final');
                                 })
@@ -3873,7 +4012,11 @@
             // El corte va aqui y no solo en el servidor: sin la aceptacion no salen
             // del navegador los datos de la cuenta ni los del comprobante.
             if (! cartConsentGiven()) {
-                showAlert('Debes aceptar los Términos y Condiciones y la Política de Privacidad para finalizar la compra.');
+                const pending = legalCheckBoxes().length;
+
+                showAlert(pending === 1
+                    ? 'Debes marcar la casilla de «Antes de pagar» para finalizar la compra.'
+                    : `Debes marcar las ${pending} casillas de «Antes de pagar» para finalizar la compra.`);
                 return;
             }
 
@@ -3895,9 +4038,10 @@
                 invoice_ruc: value("invoice_ruc"),
                 invoice_business_name: value("invoice_business_name"),
                 invoice_address: value("invoice_address"),
-                // Aceptacion de terminos y politica: el servidor la exige para
-                // registrar la cuenta y los datos de facturacion.
-                acepto: document.getElementById('acepto')?.checked ? 1 : 0,
+                // Aceptaciones legales del bloque F: el servidor las exige para
+                // registrar la cuenta y los datos de facturacion (mismo registro
+                // que la ficha de negociación).
+                ...legalAcceptancePayload(),
                 ...JSON.parse(localStorage.getItem('traffic_tracking') || '{}')
             };
 
@@ -3929,8 +4073,8 @@
         }
 
         function showStep(step) {
-            document.querySelectorAll('.checkout-panel').forEach(panel => panel.classList.add('d-none'));
-            document.getElementById(`step-${step}`).classList.remove('d-none');
+            document.querySelectorAll('.checkout-panel').forEach(panel => panel.classList.add('is-collapsed'));
+            document.getElementById(`step-${step}`).classList.remove('is-collapsed');
 
             const order = ['payment', 'final'];
             const index = order.indexOf(step);
@@ -4037,6 +4181,155 @@
             if (phoneField && phoneHome && phoneField.parentElement !== phoneHome) {
                 phoneHome.appendChild(phoneField);
             }
+        }
+
+        // ==================== CASILLAS LEGALES (BLOQUE F) ====================
+        // El bloque «Antes de pagar» se pinta en la vista y este script lo mueve
+        // justo encima del boton de pago del Brick (o del boton del carrito
+        // gratis). Sin las tres casillas el pago queda bloqueado: guard de clic,
+        // boton deshabilitado y, al enviar, el servidor tambien las exige.
+        const legalPayState = { guard: false, observer: null };
+
+        function legalPayTarget() {
+            const container = document.getElementById('cardPaymentBrick_container');
+
+            if (!container) {
+                return null;
+            }
+
+            if (freeCheckout) {
+                return container.querySelector('.free-checkout-button');
+            }
+
+            const buttons = Array.from(container.querySelectorAll('button[type="submit"], input[type="submit"], button'))
+                .filter(button => button.offsetParent !== null);
+
+            return buttons[buttons.length - 1] || null;
+        }
+
+        function parkLegalPayBlock() {
+            const container = document.getElementById('cardPaymentBrick_container');
+            const block = document.getElementById('antes-de-pagar');
+
+            if (!container || !block) {
+                return;
+            }
+
+            if (block.parentElement !== container.parentElement) {
+                container.parentNode.insertBefore(block, container.nextSibling);
+            }
+
+            block.classList.add('is-parked');
+        }
+
+        function moveLegalPayBlockBeforePayButton() {
+            const block = document.getElementById('antes-de-pagar');
+            const target = legalPayTarget();
+
+            if (!block || !target) {
+                return;
+            }
+
+            block.classList.remove('is-parked');
+
+            if (freeCheckout) {
+                if (target.previousElementSibling !== block) {
+                    target.parentNode.insertBefore(block, target);
+                }
+            } else {
+                const row = target.closest('div, fieldset, section, form') || target;
+
+                if (row.previousElementSibling !== block) {
+                    row.parentNode.insertBefore(block, row);
+                }
+            }
+        }
+
+        function syncLegalPayState() {
+            const block = document.getElementById('antes-de-pagar');
+            const target = legalPayTarget();
+
+            if (!block || !target) {
+                return;
+            }
+
+            const allowed = cartConsentGiven();
+            block.classList.toggle('is-legal-made', allowed);
+            block.classList.remove('is-legal-missing');
+
+            // Con las tres marcadas el aviso deja de pedir algo: se oculta.
+            const hint = document.getElementById('legal-pay-hint');
+
+            if (hint) {
+                hint.style.display = allowed ? 'none' : '';
+            }
+
+            // El boton solo se bloquea o se libera si el bloqueo lo puso este
+            // script: no se pisa el estado que MercadoPago maneje por su cuenta.
+            if (!allowed) {
+                target.dataset.legalLocked = '1';
+                target.disabled = true;
+                target.setAttribute('aria-disabled', 'true');
+                target.classList.add('is-legal-locked');
+            } else if (target.dataset.legalLocked === '1') {
+                target.disabled = false;
+                target.removeAttribute('aria-disabled');
+                target.classList.remove('is-legal-locked');
+                delete target.dataset.legalLocked;
+            }
+        }
+
+        // Captura sobre el documento: se registra antes del guard del telefono,
+        // asi el clic del pago ni siquiera llega al Brick sin las tres casillas.
+        function attachLegalPayGuard() {
+            if (legalPayState.guard) {
+                return;
+            }
+
+            document.addEventListener('click', (event) => {
+                const target = legalPayTarget();
+
+                if (!target || cartConsentGiven()) {
+                    return;
+                }
+
+                const control = event.target?.closest?.('button, [role="button"], input[type="submit"]');
+
+                if (!control || (control !== target && !target.contains(control))) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+
+                const block = document.getElementById('antes-de-pagar');
+                block?.classList.add('is-legal-missing');
+                block?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, true);
+
+            legalPayState.guard = true;
+        }
+
+        // MercadoPago vuelve a pintar el Brick al cambiar de estado: se
+        // reubica el bloque y se reaplica el bloqueo del boton.
+        function attachLegalPayObserver() {
+            const container = document.getElementById('cardPaymentBrick_container');
+
+            if (!container || legalPayState.observer) {
+                return;
+            }
+
+            legalPayState.observer = new MutationObserver(() => {
+                moveLegalPayBlockBeforePayButton();
+                syncLegalPayState();
+            });
+
+            // Solo se vigila el contenido: observar los atributos del boton de
+            // MercadoPago hace que su render vuelva a escribir el DOM sin parar.
+            // Si MercadoPago vuelve a habilitar el boton, el guard de clic sigue
+            // bloqueando el pago de verdad.
+            legalPayState.observer.observe(container, { childList: true, subtree: true });
         }
 
         function movePaymentPhoneFieldBeforePayButton() {
@@ -4160,6 +4453,7 @@
 
         function resetPaymentState() {
             paymentVersion += 1;
+            parkLegalPayBlock();
             paymentInitializing = false;
             paidSaleId = null;
             preferenceId = null;
@@ -4171,10 +4465,13 @@
             unmountMercadoPago();
         }
 
-        function savePendingPaidCheckout(saleId, payer) {
+        function savePendingPaidCheckout(saleId, payer, legal) {
             localStorage.setItem(pendingPaidCartKey, JSON.stringify({
                 sale_id: saleId,
                 payer: payer || {},
+                // Las aceptaciones se guardan con el pago aprobado para volver a
+                // marcarlas si el comprador recarga antes de finalizar.
+                legal: legal || legalAcceptancePayload(),
                 cart_ids: cartIds,
                 total: checkoutTotal,
                 saved_at: Date.now()
@@ -4220,6 +4517,9 @@
             parkPaymentPhoneField();
             document.getElementById('cardPaymentBrick_container').innerHTML = '<div class="mp-loading-message p-4 text-center">Tu pago ya fue aprobado. Completa tu cuenta o inicia sesion para finalizar tu compra.</div>';
             fillPayerData(pending.payer || {});
+            // Las aceptaciones quedaron guardadas con el pago aprobado: se
+            // vuelven a marcar para que finalizar tras recargar no falle.
+            restoreLegalAcceptance(pending.legal || {});
             showStep('final');
             showPendingPaidModal();
 
@@ -4354,11 +4654,73 @@
 
         let abandonedTimer = null;
 
-        // La casilla de consentimiento vive en el paso de pago: mientras no este
-        // marcada, el navegador no manda a recuperacion de carritos el telefono,
-        // el nombre ni el correo.
+        // Las casillas legales del bloque F viven en el paso de pago: mientras
+        // no esten todas marcadas, el navegador no manda a recuperacion de
+        // carritos el telefono, el nombre ni el correo. Las ocultas en el
+        // mantenedor no llegan a la vista y por eso tampoco se exigen.
+        function legalCheckBoxes() {
+            return Array.from(document.querySelectorAll('#antes-de-pagar input[type="checkbox"]'))
+                .filter(check => ! check.closest('.legal-pay-check')?.hidden);
+        }
+
         function cartConsentGiven() {
-            return document.getElementById('acepto')?.checked === true;
+            const checks = legalCheckBoxes();
+
+            // Sin casillas visibles no hay nada que aceptar: el pago no se bloquea.
+            return checks.every(check => check.checked);
+        }
+
+        // Oculta las casillas que los cursos del carrito no exigen (union, bajo la
+        // configuracion de Textos base) y ajusta el aviso del numero de casillas.
+        // Sin lista (carrito vacio o pagina recien abierta) se muestran todas.
+        function applyLegalCheckVisibility(checks) {
+            const scoped = Array.isArray(checks);
+            const keys = new Set(scoped ? checks.map(check => check.key) : []);
+
+            document.querySelectorAll('#antes-de-pagar .legal-pay-check').forEach(row => {
+                row.hidden = scoped && ! keys.has(row.dataset.key);
+
+                if (row.hidden) {
+                    const input = row.querySelector('input[type="checkbox"]');
+
+                    if (input) input.checked = false;
+                }
+            });
+
+            const visible = legalCheckBoxes();
+            const hint = document.getElementById('legal-pay-hint');
+
+            if (hint) {
+                hint.textContent = visible.length === 1
+                    ? 'Marca la casilla para habilitar el pago.'
+                    : `Marca las ${visible.length} casillas para habilitar el pago.`;
+                hint.style.display = visible.length === 0 ? 'none' : '';
+            }
+
+            syncLegalPayState();
+        }
+
+        // Las tres banderas viajan como accepted_terminos, accepted_devoluciones
+        // y accepted_privacidad, igual que en la ficha de negociación.
+        function legalAcceptancePayload() {
+            const payload = {};
+
+            legalCheckBoxes().forEach(check => {
+                payload[check.name] = check.checked ? 1 : 0;
+            });
+
+            return payload;
+        }
+
+        // Tras recargar con el pago ya aprobado se vuelven a marcar las
+        // casillas guardadas, para que finalizar no falle por aceptaciones
+        // vacías en la recarga.
+        function restoreLegalAcceptance(saved) {
+            legalCheckBoxes().forEach(check => {
+                if (saved && Object.prototype.hasOwnProperty.call(saved, check.name)) {
+                    check.checked = Number(saved[check.name]) === 1;
+                }
+            });
         }
 
         function trackAbandonedCart() {
@@ -4409,9 +4771,14 @@
             });
             document.getElementById('create_names')?.addEventListener('input', scheduleAbandonedTracking);
             document.getElementById('create_email')?.addEventListener('input', scheduleAbandonedTracking);
-            // Al marcar la casilla se reintenta el envio: el consentimiento pudo
-            // llegar despues de que el visitante escribiera sus datos.
-            document.getElementById('acepto')?.addEventListener('change', scheduleAbandonedTracking);
+            // Al marcar cualquier casilla se reintenta el envio: el consentimiento
+            // pudo llegar despues de que el visitante escribiera sus datos.
+            document.querySelectorAll('#antes-de-pagar input[type="checkbox"]').forEach(check => {
+                check.addEventListener('change', () => {
+                    scheduleAbandonedTracking();
+                    syncLegalPayState();
+                });
+            });
         });
 
         // ==================== PASSWORD RECOVERY ====================

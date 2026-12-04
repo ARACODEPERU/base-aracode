@@ -23,6 +23,8 @@ use Modules\Academic\Entities\AcaStudentAttendance;
 use Modules\Academic\Entities\AcaStudentParticipation;
 use Modules\Academic\Entities\AcaTeacher;
 use Modules\Academic\Entities\AcaTeacherCourse;
+use Modules\Security\Entities\SecurityBaseText;
+use Modules\Security\Entities\SecurityBaseTextCourse;
 
 class AcaCourseController extends Controller
 {
@@ -141,6 +143,8 @@ class AcaCourseController extends Controller
             'types' => $types,
             'sectors' => $sectors,
             'P000018' => $this->P000018,
+            // Visibilidad de los textos base: en el alta todo arranca visible.
+            'base_text_settings' => SecurityBaseText::courseSettings(),
         ]);
     }
 
@@ -164,6 +168,9 @@ class AcaCourseController extends Controller
                 'modality_id' => 'required',
                 'type_description' => 'required',
                 'certificate_title' => $this->certificateDataEnabled() ? 'required' : 'nullable',
+                // Visibilidad de los textos base que el curso eligio (los checks
+                // no pueden bloquear el guardado del curso).
+                'base_texts' => 'nullable|array',
             ]
         );
 
@@ -222,6 +229,10 @@ class AcaCourseController extends Controller
             }
         }
 
+        // Visibilidad de los textos base en este curso: solo se guardan las
+        // claves que Textos base permite configurar.
+        SecurityBaseTextCourse::syncFromRequest($courseNew->id, (array) $request->input('base_texts', []));
+
         return redirect()->route('aca_courses_information', $courseNew->id)
             ->with('message', 'Curso creado con éxito, registrar informacion del curso');
     }
@@ -268,6 +279,8 @@ class AcaCourseController extends Controller
             'types' => $types,
             'sectors' => $sectors,
             'P000018' => $this->P000018,
+            // Visibilidad de los textos base guardada para este curso.
+            'base_text_settings' => SecurityBaseText::courseSettings((int) $id),
         ]);
     }
 
@@ -293,6 +306,9 @@ class AcaCourseController extends Controller
                 'modality_id' => 'required',
                 'type_description' => 'required',
                 'certificate_title' => $this->certificateDataEnabled() ? 'required' : 'nullable',
+                // Visibilidad de los textos base que el curso eligio (los checks
+                // no pueden bloquear el guardado del curso).
+                'base_texts' => 'nullable|array',
             ]
         );
 
@@ -349,6 +365,10 @@ class AcaCourseController extends Controller
         }
 
         $course->save();
+
+        // Visibilidad de los textos base en este curso: solo se guardan las
+        // claves que Textos base permite configurar.
+        SecurityBaseTextCourse::syncFromRequest($course->id, (array) $request->input('base_texts', []));
     }
 
     /**

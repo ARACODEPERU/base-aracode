@@ -16,6 +16,9 @@ use Modules\Security\Entities\SecurityBaseTextOption;
  *
  * La versión se resuelve al aceptar, no al leer: una publicación posterior en el
  * CMS no cambia lo que el cliente aceptó.
+ *
+ * Las casillas visibles siguen la regla de Textos base: en la ficha con un solo
+ * curso se respeta el check de ese curso; en el carrito, la unión de sus cursos.
  */
 class LegalAcceptance
 {
@@ -23,9 +26,10 @@ class LegalAcceptance
      * Arma la constancia que queda en client_data.legal_accepted.
      *
      * @param  array{declared_location?: ?string, declared_country?: ?string}  $client
+     * @param  array<int, int|string>  $courseIds  Cursos de la compra o de la negociación.
      * @return array<string, mixed>
      */
-    public static function record(Request $request, array $client = []): array
+    public static function record(Request $request, array $client = [], array $courseIds = []): array
     {
         $acceptedAt = now()->toIso8601String();
 
@@ -45,7 +49,7 @@ class LegalAcceptance
         // Documento activo por tipo: se consulta una sola vez por petición.
         $documents = [];
 
-        foreach (SecurityBaseTextOption::forNegotiation() as $check) {
+        foreach (SecurityBaseTextOption::forNegotiation($courseIds) as $check) {
             $name = SecurityBaseTextOption::acceptanceName($check['key']);
 
             if ($name === null) {

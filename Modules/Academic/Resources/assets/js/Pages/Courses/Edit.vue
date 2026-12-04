@@ -28,6 +28,11 @@ const props = defineProps({
     P000018: {
         type: Boolean,
         default: false,
+    },
+    // Visibilidad de los textos base guardada para este curso.
+    base_text_settings: {
+        type: Object,
+        default: () => ({}),
     }
 });
 
@@ -49,6 +54,7 @@ const props = defineProps({
                 :types="types"
                 :sectors="sectors"
                 :P000018="P000018"
+                :base_text_settings="base_text_settings"
             />
         </div>
     </AppLayout>

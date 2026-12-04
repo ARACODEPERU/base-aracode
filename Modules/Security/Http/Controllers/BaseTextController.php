@@ -35,6 +35,10 @@ class BaseTextController extends Controller
                 'place' => $block->place,
                 'body' => (string) $block->body,
                 'default' => $defaults[$block->code] ?? null,
+                // Visibilidad maestra: si se apaga, el bloque no se ve en ningún
+                // curso. El permiso decide si el curso puede configurarlo.
+                'visible' => (bool) $block->getAttribute('visible'),
+                'allow_course_config' => (bool) $block->getAttribute('allow_course_config'),
             ])
             ->values();
 
@@ -79,8 +83,12 @@ class BaseTextController extends Controller
     }
 
     /**
-     * Guarda el texto de un bloque. Se limpia el HTML pegado por error: los
-     * textos se muestran como texto plano en las pantallas comerciales.
+     * Guarda el texto de un bloque y su visibilidad. Se limpia el HTML pegado
+     * por error: los textos se muestran como texto plano en las pantallas
+     * comerciales.
+     *
+     * `visible` manda sobre todo y `allow_course_config` decide si el bloque se
+     * puede configurar desde el formulario de curso.
      */
     public function update(Request $request, string $code)
     {
@@ -88,12 +96,20 @@ class BaseTextController extends Controller
 
         $data = $request->validate([
             'body' => ['nullable', 'string', 'max:10000'],
+            'visible' => ['nullable', 'boolean'],
+            'allow_course_config' => ['nullable', 'boolean'],
         ]);
 
         $body = trim(strip_tags((string) ($data['body'] ?? '')));
 
         $block->update([
             'body' => $body !== '' ? $body : null,
+            'visible' => $request->has('visible')
+                ? $request->boolean('visible')
+                : $block->getAttribute('visible'),
+            'allow_course_config' => $request->has('allow_course_config')
+                ? $request->boolean('allow_course_config')
+                : $block->getAttribute('allow_course_config'),
         ]);
 
         return redirect()->back()->with(

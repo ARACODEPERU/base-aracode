@@ -17,6 +17,14 @@ use Illuminate\Database\Eloquent\Model;
  *  F  ya no es un texto: las casillas legales se editan y guardan en
  *     SecurityBaseTextOption (texto, enlace y visibilidad de cada check).
  *
+ * Visibilidad, en este orden:
+ *  1. `visible`: si está apagado, el bloque no se ve en ningún lado.
+ *  2. `allow_course_config`: si está apagado, el bloque se ve en todos los
+ *     cursos y el check del curso se ignora. En el bloque F gobierna sus tres
+ *     casillas legales.
+ *  3. La fila del curso (SecurityBaseTextCourse) solo manda cuando el permiso
+ *     anterior está marcado.
+ *
  * Un bloque sin `body` no se muestra en pantalla: así C y E quedan ocultos
  * hasta que el negocio escriba su texto.
  */
@@ -29,6 +37,13 @@ class SecurityBaseText extends Model
         'name',
         'place',
         'body',
+        'visible',
+        'allow_course_config',
+    ];
+
+    protected $casts = [
+        'visible' => 'boolean',
+        'allow_course_config' => 'boolean',
     ];
 
     /**
@@ -111,5 +126,118 @@ class SecurityBaseText extends Model
     public static function ordered()
     {
         return self::query()->orderBy('code')->get();
+    }
+
+    /**
+     * Claves que el formulario de curso puede configurar: bloques A a E con
+     * texto y permiso marcado, más las casillas del bloque F cuando el permiso
+     * del bloque está marcado. Las ocultas en Textos base no se configuran.
+     *
+     * @return array<string, string>
+     */
+    public static function courseConfigurableKeys(?int $courseId = null): array
+    {
+        $keys = [];
+
+        foreach (self::courseSettings($courseId)['blocks'] as $block) {
+            if ($block['code'] !== 'F' && $block['editable']) {
+                $keys[$block['code']] = $block['code'];
+            }
+        }
+
+        foreach (self::courseSettings($courseId)['options'] as $option) {
+            if ($option['editable']) {
+                $keys[$option['key']] = $option['key'];
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Configuración que ve el formulario de curso: cada bloque A a F y cada
+     * casilla del bloque F con su estado maestro, si se puede configurar en el
+     * curso, el valor guardado para ese curso y la nota que explica por qué no
+     * se puede editar.
+     *
+     * @return array{blocks: array<int, array<string, mixed>>, options: array<int, array<string, mixed>>, f: array<string, mixed>}
+     */
+    public static function courseSettings(?int $courseId = null): array
+    {
+        $blocks = self::ordered();
+        $values = $courseId ? SecurityBaseTextCourse::valuesFor($courseId) : [];
+        $fBlock = $blocks->firstWhere('code', 'F');
+        $settings = ['blocks' => [], 'options' => [], 'f' => []];
+
+        foreach ($blocks as $block) {
+            // El bloque F se arma con sus casillas, no con el texto del bloque.
+            if ($block->code === 'F') {
+                continue;
+            }
+
+            $text = trim((string) $block->body);
+            $master = (bool) $block->getAttribute('visible');
+            $allow = (bool) $block->getAttribute('allow_course_config');
+            $editable = $master && $text !== '' && $allow;
+
+            $settings['blocks'][] = [
+                'code' => $block->code,
+                'name' => $block->name,
+                'place' => $block->place,
+                'visible' => $master,
+                'allow_course_config' => $allow,
+                'has_text' => $text !== '',
+                'value' => $editable ? ($values[$block->code] ?? true) : ($master && $text !== '' && ! $allow),
+                'editable' => $editable,
+                'note' => self::noteFor($master, $text !== '', $allow, $text !== '' && ! $allow && $master),
+            ];
+        }
+
+        $fAllow = $fBlock ? (bool) $fBlock->getAttribute('allow_course_config') : true;
+
+        $settings['f'] = [
+            'visible' => $fBlock ? (bool) $fBlock->getAttribute('visible') : true,
+            'allow_course_config' => $fAllow,
+        ];
+
+        foreach (SecurityBaseTextOption::ordered() as $option) {
+            $label = trim((string) $option->label);
+            $master = (bool) $option->getAttribute('visible');
+            $editable = $master && $label !== '' && $fAllow;
+
+            $settings['options'][] = [
+                'key' => $option->key,
+                'label' => $label,
+                'visible' => $master,
+                'allow_course_config' => $fAllow,
+                'has_text' => $label !== '',
+                'value' => $editable ? ($values[$option->key] ?? true) : ($master && $label !== '' && ! $fAllow),
+                'editable' => $editable,
+                'note' => self::noteFor($master, $label !== '', $fAllow, $master && $label !== ''),
+            ];
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Motivo por el que un bloque no se puede configurar en el curso, o null si
+     * sí se puede. Las claves coinciden con las del panel de curso.
+     */
+    private static function noteFor(bool $master, bool $hasText, bool $allow, bool $visibleEverywhere): ?string
+    {
+        if (! $hasText) {
+            return 'sin_texto';
+        }
+
+        if (! $master) {
+            return 'oculto';
+        }
+
+        if (! $allow) {
+            return 'todos';
+        }
+
+        return null;
     }
 }

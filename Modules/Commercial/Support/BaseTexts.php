@@ -3,12 +3,20 @@
 namespace Modules\Commercial\Support;
 
 use Modules\Security\Entities\SecurityBaseText;
+use Modules\Security\Entities\SecurityBaseTextCourse;
 
 /**
  * Textos base que muestra la ficha publica de la negociacion.
  *
  * Se leen del mantenedor Configuraciones → Textos base y se envian ya
  * resueltos a la vista, sin html: la ficha los pinta como texto plano.
+ *
+ * Visibilidad, en este orden:
+ *  1. Si el bloque esta oculto en Textos base, no se envia.
+ *  2. Si el bloque no tiene marcado «Permitir configurar en el curso», se envia
+ *     en todos los cursos y el check del curso se ignora.
+ *  3. La fila del curso solo manda cuando la negociacion es de un unico curso;
+ *     con dos o mas cursos rige solo la configuracion de Textos base.
  *
  * El bloque D usa los marcadores {inicio}, {fin} y {sesiones}; si el curso no
  * tiene el dato, el marcador se reemplaza por "por confirmar" para que el
@@ -29,20 +37,43 @@ class BaseTexts
     /**
      * Textos cargados, indexados por codigo. Los bloques vacios no viajan.
      *
+     * @param  array<int, int|string>  $courseIds  Cursos de la negociacion.
      * @return array<string, string>
      */
-    public static function forNegotiation(): array
+    public static function forNegotiation(array $courseIds = []): array
     {
-        $bodies = SecurityBaseText::query()->pluck('body', 'code');
+        $courseIds = array_values(array_unique(array_filter(
+            array_map('intval', $courseIds),
+            fn (int $id) => $id > 0
+        )));
 
+        // Con dos o mas cursos no hay uno que defina la ficha: manda Textos base.
+        $courseId = count($courseIds) === 1 ? $courseIds[0] : null;
+
+        $blocks = SecurityBaseText::ordered()->keyBy('code');
         $texts = [];
 
         foreach (self::CODES as $code) {
-            $body = trim((string) ($bodies[$code] ?? ''));
+            $block = $blocks->get($code);
 
-            if ($body !== '') {
-                $texts[$code] = $body;
+            if (! $block || ! (bool) $block->getAttribute('visible')) {
+                continue;
             }
+
+            $body = trim((string) $block->body);
+
+            if ($body === '') {
+                continue;
+            }
+
+            // Sin permiso en Textos base el bloque se ve en todos los cursos.
+            if ($courseId !== null
+                && (bool) $block->getAttribute('allow_course_config')
+                && ! SecurityBaseTextCourse::visibleFor($courseId, $code, true)) {
+                continue;
+            }
+
+            $texts[$code] = $body;
         }
 
         return $texts;

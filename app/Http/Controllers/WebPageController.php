@@ -18,12 +18,15 @@ use Modules\Academic\Entities\AcaCategoryCourse;
 use Modules\Onlineshop\Entities\OnliSale;
 use Modules\Onlineshop\Entities\OnliSaleDetail;
 use Modules\Onlineshop\Entities\OnliCarritoAbandonado;
+use Modules\Commercial\Support\LegalAcceptance;
+use Modules\Commercial\Support\LegalChecks;
 use Modules\Treasury\Services\TreasuryHooks;
 use Modules\Academic\Entities\AcaTeacher;
 use MercadoPago\MercadoPagoConfig;
 use MercadoPago\Client\Preference\PreferenceClient;
 use MercadoPago\Client\Payment\PaymentClient;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use App\Mail\StudentRegistrationMailable;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\ConfirmPurchaseMail;
@@ -574,6 +577,10 @@ class WebPageController extends Controller
 
         return view('aracode.pages.shop-cart', [
             'documentTypes' => DB::table('identity_document_type')->get(),
+            // Casillas legales del bloque F: el carrito arranca con la
+            // configuracion de Textos base; al cargar sus cursos el script oculta
+            // las que ninguno pide (union), siempre bajo Textos base.
+            'legal_checks' => LegalChecks::options(),
             'multiCurrencyEnabled' => app(\Modules\Sales\Services\ExchangeRateService::class)->isMultiCurrencyEnabled(),
             'exchangeRate' => $exchangeRate,
         ]);
@@ -678,6 +685,8 @@ class WebPageController extends Controller
 
     public function cartProcessPayment(Request $request)
     {
+        // Primero se cargan los cursos del carrito: de ellos salen las casillas
+        // legales que la compra exige (union de sus cursos, bajo Textos base).
         $validated = $request->validate([
             'item_id' => 'required|array|min:1',
             'item_id.*' => 'integer|distinct',
@@ -685,8 +694,14 @@ class WebPageController extends Controller
             'currency' => ['nullable', 'string', Rule::in(['PEN', 'USD'])],
         ]);
 
-        $cardData = $validated['cardFormData'];
         $items = $this->cartItemsFromIds($validated['item_id']);
+        $courseIds = $this->courseIdsFromItems($items);
+
+        // Las casillas legales del bloque F se validan ANTES de cobrar: si
+        // falta una, no se llama a MercadoPago ni se registra la venta.
+        $request->validate(LegalChecks::rules($courseIds), LegalChecks::messages($courseIds));
+
+        $cardData = $validated['cardFormData'];
 
         // Moneda del pago: el JS envia la elegida en el carrito; USD requiere
         // PTM0004 activo. El TC se vuelve a resolver en el SERVIDOR (no se
@@ -783,6 +798,10 @@ class WebPageController extends Controller
                 'response_date_approved' => Carbon::now()->format('Y-m-d'),
                 'response_payer' => json_encode($request->all()),
                 'response_payment_method_id' => $cardData['payment_method_id'] ?? null,
+                // Constancia de las aceptaciones del bloque F: la misma que guarda
+                // la ficha de negociación (aceptación, versión y datos del cliente),
+                // solo de las casillas que los cursos del carrito exigen.
+                'legal_accepted' => LegalAcceptance::record($request, [], $courseIds),
             ]);
 
             $sale->mercado_payment_id = $payment->id;
@@ -827,7 +846,15 @@ class WebPageController extends Controller
 
     public function cartFinalize(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        // Se carga la venta antes de validar para conocer sus cursos: de ellos
+        // salen las casillas legales que la compra exige.
+        $onliSale = OnliSale::with('details.item')->find((int) $request->input('sale_id'));
+        $courseIds = $onliSale ? $this->courseIdsFromSale($onliSale) : [];
+
+        // Las casillas legales se exigen con las mismas reglas dinamicas del
+        // bloque F (las que exigen los cursos de la venta), igual que en la
+        // ficha y en el cobro.
+        $validator = Validator::make($request->all(), array_merge([
             'sale_id' => 'required|integer|exists:onli_sales,id',
             'account_mode' => 'required|in:login,create',
             'email' => 'required|email',
@@ -841,14 +868,7 @@ class WebPageController extends Controller
             'invoice_ruc' => 'required_if:invoice_type,factura|nullable|string|max:20',
             'invoice_business_name' => 'required_if:invoice_type,factura|nullable|string|max:255',
             'invoice_address' => 'nullable|string|max:255',
-            // Sin esta aceptacion no se crea la cuenta ni se registran los datos
-            // de facturacion: el comprador ya pago, pero sus datos no se guardan
-            // hasta que acepte los terminos y la politica de privacidad.
-            'acepto' => 'required|accepted',
-        ], [
-            'acepto.required' => 'Debes aceptar los Términos y Condiciones y la Política de Privacidad para finalizar la compra.',
-            'acepto.accepted' => 'Debes aceptar los Términos y Condiciones y la Política de Privacidad para finalizar la compra.',
-        ]);
+        ], LegalChecks::rules($courseIds)), LegalChecks::messages($courseIds));
 
         if ($validator->fails()) {
             return response()->json([
@@ -1026,6 +1046,40 @@ class WebPageController extends Controller
         }
 
         return collect($ids)->map(fn ($id) => $items[(int) $id]);
+    }
+
+    /**
+     * Cursos de los items del carrito. Los items guardan la clase del modelo
+     * como enlace (AcaCourse) y las filas viejas una variante con guiones.
+     *
+     * @return array<int, int>
+     */
+    private function courseIdsFromItems($items): array
+    {
+        $courseClasses = [
+            AcaCourse::class,
+            'Modules-Academic-Entities-AcaCourse',
+            'Modules\\Academic\\Entities\\AcaCourse',
+        ];
+
+        return collect($items)
+            ->filter(fn ($item) => $item->item_id && in_array($item->entitie ?? null, $courseClasses, true))
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Cursos de una venta del carrito, a partir de su detalle.
+     *
+     * @return array<int, int>
+     */
+    private function courseIdsFromSale(OnliSale $onliSale): array
+    {
+        return $this->courseIdsFromItems($onliSale->details);
     }
 
     private function cartTotal($items): float
