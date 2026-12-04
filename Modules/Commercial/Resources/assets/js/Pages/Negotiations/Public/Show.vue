@@ -39,6 +39,11 @@ const props = defineProps({
     // Enlaces legales configurables en Comercial > Configuracion: los documentos que el
     // cliente debe aceptar antes de enviar sus datos.
     legalLinks: { type: Object, default: () => ({}) },
+    // Datos del curso de la negociacion (inicio, fin, sesiones y brochure). Llega null
+    // cuando la negociacion es de una suscripcion o el curso ya no existe.
+    course_details: { type: Object, default: () => null },
+    // Textos base editables en Configuraciones > Textos base, ya sin bloques vacios.
+    base_texts: { type: Object, default: () => ({}) },
 });
 
 // Documentos legales que el cliente debe leer y aceptar antes de enviar sus datos. El
@@ -324,6 +329,35 @@ const showItemPrices = computed(() => {
 });
 
 const scheduleCount = computed(() => (props.negotiation.schedule || []).length || '--');
+
+// Bloque D: fechas del curso asociado. Los marcadores del texto configurable se
+// reemplazan con los datos del curso; si falta uno se avisa "por confirmar" en lugar
+// de dejar la llave a la vista del cliente.
+const PENDIENTE = "por confirmar";
+const datesText = computed(() => {
+    const template = props.base_texts?.D;
+    if (!template || !props.course_details) return null;
+
+    const course = props.course_details;
+
+    return template
+        .replace(/\{inicio\}/g, course.inicio || PENDIENTE)
+        .replace(/\{fin\}/g, course.fin || PENDIENTE)
+        .replace(/\{sesiones\}/g, course.sesiones !== null && course.sesiones !== undefined ? String(course.sesiones) : PENDIENTE);
+});
+
+// Bloques que acompanan a las fechas: E y C (si tienen texto), luego B y al final A,
+// que se muestra en letra pequena.
+const detailTexts = computed(() => {
+    const texts = props.base_texts || {};
+
+    return {
+        e: texts.E || null,
+        c: texts.C || null,
+        b: texts.B || null,
+        a: texts.A || null,
+    };
+});
 
 // Monto a cobrar en linea (Mercado Pago): en cuotas se cobra la primera cuota.
 const mercadoAmount = computed(() => {
@@ -1228,6 +1262,40 @@ watch(brickFormVisible, async (visible) => {
                                 </tbody>
                             </table>
                             <p class="px-4 py-2 text-xs text-gray-500">Cronograma provisional; el cronograma final se define al aprobarse.</p>
+                        </div>
+
+                        <!-- Bloques textuales del acuerdo: D (fechas y brochure), E, C, B y A. -->
+                        <div
+                            v-if="datesText || detailTexts.e || detailTexts.c || detailTexts.b || detailTexts.a"
+                            class="mt-5 space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
+                        >
+                            <div v-if="datesText" class="space-y-1">
+                                <p class="whitespace-pre-line text-sm font-medium text-gray-700 dark:text-gray-200">
+                                    {{ datesText }}
+                                </p>
+                                <a
+                                    v-if="course_details?.brochure_url"
+                                    :href="course_details.brochure_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                                >
+                                    Ver brochure (PDF)
+                                </a>
+                            </div>
+
+                            <p v-if="detailTexts.e" class="whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">
+                                {{ detailTexts.e }}
+                            </p>
+                            <p v-if="detailTexts.c" class="whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">
+                                {{ detailTexts.c }}
+                            </p>
+                            <p v-if="detailTexts.b" class="whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">
+                                {{ detailTexts.b }}
+                            </p>
+                            <p v-if="detailTexts.a" class="whitespace-pre-line text-xs text-gray-500 dark:text-gray-400">
+                                {{ detailTexts.a }}
+                            </p>
                         </div>
                     </div>
 

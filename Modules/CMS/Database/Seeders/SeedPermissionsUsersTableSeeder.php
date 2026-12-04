@@ -68,6 +68,12 @@ class SeedPermissionsUsersTableSeeder extends Seeder
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_mensajes_contacto_eliminar']));
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_blog_suscriptores']));
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_blog_suscriptores_exportar']));
+        // Mantenedor de versiones de los documentos legales del sitio.
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales']));
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_nuevo']));
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_editar']));
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_publicar']));
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_eliminar']));
 
         foreach ($permissions as $permission) {
             foreach ($roles as $role) {

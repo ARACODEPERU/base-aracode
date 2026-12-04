@@ -9,6 +9,7 @@ import {
     faPeopleGroup,
     faFaceGrinStars,
     faSitemap,
+    faFileContract,
     faEnvelope,
     faUsers
 } from "@fortawesome/free-solid-svg-icons";
@@ -120,6 +121,13 @@ const menuCMS = {
             text: "Sitemap",
             permissions: "cms_dashboard",
             icom: faSitemap,
+        },
+        {
+            route: menuRoute("cms_legal_documents_list"),
+            status: false,
+            text: "Documentos Legales",
+            permissions: "cms_documentos_legales",
+            icom: faFileContract,
         },
         // Las entradas sin ruta resoluble (ruta inexistente en Ziggy) se omiten;
         // las que son solo contenedores de subitems se conservan.
