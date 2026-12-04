@@ -27,6 +27,8 @@ use Modules\Commercial\Entities\CommercialNegotiation;
 use Modules\Commercial\Entities\CommercialNegotiationInvoice;
 use Modules\Commercial\Support\BaseTexts;
 use Modules\Commercial\Support\CommercialLegalLinks;
+use Modules\Commercial\Support\LegalAcceptance;
+use Modules\Security\Entities\SecurityBaseTextOption;
 use Modules\Commercial\Support\NegotiationConfirmedRecipients;
 
 class CommercialNegotiationPublicController extends Controller
@@ -79,9 +81,10 @@ class CommercialNegotiationPublicController extends Controller
             'ubigeo' => $this->ubigeo(),
             'paymentMethodCatalog' => PaymentMethod::with('bankAccount.bank')->get(),
             'bankAccounts' => BankAccount::with('bank')->where('status', 1)->get(),
-            // Enlaces legales que el cliente debe aceptar: se configuran en
-            // Comercial > Configuracion y aqui llegan ya como URL utilizable.
-            'legalLinks' => CommercialLegalLinks::all(),
+            // Casillas legales visibles, editadas en Configuraciones > Textos base
+            // (bloque F): llegan con su texto, su enlace ya resuelto y en el orden
+            // en que se muestran en la ficha.
+            'legal_checks' => $this->legalChecks(),
             // Datos del curso asociado (inicio, fin, sesiones y brochure) para el
             // bloque de fechas, y los textos base editables en Configuraciones.
             'course_details' => $this->courseDetails($negotiation),
@@ -109,10 +112,6 @@ class CommercialNegotiationPublicController extends Controller
 
         $data = $request->validate([
             'accepted' => ['required', 'accepted'],
-            // Los tres documentos legales que el cliente acepta antes de enviar sus datos.
-            'accepted_terminos' => ['required', 'accepted'],
-            'accepted_devoluciones' => ['required', 'accepted'],
-            'accepted_privacidad' => ['required', 'accepted'],
             // Mercado Pago: 'card' (pago con tarjeta) o 'evidence' (el cliente ya pago
             // por fuera y adjunta la captura). En los otros medios no se envia.
             'payment_option' => ['nullable', Rule::in(['card', 'evidence'])],
@@ -173,6 +172,10 @@ class CommercialNegotiationPublicController extends Controller
             // adjunto; que sea obligatorio o no lo sigue decidiendo 'requiredIf'.
             'voucher' => [Rule::requiredIf(fn () => $this->voucherRequired($negotiation, $request->input('payment_option'))), 'nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
+
+        // Casillas legales: solo se exigen las visibles en la ficha. Una casilla
+        // que el negocio oculto no llega al formulario y por eso no se pide.
+        $request->validate($this->legalRules());
 
         $isRuc = (string) $data['document_type_id'] === '6';
 
@@ -291,8 +294,13 @@ class CommercialNegotiationPublicController extends Controller
                     // Mercado Pago liquidado por fuera: el cliente declara el pago y
                     // adjunta su evidencia, no hay transaccion procesada en el sistema.
                     'payment_declared' => $this->paymentDeclared($negotiation, $data['payment_option'] ?? null),
-                    // Constancia de los tres documentos legales aceptados.
-                    'legal_accepted' => $this->legalAcceptance(),
+                    // Constancia de los documentos legales aceptados: nombre de cada
+                    // aceptación, versión vigente del documento en el CMS, fecha y hora,
+                    // IP, navegador y ubicación declarada por el cliente.
+                    'legal_accepted' => LegalAcceptance::record($request, [
+                        'declared_location' => $locationPayload['ubigeo_description'] ?? null,
+                        'declared_country' => $isForeignLocation ? $foreignCountry : 'Perú',
+                    ]),
                 ]),
                 'voucher_path' => $voucherPath ?: $negotiation->voucher_path,
                 // La fecha de emision del comprobante por defecto es la fecha en que el
@@ -627,26 +635,36 @@ class CommercialNegotiationPublicController extends Controller
     }
 
     /**
-     * Constancia de las aceptaciones legales: que documento acepto el cliente, en que
-     * enlace lo leyo y cuando lo hizo. Queda en el client_data de la negociacion como
-     * respaldo; no agrega claves al payload que viaja a n8n.
+     * Casillas legales visibles en la ficha, con su enlace ya resuelto a URL.
      *
-     * @return array<string, mixed>
+     * @return array<int, array<string, mixed>>
      */
-    private function legalAcceptance(): array
+    private function legalChecks(): array
     {
-        $aceptaciones = [];
+        $links = CommercialLegalLinks::all();
 
-        foreach (CommercialLegalLinks::all() as $key => $url) {
-            $aceptaciones[$key] = [
-                'aceptado' => true,
-                'url' => $url,
-            ];
+        return collect(SecurityBaseTextOption::forNegotiation())
+            ->map(fn (array $check) => array_merge($check, [
+                'url' => $links[$check['key']] ?? $check['url'],
+            ]))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Reglas de las aceptaciones legales: solo las casillas visibles en la ficha.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function legalRules(): array
+    {
+        $rules = [];
+
+        foreach ($this->legalChecks() as $check) {
+            $rules[$check['field']] = ['required', 'accepted'];
         }
 
-        $aceptaciones['aceptado_en'] = now()->toIso8601String();
-
-        return $aceptaciones;
+        return $rules;
     }
 
     /**
@@ -695,7 +713,11 @@ class CommercialNegotiationPublicController extends Controller
             'payment_method' => $negotiation->payment_method,
             'payment_link' => $negotiation->payment_link,
             'status' => $negotiation->status,
-            'client_data' => $negotiation->client_data,
+            // La constancia de aceptaciones guarda IP y navegador: no viaja al
+            // navegador en el payload público de la ficha.
+            'client_data' => collect($negotiation->client_data ?? [])
+                ->except('legal_accepted')
+                ->all(),
             'link_days' => $negotiation->link_days,
             'link_expires_at' => $negotiation->link_expires_at?->toISOString(),
             'voucher_path' => $negotiation->voucher_path,

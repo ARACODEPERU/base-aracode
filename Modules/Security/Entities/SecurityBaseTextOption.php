@@ -1,0 +1,148 @@
+<?php
+
+namespace Modules\Security\Entities;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Casillas legales del bloque F (Configuraciones → Textos base).
+ *
+ * Cada fila es un check que el formulario público de la negociación muestra al
+ * cliente para aceptar un documento legal. Se guarda su texto (con la parte que
+ * se enlaza entre corchetes), el enlace del documento y si se muestra o no en
+ * la web.
+ *
+ * El bloque F dejó de ser un texto plano: las tres casillas se editan por
+ * separado en la pantalla de Textos base. Cada casilla puede apuntar a un tipo
+ * de documento legal del CMS: de ahí sale la versión que se guarda cuando el
+ * cliente acepta.
+ */
+class SecurityBaseTextOption extends Model
+{
+    protected $table = 'security_base_text_options';
+
+    /** Tipo de documento legal del CMS que corresponde a cada casilla de fábrica. */
+    public const DEFAULT_LEGAL_TYPES = [
+        'terminos' => 'terms',
+        'devoluciones' => 'refunds',
+        'privacidad' => 'privacy',
+    ];
+
+    /**
+     * Nombre con el que queda la aceptación en la constancia de la negociación
+     * (client_data.legal_accepted). Es el que se usa para responder por lo que
+     * el cliente aceptó y con qué versión.
+     */
+    public const ACCEPTANCE_NAMES = [
+        'terminos' => 'terms_accepted',
+        'devoluciones' => 'refund_accepted',
+        'privacidad' => 'privacy_accepted',
+    ];
+
+    protected $fillable = [
+        'key',
+        'label',
+        'url',
+        'legal_type',
+        'visible',
+    ];
+
+    protected $casts = [
+        'visible' => 'boolean',
+    ];
+
+    /**
+     * Casillas de fábrica: texto (con el enlace entre corchetes), enlace del
+     * documento y visibilidad. Son las tres aceptaciones que ya mostraba el
+     * formulario público.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function defaultRows(): array
+    {
+        return [
+            [
+                'key' => 'terminos',
+                'label' => 'He leído y comprendido los [Términos y Condiciones].',
+                'url' => '/terminos-condiciones',
+                'legal_type' => self::DEFAULT_LEGAL_TYPES['terminos'],
+                'visible' => true,
+            ],
+            [
+                'key' => 'devoluciones',
+                'label' => 'He leído y comprendido la [Política de Devoluciones, Reembolsos Transferencias].',
+                'url' => 'https://academy.globalcpaperu.com/politicas-de-devolucion',
+                'legal_type' => self::DEFAULT_LEGAL_TYPES['devoluciones'],
+                'visible' => true,
+            ],
+            [
+                'key' => 'privacidad',
+                'label' => 'He leído y comprendido la [Política de Privacidad].',
+                'url' => '/politica-privacidad',
+                'legal_type' => self::DEFAULT_LEGAL_TYPES['privacidad'],
+                'visible' => true,
+            ],
+        ];
+    }
+
+    /**
+     * Casillas ordenadas, en el orden en que se muestran en la ficha.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function ordered()
+    {
+        return self::query()->orderBy('id')->get();
+    }
+
+    /**
+     * Campo del formulario público al que corresponde cada casilla. Es el nombre
+     * que viaja al enviar la negociación (accepted_terminos, etc.).
+     */
+    public static function field(string $key): string
+    {
+        return 'accepted_'.$key;
+    }
+
+    /**
+     * Nombre de la aceptación en la constancia guardada (terms_accepted, etc.).
+     * Devuelve null si la casilla no tiene nombre de constancia.
+     */
+    public static function acceptanceName(string $key): ?string
+    {
+        return self::ACCEPTANCE_NAMES[$key] ?? null;
+    }
+
+    /**
+     * Documento legal del CMS cuyo tipo alimenta la versión de la casilla.
+     */
+    public function legalType(): ?string
+    {
+        $type = trim((string) $this->legal_type);
+
+        return $type !== '' ? $type : null;
+    }
+
+    /**
+     * Casillas que se muestran en la ficha: visibles y con texto. Las ocultas no
+     * llegan al formulario y por eso tampoco se exigen al enviar.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function forNegotiation(): array
+    {
+        return self::ordered()
+            // getAttribute: dentro de la clase, $option->visible leería la propiedad
+            // protegida del modelo ($visible de Eloquent) en vez del atributo.
+            ->filter(fn (self $option) => (bool) $option->getAttribute('visible') && trim((string) $option->label) !== '')
+            ->map(fn (self $option) => [
+                'key' => $option->key,
+                'field' => self::field($option->key),
+                'label' => (string) $option->label,
+                'url' => trim((string) $option->url) ?: null,
+                'legal_type' => $option->legalType(),
+            ])
+            ->values()
+            ->all();
+    }
+}

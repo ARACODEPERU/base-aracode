@@ -17,8 +17,10 @@ import Swal2 from "sweetalert2";
  * @param {object}   options.locks  Campos ya verificados (useVerifiedIdentityLocks).
  * @param {Function} [options.requestPrivacyConsent] Pide la aceptacion de la politica en un modal;
  *                                             resuelve true si el cliente la acepta.
+ * @param {Function} [options.privacyRequired] Indica si la casilla de privacidad se muestra en la
+ *                                             ficha; si el negocio la oculta, la consulta no la espera.
  */
-export function useRucSunatCheck({ form, token, locks, requestPrivacyConsent }) {
+export function useRucSunatCheck({ form, token, locks, requestPrivacyConsent, privacyRequired }) {
     const rucClientLoading = ref(false);
     // La consulta devolvio datos: razon social y direccion quedaron bloqueadas.
     const rucClientValidated = ref(false);
@@ -27,6 +29,9 @@ export function useRucSunatCheck({ form, token, locks, requestPrivacyConsent }) 
     const rucClientNotice = ref("");
     // Campos que bloqueo la ultima consulta: hay que soltarlos al cambiar de numero.
     const lockedByLastSearch = ref([]);
+
+    /** La politica de privacidad se exige solo si su casilla se muestra en la ficha. */
+    const needsPrivacy = () => Boolean(privacyRequired?.() ?? true);
 
     /**
      * Suelta los campos que bloqueo la consulta anterior. Con `clear` tambien los vacia,
@@ -66,7 +71,7 @@ export function useRucSunatCheck({ form, token, locks, requestPrivacyConsent }) 
         // privacidad: consultarlo en SUNAT ya es tratar su dato. La aceptacion se pide
         // en un modal (sus casillas estan al final del formulario) y, al aceptarla, la
         // consulta sigue sola.
-        if (! form.accepted_privacidad) {
+        if (needsPrivacy() && ! form.accepted_privacidad) {
             rucClientNotice.value = "Acepta la Política de Privacidad para verificar tu RUC.";
 
             Promise.resolve(requestPrivacyConsent?.()).then((accepted) => {

@@ -19,8 +19,10 @@ import Swal2 from "sweetalert2";
  * @param {object}   options.locks            Campos ya verificados (useVerifiedIdentityLocks).
  * @param {Function} [options.requestPrivacyConsent] Pide la aceptacion de la politica en un modal;
  *                                            resuelve true si el cliente la acepta.
+ * @param {Function} [options.privacyRequired] Indica si la casilla de privacidad se muestra en la
+ *                                            ficha; si el negocio la oculta, la consulta no la espera.
  */
-export function useDniReniecCheck({ form, token, isDni, normalizeNumber, numberLength, locks, requestPrivacyConsent }) {
+export function useDniReniecCheck({ form, token, isDni, normalizeNumber, numberLength, locks, requestPrivacyConsent, privacyRequired }) {
     const dniLoading = ref(false);
     // La consulta devolvio datos: los nombres quedaron bloqueados por RENIEC.
     const dniValidated = ref(false);
@@ -34,6 +36,9 @@ export function useDniReniecCheck({ form, token, isDni, normalizeNumber, numberL
 
     /** Longitud esperada del numero para el documento elegido (8 para L.E/DNI). */
     const expectedLength = () => Number(numberLength?.()) || 8;
+
+    /** La politica de privacidad se exige solo si su casilla se muestra en la ficha. */
+    const needsPrivacy = () => Boolean(privacyRequired?.() ?? true);
 
     /**
      * Suelta los campos que bloqueo la consulta anterior. Con `clear` tambien los vacia,
@@ -125,7 +130,7 @@ export function useDniReniecCheck({ form, token, isDni, normalizeNumber, numberL
         // la politica de privacidad: consultarlo en RENIEC ya es tratar su dato. La
         // aceptacion se pide en un modal (sus casillas estan al final del formulario) y,
         // al aceptarla, la consulta sigue sola.
-        if (! form.accepted_privacidad) {
+        if (needsPrivacy() && ! form.accepted_privacidad) {
             dniHint.value = "Acepta la Política de Privacidad para verificar tu documento.";
 
             if (promptConsent) {

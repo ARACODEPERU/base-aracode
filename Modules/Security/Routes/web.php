@@ -92,6 +92,10 @@ Route::middleware(['auth','user_activity_log'])->prefix('security')->group(funct
         Route::put('{code}', [BaseTextController::class, 'update'])
             ->where('code', '[A-Fa-f]')
             ->name('security_base_texts_update');
+        // Casillas legales del bloque F: texto, enlace y visibilidad por separado.
+        Route::put('casillas/{key}', [BaseTextController::class, 'updateOption'])
+            ->where('key', '[a-z_]+')
+            ->name('security_base_text_options_update');
     });
 
     Route::middleware('permission:conf_errores_eliminar')->prefix('errors')->group(function () {

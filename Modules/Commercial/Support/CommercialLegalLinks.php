@@ -3,42 +3,46 @@
 namespace Modules\Commercial\Support;
 
 use App\Models\Parameter;
+use Modules\Security\Entities\SecurityBaseTextOption;
 
 /**
  * Enlaces legales que el formulario publico de una negociacion muestra como checks
- * obligatorios: terminos y condiciones, politica de devoluciones y reembolsos, y
- * politica de privacidad.
+ * obligatorios: terminos y condiciones, politica de devoluciones, reembolsos y
+ * transferencias, y politica de privacidad.
  *
- * Cada enlace se guarda en un parametro (PN00002, PN00003 y PN00004) para poder
- * cambiarlo desde Comercial > Configuracion sin tocar codigo. Si un parametro queda
- * vacio se usa el valor por defecto, asi el formulario nunca se queda sin enlace.
+ * El texto, el enlace y la visibilidad de cada check se editan en
+ * Configuraciones > Textos base (bloque F, casillas legales). Aqui solo se
+ * resuelven las rutas del propio sitio con el dominio actual y se ofrece la API
+ * que usa Comercial > Configuracion para ver y guardar esos enlaces.
  */
 class CommercialLegalLinks
 {
-    /** Parametros donde vive cada enlace. */
+    /** Parametros legados donde vivian los enlaces antes de las casillas. */
     public const TERMINOS = 'PN00002';
 
     public const DEVOLUCIONES = 'PN00003';
 
     public const PRIVACIDAD = 'PN00004';
 
-    /**
-     * Clave que usan el formulario publico y la pagina de configuracion.
-     */
+    /** Clave del formulario (y de la casilla) con el parametro legado que respalda. */
     public const KEYS = [
         'terminos' => self::TERMINOS,
         'devoluciones' => self::DEVOLUCIONES,
         'privacidad' => self::PRIVACIDAD,
     ];
 
-    /**
-     * Valor por defecto cuando el parametro esta vacio. Los del propio sitio se
-     * guardan como ruta y se completan con el dominio al momento de usarlos.
-     */
+    /** Enlace de fabrica de cada casilla, usado si queda vacia. */
     public const DEFAULTS = [
         'terminos' => '/terminos-condiciones',
         'devoluciones' => 'https://academy.globalcpaperu.com/politicas-de-devolucion',
         'privacidad' => '/politica-privacidad',
+    ];
+
+    /** Texto de fabrica de cada casilla, usado si queda vacia. */
+    public const DEFAULT_LABELS = [
+        'terminos' => 'He leído y comprendido los [Términos y Condiciones].',
+        'devoluciones' => 'He leído y comprendido la [Política de Devoluciones, Reembolsos Transferencias].',
+        'privacidad' => 'He leído y comprendido la [Política de Privacidad].',
     ];
 
     /**
@@ -52,7 +56,7 @@ class CommercialLegalLinks
         $links = [];
 
         foreach (self::KEYS as $key => $code) {
-            $links[$key] = self::resolve($code, self::DEFAULTS[$key]);
+            $links[$key] = self::resolve(self::storedUrl($key, $code));
         }
 
         return $links;
@@ -68,15 +72,15 @@ class CommercialLegalLinks
         $values = [];
 
         foreach (self::KEYS as $key => $code) {
-            $values[$key] = self::storedValue($code) ?? self::DEFAULTS[$key];
+            $values[$key] = self::storedUrl($key, $code);
         }
 
         return $values;
     }
 
     /**
-     * Guarda los enlaces en sus parametros. Un valor vacio vuelve a dejar el enlace en
-     * su valor por defecto.
+     * Guarda los enlaces en las casillas legales (bloque F). Un valor vacio deja
+     * otra vez el enlace por defecto.
      *
      * @param  array<string, string|null>  $values
      */
@@ -87,41 +91,56 @@ class CommercialLegalLinks
                 continue;
             }
 
-            Parameter::where('parameter_code', $code)->update([
-                'value_default' => trim((string) $values[$key]) ?: self::DEFAULTS[$key],
-            ]);
+            $url = trim((string) $values[$key]) ?: self::DEFAULTS[$key];
+            $option = SecurityBaseTextOption::query()->where('key', $key)->first();
+
+            if ($option) {
+                $option->update(['url' => $url]);
+
+                continue;
+            }
+
+            // Instalacion sin la tabla de casillas: se mantiene el respaldo en el
+            // parametro legado para no perder el enlace.
+            Parameter::where('parameter_code', $code)->update(['value_default' => $url]);
         }
     }
 
     /**
-     * Etiqueta visible de cada enlace, la misma que se muestra en los checks.
+     * Texto visible de cada casilla, el mismo que se muestra en los checks.
      *
      * @return array<string, string>
      */
     public static function labels(): array
     {
-        return [
-            'terminos' => 'He leido los terminos y condiciones',
-            'devoluciones' => 'He leido Politica de devoluciones y Reembolsos - CPA Academy',
-            'privacidad' => 'He leido la Politica de Privacidad',
-        ];
-    }
+        $labels = [];
 
-    private static function resolve(string $code, string $default): string
-    {
-        $value = self::storedValue($code) ?? $default;
+        foreach (self::KEYS as $key => $code) {
+            $label = SecurityBaseTextOption::query()->where('key', $key)->value('label');
 
-        return preg_match('#^https?://#i', $value) ? $value : url($value);
-    }
-
-    private static function storedValue(string $code): ?string
-    {
-        $value = Parameter::where('parameter_code', $code)->value('value_default');
-
-        if (! is_string($value) || trim($value) === '') {
-            return null;
+            $labels[$key] = trim((string) $label) ?: self::DEFAULT_LABELS[$key];
         }
 
-        return trim($value);
+        return $labels;
+    }
+
+    /**
+     * Enlace guardado de una casilla; si esta vacio se usa el parametro legado y,
+     * al final, el valor de fabrica.
+     */
+    private static function storedUrl(string $key, string $code): string
+    {
+        $url = SecurityBaseTextOption::query()->where('key', $key)->value('url');
+
+        if (! is_string($url) || trim($url) === '') {
+            $url = Parameter::where('parameter_code', $code)->value('value_default');
+        }
+
+        return trim((string) $url) ?: self::DEFAULTS[$key];
+    }
+
+    private static function resolve(string $value): string
+    {
+        return preg_match('#^https?://#i', $value) ? $value : url($value);
     }
 }

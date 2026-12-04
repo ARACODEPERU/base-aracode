@@ -19,8 +19,12 @@ class BaseTexts
     /** Texto que reemplaza a un dato que el curso todavia no tiene. */
     public const PENDING = 'por confirmar';
 
-    /** Codigos que se envian a la ficha, en el orden en que se muestran. */
-    public const CODES = ['A', 'B', 'C', 'D', 'E', 'F'];
+    /**
+     * Codigos de texto que se envian a la ficha, en el orden en que se muestran.
+     * El bloque F no viaja aqui: son las casillas legales, que se leen desde
+     * SecurityBaseTextOption con su texto, enlace y visibilidad.
+     */
+    public const CODES = ['A', 'B', 'C', 'D', 'E'];
 
     /**
      * Textos cargados, indexados por codigo. Los bloques vacios no viajan.

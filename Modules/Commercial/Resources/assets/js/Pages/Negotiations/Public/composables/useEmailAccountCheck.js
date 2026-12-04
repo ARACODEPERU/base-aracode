@@ -13,8 +13,10 @@ import Swal2 from "sweetalert2";
  * @param {object}   options.form       Formulario de Inertia (fuente del correo).
  * @param {string}   options.token      Token publico de la negociacion.
  * @param {Function} options.loadPerson Carga la ficha de la persona de esa cuenta.
+ * @param {Function} [options.privacyRequired] Indica si la casilla de privacidad se muestra en la
+ *                                       ficha; si el negocio la oculta, el correo se consulta igual.
  */
-export function useEmailAccountCheck({ form, token, loadPerson }) {
+export function useEmailAccountCheck({ form, token, loadPerson, privacyRequired }) {
     // Correo (normalizado) que el cliente ya confirmo como cuenta existente. Si escribe
     // otro correo hay que volver a confirmar.
     const emailAccountConfirmed = ref("");
@@ -22,6 +24,9 @@ export function useEmailAccountCheck({ form, token, loadPerson }) {
     const suppressEmailCheck = ref(false);
 
     const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
+
+    /** La politica de privacidad se exige solo si su casilla se muestra en la ficha. */
+    const needsPrivacy = () => Boolean(privacyRequired?.() ?? true);
 
     /** El formulario se esta enviando: no se abren dialogos de correo encima del resumen. */
     const markSubmitting = () => {
@@ -37,7 +42,7 @@ export function useEmailAccountCheck({ form, token, loadPerson }) {
     const checkEmailAccount = () => {
         // El correo es un dato personal: no se consulta si ya tiene cuenta hasta que
         // el titular acepta la politica de privacidad del formulario.
-        if (! form.accepted_privacidad) return;
+        if (needsPrivacy() && ! form.accepted_privacidad) return;
 
         const email = String(form.email || "").trim();
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;

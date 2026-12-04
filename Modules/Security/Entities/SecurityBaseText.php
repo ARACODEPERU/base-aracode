@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  *  D  fechas del curso (ficha de negociación). Usa los marcadores {inicio},
  *     {fin} y {sesiones}, que se reemplazan con los datos del curso asociado.
  *  E  texto ACCA (ficha de negociación).
- *  F  casillas de documentos legales (ficha de negociación y carrito).
+ *  F  ya no es un texto: las casillas legales se editan y guardan en
+ *     SecurityBaseTextOption (texto, enlace y visibilidad de cada check).
  *
  * Un bloque sin `body` no se muestra en pantalla: así C y E quedan ocultos
  * hasta que el negocio escriba su texto.
@@ -69,11 +70,14 @@ class SecurityBaseText extends Model
                 'place' => 'Ficha de negociación',
                 'body' => null,
             ],
+            // El bloque F son las casillas legales: no tiene texto plano, su
+            // contenido vive en SecurityBaseTextOption. La fila se mantiene para
+            // que la migración que ya la sembró siga siendo válida.
             [
                 'code' => 'F',
                 'name' => 'Casillas',
                 'place' => 'Ficha de negociación y carrito',
-                'body' => '☐ He leído y comprendido los [Términos y Condiciones]. ☐ He leído y comprendido la [Política de Devoluciones, Reembolsos y Transferencias]. ☐ He leído y comprendido la [Política de Privacidad].',
+                'body' => null,
             ],
         ];
     }

@@ -36,9 +36,9 @@ const props = defineProps({
     // TC vigente para mostrar el equivalente en soles cuando la negociacion es USD.
     multiCurrencyEnabled: { type: Boolean, default: false },
     exchangeRate: { type: Number, default: null },
-    // Enlaces legales configurables en Comercial > Configuracion: los documentos que el
-    // cliente debe aceptar antes de enviar sus datos.
-    legalLinks: { type: Object, default: () => ({}) },
+    // Casillas legales visibles, configuradas en Configuraciones > Textos base
+    // (bloque F): texto, enlace y si se muestran en la ficha.
+    legal_checks: { type: Array, default: () => [] },
     // Datos del curso de la negociacion (inicio, fin, sesiones y brochure). Llega null
     // cuando la negociacion es de una suscripcion o el curso ya no existe.
     course_details: { type: Object, default: () => null },
@@ -46,20 +46,46 @@ const props = defineProps({
     base_texts: { type: Object, default: () => ({}) },
 });
 
-// Documentos legales que el cliente debe leer y aceptar antes de enviar sus datos. El
-// texto de cada check es el enlace al documento (se abre en otra pestana).
-const legalChecks = [
-    { field: "accepted_terminos", linkKey: "terminos", label: "He leído los términos y condiciones" },
-    { field: "accepted_devoluciones", linkKey: "devoluciones", label: "He leído Política de devoluciones y Reembolsos - CPA Academy" },
-    { field: "accepted_privacidad", linkKey: "privacidad", label: "He leído la Política de Privacidad" },
-];
+// Casillas legales visibles, configuradas en Configuraciones > Textos base (bloque F).
+// Cada una trae su texto (con la parte que se enlaza entre corchetes) y su enlace.
+const legalChecks = computed(() => props.legal_checks ?? []);
 
-const legalLink = (key) => props.legalLinks?.[key] ?? "#";
+// La casilla de privacidad habilita las consultas de identidad (RENIEC, SUNAT y
+// correo). Si el negocio la oculta, esas consultas ya no la esperan.
+const privacyRequired = computed(() =>
+    legalChecks.value.some((check) => check.field === "accepted_privacidad")
+);
 
-// Sin las tres aceptaciones no se envia ni se guarda nada: se le dice al cliente que
-// documentos le faltan revisar.
+/**
+ * Separa el texto de una casilla: lo que va antes del corchete, el texto entre
+ * corchetes (que se enlaza al documento) y lo que sigue después.
+ */
+const labelParts = (label) => {
+    const text = String(label ?? "");
+    const match = text.match(/\[([^\]]+)\]/);
+
+    if (! match) {
+        return { before: "", link: text, after: "" };
+    }
+
+    const index = text.indexOf(match[0]);
+
+    return {
+        before: text.slice(0, index),
+        link: match[1],
+        after: text.slice(index + match[0].length),
+    };
+};
+
+// Mensaje de la primera casilla visible que el servidor rechazó.
+const legalError = computed(() =>
+    legalChecks.value.map((check) => form.errors[check.field]).find((message) => message) ?? null
+);
+
+// Sin las aceptaciones visibles no se envia ni se guarda nada: se le dice al cliente
+// que documentos le faltan revisar.
 const validateLegalChecks = () => {
-    const faltantes = legalChecks.filter((check) => !form[check.field]);
+    const faltantes = legalChecks.value.filter((check) => !form[check.field]);
 
     if (faltantes.length === 0) {
         return true;
@@ -68,7 +94,7 @@ const validateLegalChecks = () => {
     Swal2.fire({
         title: "Debes aceptar los documentos",
         html: `<p style="text-align:left;">Para continuar, marca las siguientes casillas:</p><ul style="text-align:left;margin-top:8px;">${faltantes
-            .map((check) => `<li>${check.label}</li>`)
+            .map((check) => `<li>${escapeHtml(labelParts(check.label).link)}</li>`)
             .join("")}</ul>`,
         icon: "warning",
         padding: "2em",
@@ -84,19 +110,30 @@ const validateLegalChecks = () => {
  * (RENIEC, SUNAT o "ya es alumno"), asi que se le muestran aqui las mismas casillas: al
  * confirmar quedan marcadas tambien en el formulario y el envio las valida igual.
  *
- * Resuelve true solo si se acepto la politica de privacidad, que es la que habilita las
- * consultas de identidad.
+ * Resuelve true si se acepto la politica de privacidad, que es la que habilita las
+ * consultas de identidad. Si esa casilla esta oculta en Textos base, resuelve true sin
+ * abrir el modal: el negocio decidio no pedirla.
  */
 const requestLegalAcceptance = () => {
-    const casillas = legalChecks.map((check) => `
-        <label for="legal-modal-${check.field}" style="display:flex;align-items:flex-start;gap:10px;text-align:left;margin:0 0 12px;cursor:pointer;">
-            <input type="checkbox" id="legal-modal-${check.field}" ${form[check.field] ? "checked" : ""} style="flex:none;width:16px;height:16px;margin:3px 0 0;" />
-            <span style="font-size:13px;line-height:1.4;">
-                ${escapeHtml(check.label)}
-                <a href="${escapeHtml(legalLink(check.linkKey))}" target="_blank" rel="noopener noreferrer" style="margin-left:6px;text-decoration:underline;white-space:nowrap;">Ver documento</a>
-            </span>
-        </label>
-    `).join("");
+    if (! privacyRequired.value) {
+        return Promise.resolve(true);
+    }
+
+    const casillas = legalChecks.value.map((check) => {
+        const parts = labelParts(check.label);
+        const enlace = check.url
+            ? `<a href="${escapeHtml(check.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">${escapeHtml(parts.link)}</a>`
+            : escapeHtml(parts.link);
+
+        return `
+            <label for="legal-modal-${check.field}" style="display:flex;align-items:flex-start;gap:10px;text-align:left;margin:0 0 12px;cursor:pointer;">
+                <input type="checkbox" id="legal-modal-${check.field}" ${form[check.field] ? "checked" : ""} style="flex:none;width:16px;height:16px;margin:3px 0 0;" />
+                <span style="font-size:13px;line-height:1.4;">
+                    ${escapeHtml(parts.before)}${enlace}${escapeHtml(parts.after)}
+                </span>
+            </label>
+        `;
+    }).join("");
 
     return Swal2.fire({
         title: "Acepta la Política de Privacidad",
@@ -117,7 +154,7 @@ const requestLegalAcceptance = () => {
         preConfirm: () => {
             const marcadas = {};
 
-            legalChecks.forEach((check) => {
+            legalChecks.value.forEach((check) => {
                 marcadas[check.field] = Boolean(document.getElementById(`legal-modal-${check.field}`)?.checked);
             });
 
@@ -133,11 +170,11 @@ const requestLegalAcceptance = () => {
 
         // Las casillas del modal son las mismas del formulario: lo marcado (o desmarcado)
         // aqui se refleja en la seccion de documentos legales de abajo.
-        legalChecks.forEach((check) => {
+        legalChecks.value.forEach((check) => {
             form[check.field] = Boolean(result.value[check.field]);
         });
 
-        form.clearErrors(legalChecks.map((check) => check.field));
+        form.clearErrors(legalChecks.value.map((check) => check.field));
 
         return true;
     });
@@ -475,6 +512,8 @@ const {
     locks: { lockFields, unlockFields },
     // Con la politica sin aceptar se muestra el modal de aceptacion y la consulta sigue.
     requestPrivacyConsent: requestLegalAcceptance,
+    // Si la casilla de privacidad esta oculta en Textos base, la consulta no la espera.
+    privacyRequired: () => privacyRequired.value,
 });
 
 const {
@@ -492,6 +531,8 @@ const {
     locks: { lockFields, unlockFields },
     // Con la politica sin aceptar se muestra el modal de aceptacion y la consulta sigue.
     requestPrivacyConsent: requestLegalAcceptance,
+    // Si la casilla de privacidad esta oculta en Textos base, la consulta no la espera.
+    privacyRequired: () => privacyRequired.value,
 });
 
 // El numero del documento cambio: se descarta la consulta anterior y la ficha que se
@@ -516,6 +557,8 @@ const {
     form,
     token: props.negotiation.token,
     loadPerson: loadVerifiedPerson,
+    // Si la casilla de privacidad esta oculta en Textos base, no se espera.
+    privacyRequired: () => privacyRequired.value,
 });
 
 const searchPerson = () => {
@@ -524,7 +567,7 @@ const searchPerson = () => {
     // La busqueda manda el documento al servidor: no sale del navegador hasta que
     // el titular acepta la politica de privacidad. La aceptacion se pide en el modal
     // (las casillas estan al final del formulario) y, al aceptarla, la busqueda sigue.
-    if (! form.accepted_privacidad) {
+    if (privacyRequired.value && ! form.accepted_privacidad) {
         requestLegalAcceptance().then((accepted) => {
             if (accepted) searchPerson();
         });
@@ -690,7 +733,7 @@ watch(() => form.document_type_id, (current, previous) => {
 // aceptarla: asi el formulario no queda bloqueado esperando una verificacion que, por
 // el corte anterior, nunca llego a correr.
 watch(() => form.accepted_privacidad, (accepted) => {
-    if (! accepted) return;
+    if (! privacyRequired.value || ! accepted) return;
 
     if (isRuc.value) {
         if (! rucClientSearched.value && String(form.number || "").length === 11) {
@@ -1835,13 +1878,13 @@ watch(brickFormVisible, async (visible) => {
                             <InputError :message="form.errors.voucher" class="mt-2" />
                         </div>
 
-                        <!-- Documentos legales obligatorios: el texto de cada check es el enlace -->
-                        <div class="mt-6 border-t border-gray-200 pt-5 dark:border-gray-700">
+                        <!-- Casillas legales visibles, configuradas en Configuraciones > Textos base -->
+                        <div v-if="legalChecks.length" class="mt-6 border-t border-gray-200 pt-5 dark:border-gray-700">
                             <p class="mb-1 text-sm font-semibold text-gray-800 dark:text-white">
                                 Documentos legales
                             </p>
                             <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-                                Debes leer y aceptar los tres documentos para enviar tus datos.
+                                Debes leer y aceptar las casillas para enviar tus datos.
                             </p>
 
                             <div class="space-y-3">
@@ -1852,21 +1895,21 @@ watch(brickFormVisible, async (visible) => {
                                         type="checkbox"
                                         class="form-checkbox mt-0.5 shrink-0 text-primary"
                                     />
-                                    <a
-                                        :href="legalLink(check.linkKey)"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="text-sm text-gray-600 hover:underline dark:text-gray-300"
-                                    >
-                                        {{ check.label }}
-                                    </a>
+                                    <label :for="check.field" class="text-sm text-gray-600 dark:text-gray-300">
+                                        <template v-if="check.url">
+                                            {{ labelParts(check.label).before }}<a
+                                                :href="check.url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="hover:underline"
+                                            >{{ labelParts(check.label).link }}</a>{{ labelParts(check.label).after }}
+                                        </template>
+                                        <template v-else>{{ check.label }}</template>
+                                    </label>
                                 </div>
                             </div>
 
-                            <InputError
-                                :message="form.errors.accepted_terminos || form.errors.accepted_devoluciones || form.errors.accepted_privacidad"
-                                class="mt-2"
-                            />
+                            <InputError :message="legalError" class="mt-2" />
                         </div>
 
                         <div v-if="showSubmitButton" class="mt-6 flex justify-end">
