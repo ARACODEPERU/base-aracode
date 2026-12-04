@@ -546,8 +546,10 @@ class AcaStudentController extends Controller
 
         // roles superiores que no sea alumno pueden ver todos los curso
         if ($user->hasAnyRole(['admin', 'Docente', 'Administrador'])) {
+            // La vista de Mis Cursos no muestra ningun dato del docente, por eso
+            // no se carga teacher.person (evita enviar informacion personal).
             $mycourses = AcaCourse::with('modules.themes.contents')
-                ->with('teacher.person')->where('status', true)
+                ->where('status', true)
                 ->with('category')
                 ->with('modality')
                 ->orderBy('id', 'DESC')
@@ -651,7 +653,6 @@ class AcaStudentController extends Controller
             ->with([
                 'course.modules.themes.contents',
                 'course.modality',
-                'course.teacher.person',
                 'course.category',
             ])
             // Varias filas para el mismo curso (reintentos de pago) se muestran
@@ -759,9 +760,10 @@ class AcaStudentController extends Controller
             ->all();
 
         // 4. Obtener todos los cursos disponibles
+        // Sin teacher.person: el catalogo del alumno solo necesita los datos
+        // del curso, no la informacion personal del docente.
         $allCourses = AcaCourse::with('modules.themes.contents')
                 ->with('modality')
-                ->with('teacher.person')
                 ->with('landing:id,course_id,url_slug,is_published')
                 ->orderBy('id', 'DESC')
                 ->get();
