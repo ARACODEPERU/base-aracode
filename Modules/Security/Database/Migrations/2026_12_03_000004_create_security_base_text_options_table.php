@@ -31,12 +31,18 @@ return new class extends Migration
 
         $now = now();
 
+        // Solo se insertan las columnas que ya existen: `legal_type` se agrega
+        // en la migración 2026_12_03_000005, que se encarga de rellenarla.
+        $columns = Schema::getColumnListing('security_base_text_options');
+
         // Se inserta solo lo que falte: la migración se puede re-ejecutar sin
         // duplicar filas ni pisar un texto ya editado desde la pantalla.
         foreach (SecurityBaseTextOption::defaultRows() as $row) {
             if (DB::table('security_base_text_options')->where('key', $row['key'])->exists()) {
                 continue;
             }
+
+            $row = array_intersect_key($row, array_flip($columns));
 
             DB::table('security_base_text_options')->insert(array_merge($row, [
                 'created_at' => $now,

@@ -1,7 +1,79 @@
-@extends('aracode.layouts.webpage')
+@extends('layouts.webpage')
 {{-- @section('title', '- Validar Certificado') <-- Agrega esta línea --}}
 @section('content')
 
+    <style>
+        .cert-hero {
+            background-color: #c7121b;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+            background-size: 62px 62px;
+            border-radius: 18px;
+            color: #ffffff;
+            text-align: center;
+            padding: 30px 40px 34px;
+            margin-top: 48px;
+        }
+
+        .cert-hero h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
+            color: #ffffff;
+            margin: 0 auto 8px;
+            max-width: 960px;
+        }
+
+        .cert-search {
+            position: relative;
+            max-width: 460px;
+            margin: 26px auto 0;
+        }
+
+        .cert-search input {
+            width: 100%;
+            height: 56px;
+            padding: 0 18px 0 46px;
+            border: 0;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #1d1d1b;
+            font-size: 0.95rem;
+            outline: none;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+        }
+
+        .cert-search input::placeholder {
+            color: #8b8f94;
+        }
+
+        .cert-search-btn {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #1d1d1b;
+            cursor: pointer;
+        }
+
+        .cert-search-btn svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        @media (max-width: 767.98px) {
+            .cert-hero { padding: 24px 22px 26px; }
+            .cert-hero h1 { font-size: 1.85rem; }
+        }
+    </style>
 
     <div class="tap-top"><i data-feather="chevrons-up"></i></div>
 
@@ -9,32 +81,28 @@
         <x-header />
 
         <div class="page-body-wrapper">
+            <x-sidebar />
+
             <div class="page-body" x-data>
                 <div class="container-fluid pb-5">
 
-        <div class="mt-5 w-full transition-all duration-[.25s] sm:mt-5 lg:mt-6">
-            <div style="text-align:center;">
-                <h1 class="title_aracode" style="font-size: 45px; line-height: 1.1; font-weight: 700;">
-                    Validar Certificado
-                </h1>
-            </div>
+        <div class="cert-hero">
+            <h1>Valida un certificado de CPA Academy</h1>
+
+            @if ($person == "")
+                <form id="search-form" class="cert-search" method="get">
+                    <button type="submit" class="cert-search-btn" aria-label="Buscar certificado">
+                        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
+                        </svg>
+                    </button>
+                    <input type="search" id="default-search" placeholder="Ingresa Numero DNI" required
+                        autocomplete="off" name="dni"/>
+                </form>
+            @endif
         </div>
 
         @if ($person=="")
-
-        <form id="search-form" class="max-w-md mx-auto" method="get">
-            <label for="default-search" class="mb-2 text-sm font-medium text-gray-900 sr-only dark:text-white">Search</label>
-            <div class="relative">
-                <div class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none">
-                    <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
-                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
-                    </svg>
-                </div>
-                <input type="search" id="default-search" class="block w-full p-4 ps-10 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Ingresa Numero DNI" required
-                name="dni"/>
-                <button type="submit" class="text-white absolute end-2.5 bottom-2.5 bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"></button>
-            </div>
-        </form>
 
         <script>
             document.getElementById('search-form').addEventListener('submit', function(event) {
@@ -187,15 +255,12 @@
         </div>
         @endif
 
-                    <x-footer />
                 </div>
             </div>
         </div>
+
+        <x-footer />
     </div>
-
-    <br>
-    <br>
-
 
     <script>
         let currentIndex = 0;
