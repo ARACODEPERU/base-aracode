@@ -1512,9 +1512,21 @@ class AcaCertificateController extends Controller
             }])->where('module_id', $module_id)->get();
 
             foreach ($themes as $theme) {
-                $totalContents = $theme->contents->reject(fn($c) => $c->is_file == 4)->count();
+                // Solo cuentan los contenidos que siguen existiendo: el historial
+                // conserva filas de contenidos eliminados o reemplazados.
+                $habilitados = $theme->contents
+                    ->reject(fn ($c) => (int) $c->is_file === 4)
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id);
+                $totalContents = $habilitados->count();
                 if ($totalContents > 0) {
-                    $viewedContents = $theme->student_history->unique('content_id')->count();
+                    $viewedContents = $theme->student_history
+                        ->pluck('content_id')
+                        ->filter()
+                        ->map(fn ($id) => (int) $id)
+                        ->unique()
+                        ->intersect($habilitados)
+                        ->count();
                     $progress = round(($viewedContents / $totalContents) * 100);
                     if ($progress < 100) {
 

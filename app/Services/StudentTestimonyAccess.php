@@ -9,6 +9,7 @@ use Modules\Academic\Entities\AcaCertificate;
 use Modules\Academic\Entities\AcaContent;
 use Modules\Academic\Entities\AcaCourse;
 use Modules\Academic\Entities\AcaStudentHistory;
+use Modules\Academic\Services\CourseProgressService;
 use Modules\CMS\Entities\CmsTestimony;
 
 /**
@@ -114,11 +115,12 @@ class StudentTestimonyAccess
             ->selectRaw('aca_modules.course_id as course_id, COUNT(*) as total')
             ->pluck('total', 'course_id');
 
-        $viewed = AcaStudentHistory::where('person_id', $personId)
-            ->whereIn('course_id', $courseIds)
-            ->groupBy('course_id')
-            ->selectRaw('course_id, COUNT(DISTINCT content_id) as total')
-            ->pluck('total', 'course_id');
+        // Solo cuentan los contenidos que existan hoy: el historial conserva
+        // filas de contenidos eliminados o reemplazados.
+        $viewed = app(CourseProgressService::class)->contenidosVistosPorCurso(
+            (int) $personId,
+            $courseIds->map(fn ($id) => (int) $id)->all()
+        );
 
         $completedIds = $courseIds->filter(function ($courseId) use ($totals, $viewed) {
             $total = (int) ($totals[$courseId] ?? 0);

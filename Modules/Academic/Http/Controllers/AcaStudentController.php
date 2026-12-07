@@ -30,6 +30,7 @@ use Modules\Academic\Entities\AcaCourse;
 use Modules\Academic\Entities\AcaModule;
 use Illuminate\Http\RedirectResponse;
 use Modules\Academic\Entities\AcaStudentSubscription;
+use Modules\Academic\Services\CourseProgressService;
 use Modules\Academic\Services\SubscriptionContentPermissions;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Support\Facades\Cache;
@@ -568,11 +569,13 @@ class AcaStudentController extends Controller
         // Calcular progreso para todos los cursos (sin importar matrícula)
         $personId = $user->person_id;
 
-        $viewedContentByCourse = AcaStudentHistory::where('person_id', $personId)
-            ->whereIn('course_id', $mycourses->pluck('id'))
-            ->selectRaw('course_id, COUNT(DISTINCT content_id) as total')
-            ->groupBy('course_id')
-            ->pluck('total', 'course_id');
+        // Solo suman los contenidos que hoy existen: el historial conserva filas
+        // de contenidos eliminados que no deben contar para el avance.
+        $viewedContentByCourse = app(CourseProgressService::class)
+            ->contenidosVistosPorCurso(
+                (int) $personId,
+                $mycourses->pluck('id')->map(fn ($id) => (int) $id)->all()
+            );
 
         $mycourses = $mycourses->map(function ($course) use ($viewedContentByCourse, $student_id) {
             $course->total_activity = $viewedContentByCourse->get($course->id, 0);
@@ -639,6 +642,7 @@ class AcaStudentController extends Controller
             ->get();
 
         $today = Carbon::today();
+        $progressService = app(CourseProgressService::class);
 
         $coursesRegistered = AcaCapRegistration::query()
             ->join('aca_courses', 'aca_cap_registrations.course_id', '=', 'aca_courses.id')
@@ -665,20 +669,21 @@ class AcaStudentController extends Controller
             ->unique('course_id')
             ->sortBy(fn ($registration) => $registration->course?->description)
             ->values()
-            ->map(function ($registration) use ($student_id, $user) {
+            ->map(function ($registration) use ($student_id, $user, $progressService) {
                 $course = $registration->course;
                 $course->can_view = true;
 
-                // Total de actividades/contenidos vistos
-                $course->total_activity = AcaStudentHistory::where('person_id', $user->person_id)
-                    ->where('course_id', $registration->course->id)
-                    ->distinct('content_id')
-                    ->count('content_id');
+                // Contenidos vistos: solo los que hoy existen en el curso.
+                $course->total_activity = $progressService->contenidosVistos(
+                    (int) $user->person_id,
+                    (int) $course->id
+                );
 
-                // Contenido total del curso
+                // Contenido total del curso: los exámenes no cuentan para el
+                // certificado, así que tampoco suman aquí.
                 $course->contents_total = $course->modules->sum(function ($module) {
                     return $module->themes->sum(function ($theme) {
-                        return $theme->contents->count();
+                        return $theme->contents->reject(fn ($content) => (int) $content->is_file === 4)->count();
                     });
                 });
 
@@ -1075,10 +1080,26 @@ class AcaStudentController extends Controller
 
         // Recalcular progreso después del filtrado. En la vista previa el
         // progreso se calcula en el navegador para no tocar el historial real.
+        // Solo cuentan los contenidos habilitados que siguen existiendo: el
+        // historial puede incluir contenidos borrados o que hoy no se muestran.
         $module->themes->each(function ($theme) use ($isPreview) {
-            $totalContents = $theme->contents->reject(fn ($c) => $c->is_file == 4)->count();
-            $viewedContents = $isPreview ? 0 : $theme->student_history->unique('content_id')->count();
-            $theme->progress = $totalContents > 0 ? round(($viewedContents / $totalContents) * 100) : 0;
+            $habilitados = $theme->contents
+                ->reject(fn ($c) => (int) $c->is_file === 4)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id);
+            $totalContents = $habilitados->count();
+            $viewedContents = $isPreview
+                ? 0
+                : $theme->student_history
+                    ->pluck('content_id')
+                    ->filter()
+                    ->map(fn ($id) => (int) $id)
+                    ->unique()
+                    ->intersect($habilitados)
+                    ->count();
+            $theme->progress = $totalContents > 0
+                ? (int) min(100, round(($viewedContents / $totalContents) * 100))
+                : 0;
         });
 
         return [
@@ -1710,15 +1731,11 @@ class AcaStudentController extends Controller
         $course = AcaCourse::find($courseId);
         if (!$course || !$course->auto_certificate) return;
 
-        $contentsViewed = AcaStudentHistory::where('user_id', $userId)
-            ->where('course_id', $courseId)
-            ->distinct('content_id')
-            ->count('content_id');
-
-        $totalContents = AcaModule::where('course_id', $courseId)
-            ->with(['themes.contents' => fn($q) => $q->where('is_file', '!=', 4)])
-            ->get()
-            ->sum(fn($module) => $module->themes->sum(fn($theme) => $theme->contents->count()));
+        // El historial puede apuntar a contenidos que se borraron o se
+        // reemplazaron; solo cuentan los contenidos vigentes del curso.
+        $progressService = app(CourseProgressService::class);
+        $contentsViewed = $progressService->contenidosVistos((int) Auth::user()->person_id, (int) $courseId);
+        $totalContents = $progressService->totalContenidos((int) $courseId);
 
         if ($contentsViewed >= $totalContents && $totalContents > 0) {
             $registration = AcaCapRegistration::where('student_id', $student->id)

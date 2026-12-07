@@ -186,10 +186,12 @@
     const countContents = (course) => {
         if (!course.modules) return 0;
 
-        // Recorremos módulos -> temas -> contenidos
+        // Recorremos módulos -> temas -> contenidos. Los exámenes (is_file 4) no
+        // cuentan para el certificado, así que tampoco suman en el avance.
         return course.modules.reduce((total, module) => {
             const themeContents = module.themes?.reduce((subTotal, theme) => {
-                return subTotal + (theme.contents?.length || 0);
+                const contents = theme.contents?.filter((content) => Number(content.is_file) !== 4) || [];
+                return subTotal + contents.length;
             }, 0) || 0;
 
             return total + themeContents;
@@ -200,7 +202,8 @@
         if (total === 0) return 0;
         const activity = course.total_activity ?? 0;
         const percentage = (activity / total) * 100;
-        return Math.round(percentage);
+        // El progreso nunca supera el 100%: solo se cuentan contenidos vigentes.
+        return Math.min(100, Math.max(0, Math.round(percentage)));
     };
 
     const showCertificateButton = (course) => {
@@ -225,8 +228,8 @@
             if (course.certificate_exists) {
                 return 'Certificado listo';
             }
-            const viewed = course.contents_viewed || course.total_activity || 0;
-            const total = course.contents_total || countContents(course);
+            const total = course.contents_total ?? countContents(course);
+            const viewed = Math.min(course.contents_viewed ?? course.total_activity ?? 0, total);
             return `Progreso: ${viewed}/${total} contenidos`;
         } else {
             const status = course.student_grade >= 11 ? 'Aprobado' : 'En curso';
