@@ -9,11 +9,17 @@ use Illuminate\Support\Facades\Schema;
  *
  * Se guarda el cuerpo crudo para poder reprocesar una notificación sin perder
  * información; la deduplicación real se hace por el id del cobro.
+ *
+ * Idempotente: si la tabla ya existe no se vuelve a crear.
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('mercadopago_events')) {
+            return;
+        }
+
         Schema::create('mercadopago_events', function (Blueprint $table) {
             $table->id();
             $table->string('topic', 40)->comment('topic de la notificación (payment, subscription_authorized_payment, etc.)');

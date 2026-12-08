@@ -2,7 +2,9 @@
 
 namespace Modules\Security\Entities;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Casillas legales del bloque F (Configuraciones → Textos base).
@@ -93,12 +95,26 @@ class SecurityBaseTextOption extends Model
     }
 
     /**
-     * Casillas ordenadas, en el orden en que se muestran en la ficha.
+     * Indica si la tabla ya existe en esta instalación. Sin ella el formulario
+     * público sigue mostrándose, solo que sin las casillas legales.
+     */
+    public static function tableExists(): bool
+    {
+        return Schema::hasTable((new static)->getTable());
+    }
+
+    /**
+     * Casillas ordenadas, en el orden en que se muestran en la ficha. Sin la
+     * tabla devuelve una colección vacía.
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, self>
      */
     public static function ordered()
     {
+        if (! self::tableExists()) {
+            return new Collection();
+        }
+
         return self::query()->orderBy('id')->get();
     }
 
@@ -176,6 +192,10 @@ class SecurityBaseTextOption extends Model
     {
         $hidden = [];
 
+        if (! SecurityBaseTextCourse::tableExists()) {
+            return $hidden;
+        }
+
         foreach (SecurityBaseTextCourse::query()->whereIn('course_id', $courseIds)->get() as $row) {
             $hidden[$row->key] = isset($hidden[$row->key]) ? $hidden[$row->key] : true;
 
@@ -193,6 +213,10 @@ class SecurityBaseTextOption extends Model
      */
     private static function fBlockAllowsCourseConfig(): bool
     {
+        if (! SecurityBaseText::tableExists()) {
+            return true;
+        }
+
         $allow = SecurityBaseText::query()->where('code', 'F')->value('allow_course_config');
 
         return $allow === null ? true : (bool) $allow;

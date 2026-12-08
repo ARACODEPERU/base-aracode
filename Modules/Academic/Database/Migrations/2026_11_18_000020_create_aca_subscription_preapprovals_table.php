@@ -10,11 +10,17 @@ use Illuminate\Support\Facades\Schema;
  * Una fila por alumno y plan: guarda el id del preapproval en MercadoPago, el
  * estado, la fecha del próximo cobro y el snapshot de datos fiscales con el
  * que se emitirán los comprobantes de los meses siguientes.
+ *
+ * Idempotente: si la tabla ya existe no se vuelve a crear.
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('aca_subscription_preapprovals')) {
+            return;
+        }
+
         Schema::create('aca_subscription_preapprovals', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('student_id')->index()->comment('Alumno suscrito');

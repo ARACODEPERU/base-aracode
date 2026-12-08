@@ -130,7 +130,9 @@ class CommercialLegalLinks
             }
 
             $url = trim((string) $values[$key]) ?: self::DEFAULTS[$key];
-            $option = SecurityBaseTextOption::query()->where('key', $key)->first();
+            $option = SecurityBaseTextOption::tableExists()
+                ? SecurityBaseTextOption::query()->where('key', $key)->first()
+                : null;
 
             if ($option) {
                 $option->update(['url' => $url]);
@@ -153,8 +155,14 @@ class CommercialLegalLinks
     {
         $labels = [];
 
+        // Sin la tabla de casillas se usan los textos de fábrica: la pantalla
+        // que muestra los enlaces legales no se rompe.
+        $stored = SecurityBaseTextOption::tableExists()
+            ? SecurityBaseTextOption::query()->pluck('label', 'key')->all()
+            : [];
+
         foreach (self::KEYS as $key => $code) {
-            $label = SecurityBaseTextOption::query()->where('key', $key)->value('label');
+            $label = $stored[$key] ?? null;
 
             $labels[$key] = trim((string) $label) ?: self::DEFAULT_LABELS[$key];
         }
@@ -168,7 +176,9 @@ class CommercialLegalLinks
      */
     private static function storedUrl(string $key, string $code): string
     {
-        $url = SecurityBaseTextOption::query()->where('key', $key)->value('url');
+        $url = SecurityBaseTextOption::tableExists()
+            ? SecurityBaseTextOption::query()->where('key', $key)->value('url')
+            : null;
 
         if (! is_string($url) || trim($url) === '') {
             $url = Parameter::where('parameter_code', $code)->value('value_default');

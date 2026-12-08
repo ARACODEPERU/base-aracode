@@ -3,6 +3,7 @@
 namespace Modules\Security\Entities;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Visibilidad de un bloque de Textos base dentro de un curso.
@@ -35,8 +36,17 @@ class SecurityBaseTextCourse extends Model
      * de varios cursos; si el curso no tiene fila se usa el valor por defecto
      * (visible), para no cambiar lo que ya se veía.
      */
+    public static function tableExists(): bool
+    {
+        return Schema::hasTable((new static)->getTable());
+    }
+
     public static function visibleFor(int $courseId, string $key, bool $default = true): bool
     {
+        if (! self::tableExists()) {
+            return $default;
+        }
+
         $row = self::query()
             ->where('course_id', $courseId)
             ->where('key', $key)
@@ -53,6 +63,10 @@ class SecurityBaseTextCourse extends Model
      */
     public static function valuesFor(int $courseId): array
     {
+        if (! self::tableExists()) {
+            return [];
+        }
+
         return self::query()
             ->where('course_id', $courseId)
             ->pluck('visible', 'key')
@@ -71,7 +85,7 @@ class SecurityBaseTextCourse extends Model
     {
         $courseIds = self::normalizeCourseIds($courseIds);
 
-        if ($courseIds === []) {
+        if ($courseIds === [] || ! self::tableExists()) {
             return [];
         }
 
@@ -95,6 +109,10 @@ class SecurityBaseTextCourse extends Model
      */
     public static function syncFromRequest(int $courseId, array $values): void
     {
+        if (! self::tableExists()) {
+            return;
+        }
+
         $allowed = SecurityBaseText::courseConfigurableKeys($courseId);
 
         foreach ($values as $key => $visible) {

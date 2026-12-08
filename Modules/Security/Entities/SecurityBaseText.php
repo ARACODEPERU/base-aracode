@@ -2,7 +2,9 @@
 
 namespace Modules\Security\Entities;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Texto base editable desde Configuraciones → Textos base.
@@ -119,13 +121,47 @@ class SecurityBaseText extends Model
     }
 
     /**
-     * Bloques ordenados por código.
+     * Indica si la tabla ya existe en esta instalación. En bases donde todavía
+     * no se ejecutaron las migraciones de Textos base la web pública sigue
+     * funcionando: los bloques simplemente no se muestran.
+     */
+    public static function tableExists(): bool
+    {
+        return Schema::hasTable((new static)->getTable());
+    }
+
+    /**
+     * Bloques ordenados por código. Sin la tabla devuelve una colección vacía
+     * para no romper la pantalla que los muestra.
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, self>
      */
     public static function ordered()
     {
+        if (! self::tableExists()) {
+            return new Collection();
+        }
+
         return self::query()->orderBy('code')->get();
+    }
+
+    /**
+     * Nombres de los bloques indexados por código. Sin la tabla devuelve una
+     * lista vacía y quien la use cae en su texto por defecto.
+     *
+     * @param  array<int, string>  $codes
+     * @return array<string, string|null>
+     */
+    public static function namesFor(array $codes): array
+    {
+        if ($codes === [] || ! self::tableExists()) {
+            return [];
+        }
+
+        return self::query()
+            ->whereIn('code', $codes)
+            ->pluck('name', 'code')
+            ->all();
     }
 
     /**
