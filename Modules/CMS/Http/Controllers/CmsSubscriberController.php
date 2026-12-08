@@ -8,6 +8,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Support\Facades\Validator;
 use Modules\CMS\Entities\CmsSubscriber;
+use App\Support\LeadConsent;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\NotificacionDescarga_brochure;
 use Inertia\Inertia;
@@ -51,20 +52,25 @@ class CmsSubscriberController extends Controller
     public function apiStore(Request $request)
     {
 
+        // Consentimiento: "privacy_accepted" (nuevo) o "acepto" (formularios antiguos).
+        LeadConsent::normalize($request);
+
         $validator = Validator::make(
             $request->all(),
-            [
+            array_merge([
                 'email' => 'required|email|max:255',
                 'full_name' => 'required',
                 'phone' => 'required',
-            ],
+            ], LeadConsent::rules()),
             [
                 //'email.unique' => 'El correo electrónico ya existe',
                 'email.required' => 'El correo electrónico es obligatorio',
                 'email.email' => 'Por favor, ingrese una dirección de correo electrónico válida.',
                 'email.max' => 'Limita la longitud máxima del campo de correo electrónico a 255 caracteres',
                 'full_name' => 'Agrega tu nombre por favor.',
-                'phone' => 'Ponga un numero de teléfono valido por favor.'
+                'phone' => 'Ponga un numero de teléfono valido por favor.',
+                'privacy_accepted.required' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
+                'privacy_accepted.accepted' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
             ]
         );
 
@@ -100,7 +106,7 @@ class CmsSubscriberController extends Controller
 
         $cleanPhone = $countryCode . $phoneBody;
 
-        $Subscriber = CmsSubscriber::create([
+        $Subscriber = CmsSubscriber::create(array_merge([
             'full_name'     => $request->get('full_name') ?? null,
             'email'         => $request->get('email'),
             'phone'         => $cleanPhone,
@@ -119,7 +125,7 @@ class CmsSubscriberController extends Controller
             'referer'       => $request->get('referer'),
             'landing_url'   => $request->get('landing_url'),
             'traffic_source'=> $request->get('traffic_source'),
-        ]);
+        ], LeadConsent::columns($request)));
 
         // Solo enviar a WhatsApp si hay un flow_id definido
         $flowId = $request->get('flow_id');
@@ -178,17 +184,16 @@ class CmsSubscriberController extends Controller
 
     public function store(Request $request)
     {
+        LeadConsent::normalize($request);
+
         $this->validate(
             $request,
-            [
+            array_merge([
                 'full_name' => 'required|max:255',
                 'email' => 'required|max:255',
                 'phone' => 'required|max:255',
                 'message' => 'required',
-                // Consentimiento del titular: sin aceptar la politica de privacidad
-                // el mensaje no se guarda.
-                'acepto' => ['required', 'accepted'],
-            ],
+            ], LeadConsent::rules()),
             [
                 'full_name.required' => 'El nombre completo es requerido',
                 'email.required' => 'El email es requerido',
@@ -197,12 +202,12 @@ class CmsSubscriberController extends Controller
                 'full_name.max' => 'La cantidad maxima es de 255 caracteres',
                 'email.max' => 'La cantidad maxima es de 255 caracteres',
                 'phone.max' => 'La cantidad maxima es de 255 caracteres',
-                'acepto.required' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
-                'acepto.accepted' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
+                'privacy_accepted.required' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
+                'privacy_accepted.accepted' => 'Debe aceptar la Política de Privacidad para enviar sus datos.',
             ]
         );
 
-        CmsSubscriber::create([
+        CmsSubscriber::create(array_merge([
             'full_name'     => $request->get('full_name') ?? null,
             'email'         => $request->get('email'),
             'phone'         => $request->get('phone') ?? null,
@@ -223,7 +228,7 @@ class CmsSubscriberController extends Controller
             'referer'        => $request->get('referer'),
             'landing_url'    => $request->get('landing_url'),
             'traffic_source' => $request->get('traffic_source'),
-        ]);
+        ], LeadConsent::columns($request)));
 
         return to_route('index_main');
     }

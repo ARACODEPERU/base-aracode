@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Progreso de un curso calculado solo con los contenidos que hoy existen.
  *
- * Las filas de aca_student_history siguen apuntando a contenidos que se
+ * Las filas de aca_student_histories siguen apuntando a contenidos que se
  * borraron o reemplazaron (por ejemplo, una videoconferencia Zoom cambiada por
  * un video grabado). Si se cuentan esas filas el avance se infla y el alumno
  * aparece al 100% sin haber revisado el contenido nuevo. Por eso cada consulta
@@ -53,12 +53,12 @@ class CourseProgressService
             return collect();
         }
 
-        return DB::table('aca_student_history')
-            ->join('aca_contents', 'aca_contents.id', '=', 'aca_student_history.content_id')
+        return DB::table('aca_student_histories')
+            ->join('aca_contents', 'aca_contents.id', '=', 'aca_student_histories.content_id')
             ->join('aca_themes', 'aca_themes.id', '=', 'aca_contents.theme_id')
             ->join('aca_modules', 'aca_modules.id', '=', 'aca_themes.module_id')
             ->whereIn('aca_modules.course_id', $courseIds)
-            ->where('aca_student_history.person_id', $personId)
+            ->where('aca_student_histories.person_id', $personId)
             ->whereRaw(self::CONTENIDO_HABILITADO)
             ->groupBy('aca_modules.course_id')
             ->selectRaw('aca_modules.course_id as course_id, COUNT(DISTINCT aca_contents.id) as total')
@@ -77,10 +77,10 @@ class CourseProgressService
             return collect();
         }
 
-        return DB::table('aca_student_history')
-            ->join('aca_contents', 'aca_contents.id', '=', 'aca_student_history.content_id')
+        return DB::table('aca_student_histories')
+            ->join('aca_contents', 'aca_contents.id', '=', 'aca_student_histories.content_id')
             ->whereIn('aca_contents.theme_id', $themeIds)
-            ->where('aca_student_history.person_id', $personId)
+            ->where('aca_student_histories.person_id', $personId)
             ->whereRaw(self::CONTENIDO_HABILITADO)
             ->groupBy('aca_contents.theme_id')
             ->selectRaw('aca_contents.theme_id as theme_id, COUNT(DISTINCT aca_contents.id) as total')

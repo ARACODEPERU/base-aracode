@@ -90,11 +90,6 @@
             background: #0b7dda;
         }
 
-        .primary a {
-            color: #ffffff;
-            text-decoration: none;
-        }
-
         footer {
             padding: 15px;
             text-align: center;
@@ -128,26 +123,14 @@
     </style>
 </head>
 
-@php
-    // El logo sale de la empresa configurada, igual que en el resto de correos del
-    // proyecto: antes venia fijado a mano y apuntaba al servidor de otro proyecto.
-    $company = \App\Models\Company::first();
-@endphp
-
 <body>
-    <section style="text-align: center; padding: 20px 0;">
-        @if ($company && $company->logo)
-            @if ($company->logo == '/img/logo176x32.png')
-                <img src="{{ asset($company->logo) }}" style="width: 300px;" alt="{{ $company->name }}">
-            @else
-                <img src="{{ asset('storage/' . $company->logo) }}" style="width: 300px" alt="{{ $company->name }}">
-            @endif
-        @endif
+    <section>
+        <img class="banner" src="https://academy.globalcpaperu.com/themes/webpage/images/Logo_cpa_modificado.png" alt="">
     </section>
 
     <section class="bienvenida">
         <h6 class="subTitle">Bienvenido a</h6>
-        <h1 class="title">{{ $company->name ?? config('app.name') }}</h1>
+        <h1 class="title">CPA Academy</h1>
         <hr class="linea">
     </section>
 
@@ -180,8 +163,7 @@
                 </p>
                 <br>
                 <p style="padding: 1px 0px;">
-                    {{-- Segun el flujo, el usuario del campus llega como 'user' o como 'email'. --}}
-                    <b style="color: #8b0e06;">Usuario: </b>{{ $data['user'] ?? ($data['email'] ?? '') }}
+                    <b style="color: #8b0e06;">Usuario: </b>{{ $data['user'] }}
                 </p>
                 <p style="padding: 1px 0px;">
                     <b style="color: #8b0e06;">Contraseña: </b>{{ $data['password'] }}

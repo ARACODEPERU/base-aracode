@@ -55,6 +55,8 @@ const form = useForm({
     // Datos de calendario que muestra la ficha de negociacion.
     course_end_date: null,
     sessions_count: null,
+    // Curso asincrono: clases grabadas en lugar de sesiones en vivo.
+    is_async: false,
     category_id: null,
     image: null,
     image_preview: null,
@@ -117,6 +119,13 @@ const handleImageCompressed = (file) => {
     form.image = file;
     form.image_preview = file;
 };
+
+// Un curso asincrono no tiene fecha de fin: al elegirlo se limpia la que hubiera.
+watch(() => form.is_async, (isAsync) => {
+    if (isAsync) {
+        form.course_end_date = null;
+    }
+});
 
 </script>
 
@@ -199,6 +208,20 @@ const handleImageCompressed = (file) => {
                 <InputError :message="form.errors.image" class="mt-2" />
             </div>
 
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel value="Tipo de dictado *" />
+                <div class="flex flex-wrap items-center gap-4 mt-1">
+                    <label class="inline-flex items-center">
+                        <input v-model="form.is_async" :value="false" type="radio" name="is_async" class="form-radio" />
+                        <span class="ml-2">En vivo (sesiones en vivo)</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input v-model="form.is_async" :value="true" type="radio" name="is_async" class="form-radio" />
+                        <span class="ml-2">Asíncrono (clases grabadas)</span>
+                    </label>
+                </div>
+                <InputError :message="form.errors.is_async" class="mt-2" />
+            </div>
             <div class="col-span-6 sm:col-span-3 ">
                 <InputLabel for="course_date" value="Fecha Inicio *" />
                 <TextInput
@@ -208,7 +231,7 @@ const handleImageCompressed = (file) => {
                 />
                 <InputError :message="form.errors.course_date" class="mt-2" />
             </div>
-            <div class="col-span-6 sm:col-span-3">
+            <div v-if="!form.is_async" class="col-span-6 sm:col-span-3">
                 <InputLabel for="course_end_date" value="Fecha Fin" />
                 <TextInput
                     id="course_end_date"
@@ -218,7 +241,10 @@ const handleImageCompressed = (file) => {
                 <InputError :message="form.errors.course_end_date" class="mt-2" />
             </div>
             <div class="col-span-6 sm:col-span-3">
-                <InputLabel for="sessions_count" value="N.° de sesiones en vivo" />
+                <InputLabel
+                    for="sessions_count"
+                    :value="form.is_async ? 'N.° de clases grabadas' : 'N.° de sesiones en vivo'"
+                />
                 <TextInput
                     id="sessions_count"
                     v-model="form.sessions_count"

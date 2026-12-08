@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Modules\Academic\Entities\AcaCourse;
+use Modules\Academic\Support\CourseSchedule;
 use Modules\Commercial\Entities\CommercialNegotiation;
 use Modules\Commercial\Entities\CommercialNegotiationInvoice;
 use Modules\Commercial\Support\BaseTexts;
@@ -85,8 +86,9 @@ class CommercialNegotiationPublicController extends Controller
             // en que se muestran en la ficha, filtradas por el curso cuando la
             // negociacion es de un unico curso.
             'legal_checks' => $this->legalChecks($this->negotiationCourseIds($negotiation)),
-            // Datos del curso asociado (inicio, fin, sesiones y brochure) para el
-            // bloque de fechas, y los textos base editables en Configuraciones.
+            // Datos de cada curso de la negociacion (inicio, fin, sesiones y
+            // brochure) para el bloque de fechas, y los textos base editables en
+            // Configuraciones.
             'course_details' => $this->courseDetails($negotiation),
             // Visibilidad por curso: la ficha solo respeta el check del curso cuando
             // la negociacion es de un unico curso. Con dos o mas cursos manda la
@@ -303,8 +305,13 @@ class CommercialNegotiationPublicController extends Controller
                     'payment_declared' => $this->paymentDeclared($negotiation, $data['payment_option'] ?? null),
                     // Constancia de los documentos legales aceptados: nombre de cada
                     // aceptación, versión vigente del documento en el CMS, fecha y hora,
-                    // IP, navegador y ubicación declarada por el cliente.
+                    // datos de la persona, IP, navegador con su versión y ubicación
+                    // declarada por el cliente.
                     'legal_accepted' => LegalAcceptance::record($request, [
+                        'person' => array_merge(
+                            array_filter($personPayload, fn ($value) => $value !== null && $value !== ''),
+                            ['person_id' => $clientId]
+                        ),
                         'declared_location' => $locationPayload['ubigeo_description'] ?? null,
                         'declared_country' => $isForeignLocation ? $foreignCountry : 'Perú',
                     ], $courseIds),
@@ -741,6 +748,10 @@ class CommercialNegotiationPublicController extends Controller
             'voucher_path' => $negotiation->voucher_path,
             'rejected_reason' => $negotiation->rejected_reason,
             'items' => $negotiation->items->map(fn ($item) => [
+                // item_id es la llave con la que la ficha cruza cada fila del
+                // acuerdo con las fechas de su curso: dos cursos pueden llamarse
+                // igual y el titulo no sirve para identificarlos.
+                'item_id' => (int) $item->item_id,
                 'item_type' => $item->item_type,
                 'title' => $item->title,
                 'price' => (float) $item->price,
@@ -760,48 +771,86 @@ class CommercialNegotiationPublicController extends Controller
     }
 
     /**
-     * Datos del curso asociado a la negociacion para el bloque de fechas de la
-     * ficha. Si la negociacion no trae un curso (una suscripcion, por ejemplo)
-     * devuelve null y la ficha no muestra el bloque D.
+     * Datos de cada curso de la negociacion (inicio, fin, sesiones y brochure)
+     * para la ficha publica.
      *
-     * @return array<string, mixed>|null
+     * Se envia una entrada por curso: antes llegaba solo el primero y el cliente
+     * veia una unica linea de fechas para todos los cursos del acuerdo, con las
+     * fechas de un curso que no era el suyo. Una negociacion de solo
+     * suscripciones devuelve la lista vacia y la ficha no muestra el bloque D.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    private function courseDetails(CommercialNegotiation $negotiation): ?array
+    private function courseDetails(CommercialNegotiation $negotiation): array
     {
-        $item = $negotiation->items->firstWhere('item_type', 'course');
+        $courseItems = $negotiation->items->where('item_type', 'course')->values();
 
-        if (! $item) {
-            return null;
+        if ($courseItems->isEmpty()) {
+            return [];
         }
 
-        $course = AcaCourse::with('brochure')->find($item->item_id);
+        $ids = $courseItems->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
 
-        if (! $course) {
-            return null;
-        }
+        $courses = AcaCourse::with('brochure')->whereIn('id', $ids)->get()->keyBy('id');
 
-        $inicio = null;
+        // El bloque D es el mismo texto configurable para todos los cursos: solo
+        // cambian los marcadores {inicio}, {fin} y {sesiones} de cada uno.
+        $template = BaseTexts::forNegotiation($this->negotiationCourseIds($negotiation))['D'] ?? null;
 
-        if (filled($course->course_year) && filled($course->course_month) && filled($course->course_day)) {
-            try {
-                $inicio = \Carbon\Carbon::createFromDate(
-                    (int) $course->course_year,
-                    (int) $course->course_month,
-                    (int) $course->course_day
-                )->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y');
-            } catch (\Throwable) {
-                $inicio = null;
+        return $courseItems->map(function ($item) use ($courses, $template) {
+            $course = $courses->get((int) $item->item_id);
+
+            if (! $course) {
+                return null;
             }
-        }
 
-        return [
-            'inicio' => $inicio,
-            'fin' => $course->course_end_date
-                ? $course->course_end_date->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y')
-                : null,
-            'sesiones' => $course->sessions_count !== null ? (int) $course->sessions_count : null,
-            'brochure_url' => filled($course->brochure?->path_file) ? $course->brochure->path_file : null,
-        ];
+            $inicio = null;
+
+            if (filled($course->course_year) && filled($course->course_month) && filled($course->course_day)) {
+                try {
+                    $inicio = \Carbon\Carbon::createFromDate(
+                        (int) $course->course_year,
+                        (int) $course->course_month,
+                        (int) $course->course_day
+                    )->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y');
+                } catch (\Throwable) {
+                    $inicio = null;
+                }
+            }
+
+            $fin = $course->course_end_date
+                ? \Carbon\Carbon::parse($course->course_end_date)->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y')
+                : null;
+
+            // Un curso asincrono se dicta con clases grabadas: no lleva fechas y en
+            // la ficha se muestra «Curso Asíncrono con N clases grabadas» en lugar del
+            // bloque de inicio, fin y sesiones en vivo.
+            $isAsync = (bool) $course->is_async;
+            $classes = $course->sessions_count !== null ? (int) $course->sessions_count : null;
+
+            $dates = [
+                'inicio' => $isAsync ? null : $inicio,
+                'fin' => $isAsync ? null : $fin,
+                'sesiones' => $classes,
+                'asincrono' => $isAsync,
+                'clases' => $classes,
+            ];
+
+            return [
+                'item_id' => (int) $item->item_id,
+                'inicio' => $dates['inicio'],
+                'fin' => $dates['fin'],
+                'sesiones' => $dates['sesiones'],
+                'dates_text' => $isAsync
+                    ? CourseSchedule::asyncLabel($classes) . '.'
+                    : ($template ? BaseTexts::fillDates($template, $dates) : null),
+                'brochure_url' => filled($course->brochure?->path_file) ? $course->brochure->path_file : null,
+            ];
+        })->filter()->values()->all();
     }
 
     /**

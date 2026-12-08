@@ -12,7 +12,8 @@ use Modules\Security\Entities\SecurityBaseTextOption;
  * Por cada casilla visible del bloque F guarda el nombre canónico de la
  * aceptación (terms_accepted, refund_accepted, privacy_accepted), la versión del
  * documento legal del CMS vigente en ese momento y los datos del cliente que
- * aceptó (IP, navegador, idioma, referencia y ubicación declarada).
+ * aceptó: sus datos personales, IP, navegador con nombre y versión, idioma,
+ * referencia y ubicación declarada.
  *
  * La versión se resuelve al aceptar, no al leer: una publicación posterior en el
  * CMS no cambia lo que el cliente aceptó.
@@ -25,19 +26,24 @@ class LegalAcceptance
     /**
      * Arma la constancia que queda en client_data.legal_accepted.
      *
-     * @param  array{declared_location?: ?string, declared_country?: ?string}  $client
+     * @param  array{person?: array<string, mixed>, declared_location?: ?string, declared_country?: ?string}  $client
      * @param  array<int, int|string>  $courseIds  Cursos de la compra o de la negociación.
      * @return array<string, mixed>
      */
     public static function record(Request $request, array $client = [], array $courseIds = []): array
     {
         $acceptedAt = now()->toIso8601String();
+        $userAgent = (string) $request->userAgent();
 
         $record = [
             'accepted_at' => $acceptedAt,
             'client' => [
+                // Datos de la persona que aceptó, congelados con la aceptación.
+                'person' => $client['person'] ?? [],
                 'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
+                'user_agent' => $userAgent,
+                // Navegador legible (nombre y versión) además del user agent completo.
+                'browser' => self::browser($userAgent),
                 'language' => $request->header('Accept-Language'),
                 'referer' => $request->headers->get('referer'),
                 'declared_location' => $client['declared_location'] ?? null,
@@ -81,5 +87,43 @@ class LegalAcceptance
         }
 
         return $record;
+    }
+
+    /**
+     * Nombre y versión del navegador a partir del user agent.
+     *
+     * El orden importa: Edge, Opera y Samsung incluyen «Chrome» en su cadena y
+     * Safari incluye «Safari» en la de Chrome.
+     *
+     * @return array{name: string, version: ?string}
+     */
+    public static function browser(string $userAgent): array
+    {
+        $patterns = [
+            'Microsoft Edge' => '/Edg(?:e|A|iOS)?\/([\d.]+)/i',
+            'Opera' => '/OPR\/([\d.]+)|Opera[\/ ]([\d.]+)/i',
+            'Samsung Internet' => '/SamsungBrowser\/([\d.]+)/i',
+            'Firefox' => '/(?:Firefox|FxiOS)\/([\d.]+)/i',
+            'Google Chrome' => '/(?:Chrome|CriOS)\/([\d.]+)/i',
+            'Safari' => '/Version\/([\d.]+).*Safari/i',
+            'Internet Explorer' => '/(?:MSIE |rv:)([\d.]+).*Trident|MSIE ([\d.]+)/i',
+        ];
+
+        foreach ($patterns as $name => $pattern) {
+            if (preg_match($pattern, $userAgent, $match)) {
+                $version = null;
+
+                foreach (array_slice($match, 1) as $group) {
+                    if (is_string($group) && $group !== '') {
+                        $version = $group;
+                        break;
+                    }
+                }
+
+                return ['name' => $name, 'version' => $version];
+            }
+        }
+
+        return ['name' => $userAgent === '' ? 'Desconocido' : 'Otro', 'version' => null];
     }
 }

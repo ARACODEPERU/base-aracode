@@ -163,6 +163,8 @@ class AcaCourseController extends Controller
                 // Datos de calendario que usa la ficha de negociacion: son opcionales.
                 'course_end_date' => 'nullable|date|after_or_equal:course_date',
                 'sessions_count' => 'nullable|integer|min:0|max:32767',
+                // Curso asincrono: clases grabadas en lugar de sesiones en vivo.
+                'is_async' => 'nullable|boolean',
                 'category_id' => 'required',
                 'image' => 'required',
                 'modality_id' => 'required',
@@ -176,6 +178,10 @@ class AcaCourseController extends Controller
 
         $timestamp = strtotime($request->get('course_date'));
 
+        // Un curso asincrono no tiene fecha de fin: el campo se oculta en el
+        // formulario y se guarda siempre nulo.
+        $isAsync = $request->boolean('is_async');
+
         $courseNew = AcaCourse::create([
             'status' => $request->get('status') ? true : false,
             'description' => $request->get('description'),
@@ -183,8 +189,9 @@ class AcaCourseController extends Controller
             'course_day' => date('d', $timestamp),
             'course_month' => date('m', $timestamp),
             'course_year' => date('Y', $timestamp),
-            'course_end_date' => $request->filled('course_end_date') ? $request->get('course_end_date') : null,
+            'course_end_date' => ! $isAsync && $request->filled('course_end_date') ? $request->get('course_end_date') : null,
             'sessions_count' => $request->filled('sessions_count') ? (int) $request->get('sessions_count') : null,
+            'is_async' => $isAsync,
             'category_id' => $request->get('category_id'),
             'modality_id' => $request->get('modality_id'),
             'type_description' => $request->get('type_description'),
@@ -302,6 +309,8 @@ class AcaCourseController extends Controller
                 // Datos de calendario que usa la ficha de negociacion: son opcionales.
                 'course_end_date' => 'nullable|date|after_or_equal:course_date',
                 'sessions_count' => 'nullable|integer|min:0|max:32767',
+                // Curso asincrono: clases grabadas en lugar de sesiones en vivo.
+                'is_async' => 'nullable|boolean',
                 'category_id' => 'required',
                 'modality_id' => 'required',
                 'type_description' => 'required',
@@ -314,6 +323,7 @@ class AcaCourseController extends Controller
 
         $course = AcaCourse::find($id);
         $timestamp = strtotime($request->get('course_date'));
+        $isAsync = $request->boolean('is_async');
 
         // dd($request->get('category_id'));
         $course->status = $request->get('status') ? true : false;
@@ -322,8 +332,10 @@ class AcaCourseController extends Controller
         $course->course_day = date('d', $timestamp);
         $course->course_month = date('m', $timestamp);
         $course->course_year = date('Y', $timestamp);
-        $course->course_end_date = $request->filled('course_end_date') ? $request->get('course_end_date') : null;
+        // Un curso asincrono no tiene fecha de fin: el campo se oculta en el formulario.
+        $course->course_end_date = ! $isAsync && $request->filled('course_end_date') ? $request->get('course_end_date') : null;
         $course->sessions_count = $request->filled('sessions_count') ? (int) $request->get('sessions_count') : null;
+        $course->is_async = $isAsync;
         $course->category_id = $request->get('category_id');
         $course->modality_id = $request->get('modality_id');
         $course->type_description = $request->get('type_description');

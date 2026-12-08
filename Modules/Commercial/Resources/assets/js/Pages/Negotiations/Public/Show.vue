@@ -39,9 +39,9 @@ const props = defineProps({
     // Casillas legales visibles, configuradas en Configuraciones > Textos base
     // (bloque F): texto, enlace y si se muestran en la ficha.
     legal_checks: { type: Array, default: () => [] },
-    // Datos del curso de la negociacion (inicio, fin, sesiones y brochure). Llega null
-    // cuando la negociacion es de una suscripcion o el curso ya no existe.
-    course_details: { type: Object, default: () => null },
+    // Datos de cada curso de la negociacion (inicio, fin, sesiones y brochure). Una
+    // entrada por curso; las suscripciones no llevan fechas y no aparecen aqui.
+    course_details: { type: Array, default: () => [] },
     // Textos base editables en Configuraciones > Textos base, ya sin bloques vacios.
     base_texts: { type: Object, default: () => ({}) },
 });
@@ -318,6 +318,12 @@ const showVoucherUpload = computed(() =>
 // que adjuntar, pero el cliente igual tiene que poder enviar sus datos.
 const showSubmitButton = computed(() => isFree.value || showVoucherUpload.value);
 
+// El envio queda bloqueado hasta que el cliente acepte todos los documentos legales
+// visibles (terminos y condiciones, politica de devoluciones y politica de privacidad).
+// Si en Textos base se oculta alguna casilla, no se exige: no se puede marcar lo que no
+// se muestra, y el servidor tampoco la pide.
+const legalAccepted = computed(() => legalChecks.value.every((check) => Boolean(form[check.field])));
+
 const documentTypeOptions = computed(() => {
     const seen = new Set();
     const options = [];
@@ -367,21 +373,25 @@ const showItemPrices = computed(() => {
 
 const scheduleCount = computed(() => (props.negotiation.schedule || []).length || '--');
 
-// Bloque D: fechas del curso asociado. Los marcadores del texto configurable se
-// reemplazan con los datos del curso; si falta uno se avisa "por confirmar" en lugar
-// de dejar la llave a la vista del cliente.
-const PENDIENTE = "por confirmar";
-const datesText = computed(() => {
-    const template = props.base_texts?.D;
-    if (!template || !props.course_details) return null;
+// Bloque D: fechas de cada curso. El servidor ya reemplazo los marcadores del texto
+// configurable con los datos de cada curso (o "por confirmar" cuando el curso todavia
+// no tiene el dato), asi que aqui solo se cruza cada fila del acuerdo con el detalle de
+// su curso. La llave es item_id: dos cursos pueden tener el mismo titulo.
+const courseDetailsByItem = computed(() => {
+    const map = new Map();
 
-    const course = props.course_details;
+    (props.course_details ?? []).forEach((detail) => {
+        map.set(String(detail.item_id), detail);
+    });
 
-    return template
-        .replace(/\{inicio\}/g, course.inicio || PENDIENTE)
-        .replace(/\{fin\}/g, course.fin || PENDIENTE)
-        .replace(/\{sesiones\}/g, course.sesiones !== null && course.sesiones !== undefined ? String(course.sesiones) : PENDIENTE);
+    return map;
 });
+
+const itemDetails = (item) => {
+    if (item?.item_type !== "course" || item?.item_id === undefined) return null;
+
+    return courseDetailsByItem.value.get(String(item.item_id)) ?? null;
+};
 
 // Bloques que acompanan a las fechas: E y C (si tienen texto), luego B y al final A,
 // que se muestra en letra pequena.
@@ -1260,8 +1270,25 @@ watch(brickFormVisible, async (visible) => {
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-900">
-                                    <tr v-for="item in negotiation.items" :key="item.title">
-                                        <td class="px-4 py-3 text-sm">{{ item.title }}</td>
+                                    <tr v-for="(item, index) in negotiation.items" :key="index">
+                                        <td class="px-4 py-3 text-sm">
+                                            <p>{{ item.title }}</p>
+                                            <p
+                                                v-if="itemDetails(item)?.dates_text"
+                                                class="mt-1 whitespace-pre-line text-xs text-gray-500 dark:text-gray-400"
+                                            >
+                                                {{ itemDetails(item).dates_text }}
+                                            </p>
+                                            <a
+                                                v-if="itemDetails(item)?.brochure_url"
+                                                :href="itemDetails(item).brochure_url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="mt-1 inline-block text-xs font-semibold text-primary hover:underline"
+                                            >
+                                                Ver brochure (PDF)
+                                            </a>
+                                        </td>
                                         <td v-if="showItemPrices" class="px-4 py-3 text-right text-sm">
                                             {{ item.price !== null ? `${negotiation.currency} ${item.price}` : '--' }}
                                         </td>
@@ -1307,26 +1334,13 @@ watch(brickFormVisible, async (visible) => {
                             <p class="px-4 py-2 text-xs text-gray-500">Cronograma provisional; el cronograma final se define al aprobarse.</p>
                         </div>
 
-                        <!-- Bloques textuales del acuerdo: D (fechas y brochure), E, C, B y A. -->
+                        <!-- Bloques textuales del acuerdo: E, C, B y A. Las fechas del
+                             bloque D no van aqui: cada curso muestra las suyas junto a su
+                             nombre en la tabla de conceptos. -->
                         <div
-                            v-if="datesText || detailTexts.e || detailTexts.c || detailTexts.b || detailTexts.a"
+                            v-if="detailTexts.e || detailTexts.c || detailTexts.b || detailTexts.a"
                             class="mt-5 space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
                         >
-                            <div v-if="datesText" class="space-y-1">
-                                <p class="whitespace-pre-line text-sm font-medium text-gray-700 dark:text-gray-200">
-                                    {{ datesText }}
-                                </p>
-                                <a
-                                    v-if="course_details?.brochure_url"
-                                    :href="course_details.brochure_url"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-                                >
-                                    Ver brochure (PDF)
-                                </a>
-                            </div>
-
                             <p v-if="detailTexts.e" class="whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">
                                 {{ detailTexts.e }}
                             </p>
@@ -1912,8 +1926,20 @@ watch(brickFormVisible, async (visible) => {
                             <InputError :message="legalError" class="mt-2" />
                         </div>
 
-                        <div v-if="showSubmitButton" class="mt-6 flex justify-end">
-                            <button type="submit" class="btn btn-primary" :class="{ 'opacity-50': form.processing }" :disabled="form.processing" @mousedown="markSubmitting">
+                        <div v-if="showSubmitButton" class="mt-6 flex flex-col items-end gap-2">
+                            <p
+                                v-if="! legalAccepted"
+                                class="text-xs text-amber-600 dark:text-amber-400"
+                            >
+                                Acepta los documentos legales para habilitar el envio.
+                            </p>
+                            <button
+                                type="submit"
+                                class="btn btn-primary"
+                                :class="{ 'opacity-50': form.processing || ! legalAccepted }"
+                                :disabled="form.processing || ! legalAccepted"
+                                @mousedown="markSubmitting"
+                            >
                                 <IconLoader v-if="form.processing" class="w-4 h-4 mr-2 animate-spin" />
                                 {{ isRejected ? "Reenviar confirmacion" : "Enviar confirmacion" }}
                             </button>

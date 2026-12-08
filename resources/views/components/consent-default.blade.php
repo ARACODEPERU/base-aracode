@@ -1,0 +1,22 @@
+{{--
+    Modo de consentimiento de Google: todo denegado por defecto.
+    Debe imprimirse ANTES de Google Tag Manager (P000022) para que las etiquetas
+    del contenedor respeten la decision del visitante. El gestor
+    (public/js/cpa-consent.js) envia luego el "update" con lo aceptado.
+--}}
+<script>
+    window.dataLayer = window.dataLayer || [];
+
+    function gtag() {
+        dataLayer.push(arguments);
+    }
+    gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'denied',
+        functionality_storage: 'granted',
+        security_storage: 'granted',
+        wait_for_update: 500
+    });
+</script>

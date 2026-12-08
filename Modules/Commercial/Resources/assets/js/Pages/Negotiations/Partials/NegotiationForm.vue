@@ -435,6 +435,7 @@ const submit = async () => {
                 <InputLabel value="Cursos" />
                 <Select
                     v-model:value="form.course_ids"
+                    class="select-multiline"
                     mode="multiple"
                     :options="courseOptions"
                     :filter-option="filterOption"
@@ -449,6 +450,7 @@ const submit = async () => {
                 <InputLabel value="Suscripciones" />
                 <Select
                     v-model:value="form.subscription_ids"
+                    class="select-multiline"
                     mode="multiple"
                     :options="subscriptionOptions"
                     :filter-option="filterOption"
@@ -750,6 +752,49 @@ const submit = async () => {
 
 .select-billeteras :deep(.ant-select-selection-item-content) {
     white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/*
+ * Cursos y suscripciones usan selects multiples con nombres largos (descripcion
+ * + precio). El tema fija .ant-select-selector en 38px con !important y las
+ * etiquetas se desbordaban fuera del recuadro, encimandose con el total
+ * sugerido. Aqui el recuadro crece con su contenido, las etiquetas bajan de
+ * linea dentro del input y, si hay muchas, el recuadro hace scroll en vez de
+ * empujar todo el formulario hacia abajo.
+ */
+.select-multiline :deep(.ant-select-selector) {
+    height: auto !important;
+    min-height: 38px;
+    max-height: 8.5rem;
+    padding-block: 4px;
+    overflow-y: auto;
+    align-items: flex-start;
+}
+
+.select-multiline :deep(.ant-select-selection-overflow) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 4px;
+}
+
+.select-multiline :deep(.ant-select-selection-overflow-item) {
+    max-width: 100%;
+}
+
+.select-multiline :deep(.ant-select-selection-item) {
+    height: auto !important;
+    min-height: 26px;
+    align-items: center;
+    line-height: 1.35 !important;
+    padding-block: 2px;
+    white-space: normal;
+}
+
+.select-multiline :deep(.ant-select-selection-item-content) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
     overflow-wrap: anywhere;
 }
 </style>

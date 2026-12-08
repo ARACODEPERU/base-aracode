@@ -299,6 +299,68 @@ class CmsLegalDocument extends Model
         return array_merge(self::DEFAULT_DESIGN, is_array($this->design) ? $this->design : []);
     }
 
+    /**
+     * Documentos que el cliente acepta antes de pagar un curso, con la página
+     * fija de respaldo de cada uno si el CMS no tuviera versión publicada.
+     */
+    public const CHECKOUT_FALLBACKS = [
+        self::TYPE_TERMS => 'terms_main',
+        self::TYPE_REFUNDS => 'politicas_devoluciones',
+        self::TYPE_PRIVACY => 'politicas_privacidad',
+    ];
+
+    /** Versión vigente publicada de un tipo de documento, si existe. */
+    public static function activeVersion(string $type): ?self
+    {
+        return static::query()
+            ->where('type', $type)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    /**
+     * URL pública de la versión vigente de un documento legal.
+     *
+     * Si el tipo tiene una versión publicada se enlaza a la página del CMS
+     * (siempre la última); si no, se usa la página fija del sitio indicada en
+     * `$fallbackRoute`.
+     */
+    public static function publicUrl(string $type, string $fallbackRoute): string
+    {
+        return static::activeVersion($type)
+            ? route('legal_document_show', ['type' => $type])
+            : route($fallbackRoute);
+    }
+
+    /**
+     * Casillas de aceptación del checkout: términos, devoluciones y privacidad.
+     *
+     * Cada entrada trae el enlace a la última versión publicada y el número de
+     * esa versión, para que el cliente sepa qué está aceptando.
+     *
+     * @return array<int, array{key: string, label: string, article: string, url: string, version: int|null}>
+     */
+    public static function checkoutDocuments(): array
+    {
+        $documents = [];
+
+        foreach (self::CHECKOUT_FALLBACKS as $type => $fallbackRoute) {
+            $active = static::activeVersion($type);
+
+            $documents[] = [
+                'key' => $type,
+                'label' => self::TYPES[$type],
+                'article' => $type === self::TYPE_TERMS ? 'los' : 'la',
+                'url' => $active
+                    ? route('legal_document_show', ['type' => $type])
+                    : route($fallbackRoute),
+                'version' => $active?->version,
+            ];
+        }
+
+        return $documents;
+    }
+
     /** Siguiente número de versión para un tipo de documento. */
     public static function nextVersion(string $type): int
     {

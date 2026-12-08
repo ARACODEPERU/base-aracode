@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $company->name ?? 'CPA Academy' }} - Negociacion confirmada</title>
+    <title>{{ config('app.name', 'Global CPA') }} - Negociacion confirmada</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -156,20 +156,18 @@
         </p>
 
         <p style="text-align: center; margin-top: 20px;">
-            <a href="{{ route('comm_negotiations_show', $negotiation->id) }}" class="btn">
+            <a href="{{ $reviewUrl }}" class="btn">
                 Revisar la negociacion
             </a>
         </p>
         <br>
         <p style="text-align: center; font-size: 14px;">
-            {{ $company->name ?? 'CPA Academy' }}
+            {{ config('app.name', 'Global CPA') }}
         </p>
         <footer>
             <p style="text-align: center; font-size: 15px;">
-                &copy; Derechos Reservados {{ $company->name ?? 'CPA Academy' }}
-                @if (!empty($company->fiscal_address))
-                    | {{ $company->fiscal_address }}
-                @endif
+                &copy; Derechos Reservados {{ config('app.name') }} | Desarrollado por
+                <a href="https://aracodeperu.com/">Aracode Smart Solutions</a>
             </p>
         </footer>
     </div>

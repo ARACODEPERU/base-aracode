@@ -3,6 +3,7 @@
 use App\Http\Controllers\ComplaintsBookAttentionController;
 use App\Http\Controllers\ComplaintsBookController;
 use Illuminate\Support\Facades\Route;
+use Modules\CRM\Http\Controllers\ComplaintsBookExportController;
 use Modules\CRM\Http\Controllers\CrmChatAsistenteController;
 use Modules\CRM\Http\Controllers\CrmChatbotController;
 use Modules\CRM\Http\Controllers\CrmChatController;
@@ -217,6 +218,14 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('crm')->gro
     Route::get('/export-status/{id}', [CrmExportController::class, 'exportStatus'])->name('crm_export_status');
 
     Route::get('complaints-book', [ComplaintsBookController::class, 'index'])->name('complaints_book_list');
+
+    // Exportaciones del libro: el listado por rango de fechas y un reclamo con
+    // sus atenciones. El formato viaja en ?format=pdf|xlsx.
+    Route::get('complaints-book/export', [ComplaintsBookExportController::class, 'exportList'])
+        ->name('complaints_book_export');
+    Route::get('complaints-book/{id}/export', [ComplaintsBookExportController::class, 'exportOne'])
+        ->whereNumber('id')
+        ->name('complaints_book_export_one');
     Route::post('complaints-book/attention/store', [ComplaintsBookAttentionController::class, 'store'])->name('complaints_book_attention_store');
     Route::delete('complaints-book/attention/{id}/destroy', [ComplaintsBookAttentionController::class, 'destroy'])->name('complaints_book_attention_destroy');
 });

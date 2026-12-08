@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Global CPA - Business School</title>
+    <title>CPA Academy - Business School</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
@@ -170,7 +170,7 @@
                 <p>
                     👤 Usuario: {{ $person->email }}
                     <br>
-                    🔑 Tu contraseña de acceso
+                    🔑 Tu contraseña de acceso o tu N° de DNI.
                 </p>
                 <a href="https://academy.globalcpaperu.com/login" style="margin-top: 20px;">
                     <button class="boton-degradado-campus">Ingresar a la plataforma</button>
@@ -202,7 +202,7 @@
         <br>
         <footer>
             <p style="text-align: center; font-size: 15px;">
-                &copy; Derechos Reservados {{ env('APP_NAME') }} | Desarrollado por <a href="https://aracodeperu.com/"
+                &copy; Derechos Reservados {{ config('app.name') }} | Desarrollado por <a href="https://aracodeperu.com/"
                     style="">Aracode Smart Solutions</a>
             </p>
         </footer>

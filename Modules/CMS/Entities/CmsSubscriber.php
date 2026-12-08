@@ -12,7 +12,9 @@ class CmsSubscriber extends Model
     protected $fillable = [
         'full_name', 'email', 'phone', 'client_ip', 'read', 'subject', 'interests', 'message',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
-        'fbclid', 'gclid', 'referer', 'landing_url', 'traffic_source'
+        'fbclid', 'gclid', 'referer', 'landing_url', 'traffic_source',
+        'privacy_accepted', 'privacy_accepted_at', 'privacy_version',
+        'marketing_accepted', 'marketing_accepted_at'
     ];
 
     /**
@@ -21,6 +23,10 @@ class CmsSubscriber extends Model
      */
     protected $casts = [
         'interests' => 'array',
+        'privacy_accepted' => 'boolean',
+        'privacy_accepted_at' => 'datetime',
+        'marketing_accepted' => 'boolean',
+        'marketing_accepted_at' => 'datetime',
     ];
 
     protected static function newFactory()

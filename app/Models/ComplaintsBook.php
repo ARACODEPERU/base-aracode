@@ -24,7 +24,10 @@ class ComplaintsBook extends Model
         'claim',
         'called',
         'accepts',
-        'status'
+        'status',
+        'legal_document_id',
+        'legal_document_version',
+        'legal_document_title',
     ];
 
     protected static function boot()

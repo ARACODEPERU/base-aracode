@@ -1,14 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="es">
-
-@php
-    // Logo de la empresa configurada, en lugar del logo externo fijo que traia la
-    // plantilla original. El boton apunta al listado de suscriptores del panel.
-    $company = \App\Models\Company::first();
-    $subscribersUrl = \Illuminate\Support\Facades\Route::has('blog_subscriber')
-        ? route('blog_subscriber')
-        : url('/');
-@endphp
+<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="en">
 
 <head>
 	<title></title>
@@ -132,15 +123,7 @@
 														<tr>
 															<td class="pad">
 																<div class="alignment" align="center">
-																	<div style="max-width: 140px;">
-																		@if ($company && $company->logo)
-																			@if ($company->logo == '/img/logo176x32.png')
-																				<img src="{{ asset($company->logo) }}" style="display: block; height: auto; border: 0; width: 100%;" width="140" alt="{{ $company->name }}">
-																			@else
-																				<img src="{{ asset('storage/' . $company->logo) }}" style="display: block; height: auto; border: 0; width: 100%;" width="140" alt="{{ $company->name }}">
-																			@endif
-																		@endif
-																	</div>
+																	<div style="max-width: 140px;"><img src="https://249b935592.imgdist.com/pub/bfra/sg7nuosh/bri/jlz/0i5/20250320115542.png" style="display: block; height: auto; border: 0; width: 100%;" width="140" alt="Yourlogo" title="Yourlogo" height="auto"></div>
 																</div>
 															</td>
 														</tr>
@@ -230,10 +213,10 @@
 															<td class="pad">
 																<div style="color:#08243f;direction:ltr;font-family:Lato, Tahoma, Verdana, Segoe, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:1.5;text-align:left;mso-line-height-alt:24px;">
 																	<p style="margin: 0;">
-                                                                        Usuario: {{ $data->full_name }}. <br>
-                                                                        correo: {{ $data->email }}. <br>
-                                                                        teléfono: {{ $data->phone }}. <br>
-                                                                        curso: {{ $data->subject }}. <br>
+                                                                    Usuario: {{ $data->full_name }}. <br>
+                                                                    correo: {{ $data->email }}. <br>
+                                                                    teléfono: {{ $data->phone }}. <br>
+                                                                    curso: {{ $data->subject }}. <br>
                                                                     </p>
 																</div>
 															</td>
@@ -242,13 +225,13 @@
 													<table class="button_block block-3" width="100%" border="0" cellpadding="10" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;">
 														<tr>
 															<td class="pad">
-																<div class="alignment" align="center"><a href="{{ $subscribersUrl }}" target="_blank" style="color:#ffffff;text-decoration:none;"><!--[if mso]>
-<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"  href="{{ $subscribersUrl }}"  style="height:42px;width:147px;v-text-anchor:middle;" arcsize="10%" fillcolor="#7747FF">
+																<div class="alignment" align="center"><a href="https://academy.globalcpaperu.com/cms/blog-subscriber" target="_blank" style="color:#ffffff;text-decoration:none;"><!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"  href="https://academy.globalcpaperu.com/cms/blog-subscriber"  style="height:42px;width:147px;v-text-anchor:middle;" arcsize="10%" fillcolor="#7747FF">
 <v:stroke dashstyle="Solid" weight="0px" color="#7747FF"/>
 <w:anchorlock/>
 <v:textbox inset="0px,0px,0px,0px">
 <center dir="false" style="color:#ffffff;font-family:sans-serif;font-size:16px">
-<![endif]--><span class="button" style="background-color: #7747FF; border-bottom: 0px solid transparent; border-left: 0px solid transparent; border-radius: 4px; border-right: 0px solid transparent; border-top: 0px solid transparent; color: #ffffff; display: inline-block; font-family: Lato, Tahoma, Verdana, Segoe, sans-serif; font-size: 16px; font-weight: 400; mso-border-alt: none; padding-bottom: 5px; padding-top: 5px; padding-left: 20px; padding-right: 20px; text-align: center; width: auto; word-break: keep-all; letter-spacing: normal;"><span style="word-break: break-word; line-height: 32px;">Ver suscriptores</span></span><!--[if mso]></center></v:textbox></v:roundrect><![endif]--></a></div>
+<![endif]--><span class="button" style="background-color: #7747FF; border-bottom: 0px solid transparent; border-left: 0px solid transparent; border-radius: 4px; border-right: 0px solid transparent; border-top: 0px solid transparent; color: #ffffff; display: inline-block; font-family: Lato, Tahoma, Verdana, Segoe, sans-serif; font-size: 16px; font-weight: 400; mso-border-alt: none; padding-bottom: 5px; padding-top: 5px; padding-left: 20px; padding-right: 20px; text-align: center; width: auto; word-break: keep-all; letter-spacing: normal;"><span style="word-break: break-word; line-height: 32px;">GlobalCpaPeru</span></span><!--[if mso]></center></v:textbox></v:roundrect><![endif]--></a></div>
 															</td>
 														</tr>
 													</table>
@@ -268,12 +251,16 @@
 										<tbody>
 											<tr>
 												<td class="column column-1" width="100%" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; padding-bottom: 5px; padding-top: 5px; vertical-align: top;">
-													<table class="paragraph_block block-1" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;">
+													<table class="icons_block block-1" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; text-align: center; line-height: 0;">
 														<tr>
-															<td class="pad" style="padding-bottom:10px;padding-top:10px;text-align:center;">
-																<div style="color:#08243f;direction:ltr;font-family:Lato, Tahoma, Verdana, Segoe, sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;line-height:1.5;text-align:center;mso-line-height-alt:18px;">
-																	<p style="margin: 0;">Este es un email automático del sistema {{ config('app.name') }}.</p>
-																</div>
+															<td class="pad" style="vertical-align: middle; color: #1e0e4b; font-family: 'Inter', sans-serif; font-size: 15px; padding-bottom: 5px; padding-top: 5px; text-align: center;"><!--[if vml]><table align="center" cellpadding="0" cellspacing="0" role="presentation" style="display:inline-block;padding-left:0px;padding-right:0px;mso-table-lspace: 0pt;mso-table-rspace: 0pt;"><![endif]-->
+																<!--[if !vml]><!-->
+																<table class="icons-inner" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; display: inline-block; padding-left: 0px; padding-right: 0px;" cellpadding="0" cellspacing="0" role="presentation"><!--<![endif]-->
+																	<tr>
+																		<td style="vertical-align: middle; text-align: center; padding-top: 5px; padding-bottom: 5px; padding-left: 5px; padding-right: 6px;"><a href="http://designedwithbeefree.com/" target="_blank" style="text-decoration: none;"><img class="icon" alt="Beefree Logo" src="https://d1oco4z2z1fhwp.cloudfront.net/assets/Beefree-logo.png" height="auto" width="34" align="center" style="display: block; height: auto; margin: 0 auto; border: 0;"></a></td>
+																		<td style="font-family: 'Inter', sans-serif; font-size: 15px; font-weight: undefined; color: #1e0e4b; vertical-align: middle; letter-spacing: undefined; text-align: center; line-height: normal;"><a href="http://designedwithbeefree.com/" target="_blank" style="color: #1e0e4b; text-decoration: none;">Designed with Beefree</a></td>
+																	</tr>
+																</table>
 															</td>
 														</tr>
 													</table>

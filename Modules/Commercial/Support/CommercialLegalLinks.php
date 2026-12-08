@@ -3,6 +3,7 @@
 namespace Modules\Commercial\Support;
 
 use App\Models\Parameter;
+use Modules\CMS\Entities\CmsLegalDocument;
 use Modules\Security\Entities\SecurityBaseTextOption;
 
 /**
@@ -45,9 +46,17 @@ class CommercialLegalLinks
         'privacidad' => 'He leído y comprendido la [Política de Privacidad].',
     ];
 
+    /** Tipos del CMS que ya tienen una versión vigente, resueltos una vez por petición. */
+    private static ?array $activeTypes = null;
+
     /**
-     * Enlaces listos para enlazar en el formulario: la ruta del propio sitio se
-     * convierte en URL absoluta y una URL externa viaja tal cual.
+     * Enlaces listos para enlazar en el formulario.
+     *
+     * Si el CMS tiene una versión vigente del documento que corresponde a la
+     * casilla, el enlace apunta a esa página: así el cliente siempre lee la
+     * última versión publicada, aunque el enlace guardado en Textos base sea
+     * otro (o una ruta antigua). Sin versión vigente se usa el enlace guardado,
+     * resolviendo las rutas del propio sitio a URL absoluta.
      *
      * @return array<string, string>
      */
@@ -56,10 +65,39 @@ class CommercialLegalLinks
         $links = [];
 
         foreach (self::KEYS as $key => $code) {
-            $links[$key] = self::resolve(self::storedUrl($key, $code));
+            $links[$key] = self::publicUrl($key, $code);
         }
 
         return $links;
+    }
+
+    /**
+     * Enlace de la casilla: la página del documento vigente en el CMS o, si no
+     * hay ninguna publicada, el enlace configurado en Textos base.
+     */
+    private static function publicUrl(string $key, string $code): string
+    {
+        $type = SecurityBaseTextOption::DEFAULT_LEGAL_TYPES[$key] ?? null;
+
+        if ($type !== null && self::hasActiveDocument($type)) {
+            return route('legal_document_show', ['type' => $type]);
+        }
+
+        return self::resolve(self::storedUrl($key, $code));
+    }
+
+    /** Indica si el tipo tiene una versión vigente publicada en el CMS. */
+    private static function hasActiveDocument(string $type): bool
+    {
+        if (self::$activeTypes === null) {
+            self::$activeTypes = CmsLegalDocument::query()
+                ->where('is_active', true)
+                ->pluck('type')
+                ->flip()
+                ->all();
+        }
+
+        return array_key_exists($type, self::$activeTypes);
     }
 
     /**

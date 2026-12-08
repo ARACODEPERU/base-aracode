@@ -9,15 +9,14 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Mail\Mailables\Address;
+use App\Support\MailSender;
+use Modules\CMS\Entities\CmsLegalDocument;
 
 class SendClaimConfirmationEmail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    /** @var int Intentos, compatibles con el worker general. */
     public int $tries = 3;
-
-    /** @var array<int, int> Demoras entre reintentos, en segundos. */
     public array $backoff = [60, 300];
 
     protected $data;
@@ -31,8 +30,8 @@ class SendClaimConfirmationEmail extends Mailable implements ShouldQueue
     {
         return new Envelope(
             from: new Address(
-                config('mail.from.address'), // Usa config() en lugar de env()
-                config('mail.from.name')
+                MailSender::address(),
+                MailSender::name()
             ),
             subject: 'Confirmación de Recepción de Reclamo - Folio: ' . $this->data->composite_code,
         );
@@ -41,7 +40,10 @@ class SendClaimConfirmationEmail extends Mailable implements ShouldQueue
     public function build()
     {
         return $this->view('emails.claim_confirmation', [
-            'data' => $this->data
+            'data' => $this->data,
+            // Enlaces a la versión vigente de cada documento legal del CMS.
+            'termsUrl' => CmsLegalDocument::publicUrl(CmsLegalDocument::TYPE_TERMS, 'terms_main'),
+            'privacyUrl' => CmsLegalDocument::publicUrl(CmsLegalDocument::TYPE_PRIVACY, 'politicas_privacidad'),
         ]);
     }
 

@@ -28,6 +28,8 @@ class AcaCourse extends Model
         // Fecha de fin y numero de sesiones en vivo: los usa la ficha de negociacion.
         'course_end_date',
         'sessions_count',
+        // Curso asincrono: se dicta con clases grabadas, sin sesiones en vivo.
+        'is_async',
         'category_id',
         'image',
         'modality_id',
@@ -47,7 +49,20 @@ class AcaCourse extends Model
         'round_grades' => 'boolean',
         'course_end_date' => 'date:Y-m-d',
         'sessions_count' => 'integer',
+        'is_async' => 'boolean',
     ];
+
+    /** Curso asincrono: se dicta con clases grabadas, sin sesiones en vivo ni fecha de fin. */
+    public function isAsync(): bool
+    {
+        return (bool) $this->is_async;
+    }
+
+    /** Clases grabadas de un curso asincrono (se guardan en sessions_count). */
+    public function classesCount(): ?int
+    {
+        return $this->sessions_count !== null ? (int) $this->sessions_count : null;
+    }
 
     protected static function boot()
     {

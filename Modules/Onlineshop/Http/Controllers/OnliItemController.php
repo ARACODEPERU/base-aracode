@@ -4,6 +4,7 @@ namespace Modules\Onlineshop\Http\Controllers;
 
 use App\Models\Parameter;
 use App\Models\Product;
+use Carbon\Carbon;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Academic\Entities\AcaCategoryCourse;
 use Modules\Onlineshop\Entities\OnliItemSpecification;
 use Modules\Academic\Entities\AcaCourseLanding;
+use Modules\Academic\Support\CourseSchedule;
 
 class OnliItemController extends Controller
 {
@@ -441,10 +443,60 @@ class OnliItemController extends Controller
             'users.avatar as avatar',
             'onli_items.description as description',
             'aca_courses.slug as slug',
+            // Fechas y sesiones del curso: el carrito muestra inicio, fin y
+            // sesiones en vivo, o el resumen de clases grabadas si es asincrono.
+            'aca_courses.course_day as course_day',
+            'aca_courses.course_month as course_month',
+            'aca_courses.course_year as course_year',
+            'aca_courses.course_end_date as course_end_date',
+            'aca_courses.sessions_count as sessions_count',
+            'aca_courses.is_async as is_async',
             'aca_course_landings.url_slug as url_slug',
             'aca_course_landings.is_published as landing_published'
         )
         ->get();
+
+        // Mismo criterio que la landing y la ficha de negociacion
+        // (CourseSchedule): un curso asincrono no lleva fechas, se muestra
+        // «Curso Asíncrono con N clases grabadas».
+        $items->each(function ($item) {
+            $isAsync = (bool) $item->is_async;
+            $classes = $item->sessions_count !== null ? (int) $item->sessions_count : null;
+
+            $start = null;
+
+            if (filled($item->course_year) && filled($item->course_month) && filled($item->course_day)) {
+                try {
+                    $start = Carbon::createFromDate(
+                        (int) $item->course_year,
+                        (int) $item->course_month,
+                        (int) $item->course_day
+                    )->startOfDay();
+                } catch (\Throwable) {
+                    $start = null;
+                }
+            }
+
+            $end = filled($item->course_end_date)
+                ? Carbon::parse($item->course_end_date)->startOfDay()
+                : null;
+
+            $sessionsLabel = null;
+
+            if ($isAsync) {
+                $sessionsLabel = CourseSchedule::asyncLabel($classes);
+            } elseif ($classes !== null) {
+                $sessionsLabel = $classes === 1 ? '1 sesión en vivo' : $classes . ' sesiones en vivo';
+            }
+
+            $item->setAttribute('schedule', [
+                'is_async' => $isAsync,
+                'start' => $isAsync ? null : $start?->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y'),
+                'end' => $isAsync ? null : $end?->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y'),
+                'sessions' => $classes,
+                'sessions_label' => $sessionsLabel,
+            ]);
+        });
 
         $preference_id = null;
         // Verificar si se encontró el ítem

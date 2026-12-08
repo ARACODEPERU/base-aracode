@@ -34,9 +34,9 @@
 
                 <p>Su número de folio para seguimiento es: <strong class="highlight">{{ $data->composite_code }}</strong></p>
 
-                <p>Agradecemos que nos haya contactado. En <strong class="highlight">{{ $company->name }}</strong>, su satisfacción es nuestra prioridad y ya estamos revisando su solicitud. Le daremos una respuesta oficial en un plazo no mayor a **quince (15) días hábiles**, tal como lo establece la Ley N° 29571 (Código de Protección y Defensa del Consumidor).</p>
+                <p>Agradecemos que nos haya contactado. En <strong class="highlight">{{ $company->name }}</strong>, su satisfacción es nuestra prioridad y ya estamos revisando su solicitud. Le daremos una respuesta oficial en un plazo no mayor a <strong>quince (15) días hábiles</strong>, tal como lo establece la Ley N° 29571 (Código de Protección y Defensa del Consumidor).</p>
 
-                <p>Mientras tanto, puede consultar nuestros <a href="{{ route('terms_main') }}" style="color:#007bff;">Términos y Condiciones</a> o nuestra <a href="[ENLACE_A_POLITICA_PRIVACIDAD]" style="color:#007bff;">Política de Privacidad</a>.</p>
+                <p>Mientras tanto, puede consultar nuestros <a href="{{ $termsUrl }}" style="color:#007bff;">Términos y Condiciones</a> o nuestra <a href="{{ $privacyUrl }}" style="color:#007bff;">Política de Privacidad</a>.</p>
 
                 <p>Gracias por su paciencia y por confiar en {{ $company->name }}.</p>
 

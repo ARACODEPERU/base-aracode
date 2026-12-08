@@ -141,6 +141,28 @@
         bookDetails.value.attentions.splice(index, 1);
     }
 
+    // Exportaciones: rango de fechas para el listado y formato por reclamo.
+    const exportFrom = ref(null);
+    const exportTo = ref(null);
+    const exportDateConfig = {
+        dateFormat: 'Y-m-d',
+        locale: Spanish,
+        allowInput: true,
+    };
+
+    const exportList = (format) => {
+        const params = new URLSearchParams({ format });
+
+        if (exportFrom.value) params.append('from', exportFrom.value);
+        if (exportTo.value) params.append('to', exportTo.value);
+
+        window.open(route('complaints_book_export') + '?' + params.toString(), '_blank');
+    };
+
+    const exportOne = (item, format) => {
+        window.open(route('complaints_book_export_one', item.id) + '?format=' + format, '_blank');
+    };
+
     const xasset = assetUrl;
 
     const getPathFile = (path) => {
@@ -168,6 +190,37 @@
                     </div>
                 </div>
             </div>
+            <div class="panel mt-6 px-5 py-4">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label class="text-xs">Desde</label>
+                        <flat-pickr
+                            v-model="exportFrom"
+                            :config="exportDateConfig"
+                            class="form-input"
+                            placeholder="Fecha inicial"
+                        />
+                    </div>
+                    <div>
+                        <label class="text-xs">Hasta</label>
+                        <flat-pickr
+                            v-model="exportTo"
+                            :config="exportDateConfig"
+                            class="form-input"
+                            placeholder="Fecha final"
+                        />
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" class="btn btn-outline-danger text-xs uppercase" @click="exportList('pdf')">
+                            Exportar PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-success text-xs uppercase" @click="exportList('xlsx')">
+                            Exportar Excel
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Sin fechas se exportan todos los reclamos.</p>
+                </div>
+            </div>
             <div class="panel pb-1.5 mt-6">
                 <div class="table-responsive">
                     <table>
@@ -185,11 +238,19 @@
                         <tbody>
                             <tr v-for="item in books.data">
                                 <td>
+                                    <div class="flex items-center gap-2">
                                     <button @click="openModalDetailsBook(item)" v-tippy="{content: 'Ver detalles', placement: 'bottom'}" type="button" class="btn btn-outline-info text-xs btn-sm">
                                         <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
                                             <path fill="currentColor" d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z"/>
                                         </svg>
                                     </button>
+                                    <button @click="exportOne(item, 'pdf')" v-tippy="{content: 'Exportar PDF', placement: 'bottom'}" type="button" class="btn btn-outline-danger text-xs btn-sm">
+                                        PDF
+                                    </button>
+                                    <button @click="exportOne(item, 'xlsx')" v-tippy="{content: 'Exportar Excel', placement: 'bottom'}" type="button" class="btn btn-outline-success text-xs btn-sm">
+                                        Excel
+                                    </button>
+                                    </div>
                                 </td>
                                 <td>{{ item.composite_code }}</td>
                                 <td>{{ item.names }}</td>

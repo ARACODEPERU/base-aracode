@@ -30,6 +30,7 @@ use Modules\Onlineshop\Entities\OnliSaleDetail;
 use Illuminate\Support\Facades\Mail;
 use Modules\Onlineshop\Jobs\ProcessCompra;
 use Modules\Academic\Jobs\SendProfileWebhook;
+use Modules\CMS\Entities\CmsLegalDocument;
 
 class MercadopagoController extends Controller
 {
@@ -80,7 +81,8 @@ class MercadopagoController extends Controller
             'subscription' => $subscription,
             'samount' => floatval($amount),
             'personInvoice' => $personInvoice,
-            'MERCADOPAGO_KEY' => config('services.mercadopago.key')
+            'MERCADOPAGO_KEY' => config('services.mercadopago.key'),
+            'legalDocuments' => CmsLegalDocument::checkoutDocuments(),
         ]);
     }
 

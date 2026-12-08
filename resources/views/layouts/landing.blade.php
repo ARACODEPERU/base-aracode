@@ -5,10 +5,14 @@
     @php
         $gtm = \App\Support\PageSnippet::parts();
     @endphp
-    {{-- Google Tag Manager / scripts (parametro P000022) --}}
-    {!! $gtm['head'] !!}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    {{-- Modo de consentimiento: todo denegado hasta que el visitante decida. --}}
+    <x-consent-default />
+
+    {{-- Google Tag Manager (parametro P000022) --}}
+    {!! $gtm['head'] !!}
 
     <title inertia>{{ config('app.name', 'Laravel') }}</title>
     <link rel="icon" href="{{ asset('img/isotipo.png') }}">
@@ -37,6 +41,15 @@
     {{-- Google Tag Manager (noscript) --}}
     {!! $gtm['body'] !!}
     @inertia
+
+    {{-- Enmascarado de Clarity: formularios, carrito, inscripcion y aula virtual. --}}
+    <script src="{{ asset('js/clarity-mask.js') }}" defer></script>
+
+    {{-- Scripts de seguimiento bloqueados hasta el consentimiento (P000034-P000037). --}}
+    <x-consent-scripts />
+
+    {{-- Aviso de cookies y panel de preferencias. --}}
+    <x-cookies-notice />
     <script>
         window.assetUrl = @json(asset(''));
     </script>

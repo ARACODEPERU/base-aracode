@@ -283,7 +283,7 @@
                                                 v-model:value="parameter.value_default"
                                                 style="width: 100%"
                                                 show-count
-                                                :maxlength="parameter.parameter_code === 'P000026' || parameter.parameter_code === 'P000027' || parameter.parameter_code === 'P000022' ? 100000 : 5000"
+                                                :maxlength="['P000022', 'P000026', 'P000027', 'P000034', 'P000035', 'P000036', 'P000037'].includes(parameter.parameter_code) ? 100000 : 5000"
                                                 :autoSize="{ minRows: 3, maxRows: 20 }"
                                                 @blur="updateDefaultValue(parameter.id, parameter.value_default)"
                                                 >
