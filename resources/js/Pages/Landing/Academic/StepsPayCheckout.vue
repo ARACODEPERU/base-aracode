@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { Head, usePage } from '@inertiajs/vue3';
 import MercadoPagoForm from "./Partials/MercadoPagoForm.vue";
 
@@ -23,8 +23,16 @@ const props = defineProps({
     personInvoice:{
         type: Array,
         default: {},
-    }
+    },
+    legalDocuments: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+// Aceptación de los tres documentos legales antes de pagar.
+const legalAccepted = ref({});
+const allLegalAccepted = computed(() => props.legalDocuments.every(document => legalAccepted.value[document.key] === true));
 
 </script>
 
@@ -74,6 +82,21 @@ const props = defineProps({
                         Hecho
                     </li>
                 </ol>
+                <div class="mx-auto w-full max-w-[560px] space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-left dark:border-gray-700 dark:bg-gray-800">
+                    <p class="m-0 text-sm font-bold text-gray-900 dark:text-white">
+                        Acepta nuestros documentos legales para habilitar el pago
+                    </p>
+                    <label v-for="document in legalDocuments" :key="document.key" class="flex items-start gap-2.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <input v-model="legalAccepted[document.key]" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-red-600" />
+                        <span>
+                            He leído y comprendido {{ document.article }}
+                            <a :href="document.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline dark:text-blue-400" @click.stop>{{ document.label }}</a>.
+                        </span>
+                    </label>
+                    <p v-if="!allLegalAccepted" class="m-0 text-xs font-bold text-red-600">
+                        Marca las tres casillas para habilitar el pago.
+                    </p>
+                </div>
                 <!-- step uno -->
                 <div class="flex justify-center p-8">
                     <MercadoPagoForm
@@ -82,6 +105,7 @@ const props = defineProps({
                         :subscription="subscription"
                         :samount="samount"
                         :personInvoice="personInvoice"
+                        :legal-accepted="allLegalAccepted"
                     />
                 </div>
                 <!-- finstep uno -->
