@@ -44,6 +44,18 @@ class IaSettings
 
     public const BUDGET_HARD_STOP = 'IA-00014';
 
+    public const AGENT_ACCOUNTING_ID = 'IA-00015';
+
+    public const AGENT_TAX_ID = 'IA-00016';
+
+    public const AGENT_LABOR_ID = 'IA-00017';
+
+    public const AGENT_ACCOUNTING_API_KEY = 'IA-00018';
+
+    public const AGENT_TAX_API_KEY = 'IA-00019';
+
+    public const AGENT_LABOR_API_KEY = 'IA-00020';
+
     /**
      * Minutos que se conserva un parámetro en caché. El observador de
      * parámetros la invalida al guardar, así que este tiempo solo evita ir a
@@ -73,6 +85,12 @@ class IaSettings
             self::GEMINI_API_KEY,
             self::BUDGET_WARNING_PERCENT,
             self::BUDGET_HARD_STOP,
+            self::AGENT_ACCOUNTING_ID,
+            self::AGENT_TAX_ID,
+            self::AGENT_LABOR_ID,
+            self::AGENT_ACCOUNTING_API_KEY,
+            self::AGENT_TAX_API_KEY,
+            self::AGENT_LABOR_API_KEY,
         ];
     }
 

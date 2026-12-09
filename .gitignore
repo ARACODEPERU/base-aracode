@@ -35,3 +35,4 @@ public/robots.txt
 # Configuración local de MCP (contiene el token Bearer del servidor del Académico)
 /.agents/mcp.json
 /mcp/*.local.*
+storage/framework/cache/*

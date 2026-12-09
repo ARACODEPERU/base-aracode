@@ -25,7 +25,7 @@ class OpenAiAssistantService
     private const AGENT_TIMEOUT_PARAMETER = 'IA-00004';
 
     /** Espera por defecto (minutos) mientras IA-00004 no tenga un numero valido. */
-    private const AGENT_TIMEOUT_FALLBACK_MINUTES = 6;
+    private const AGENT_TIMEOUT_FALLBACK_MINUTES = 7;
 
     public function sendPrompt(int|string $userId, string $message, ?string $fileName = null, ?string $customInstructions = null, bool $continueThread = true): string
     {
@@ -108,7 +108,7 @@ class OpenAiAssistantService
         }
 
         try {
-            $text = trim($this->requestAgent($userId, $message, $customInstructions));
+            $text = trim($this->requestAgent($userId, $message, $customInstructions)['text']);
 
             if ($text === '') {
                 throw new RuntimeException('El agente no devolvio texto en su respuesta final.');
@@ -129,7 +129,7 @@ class OpenAiAssistantService
             // El agente es opcional: se registra el motivo real y se responde
             // con el modelo para conservar el funcionamiento del chat.
             Log::warning('Academic OpenAI agent fallback: ' . $exception->getMessage());
-            Cache::forget($this->agentSessionCacheKey($userId));
+            Cache::forget($this->agentSessionCacheKey($userId, $this->agentId()));
 
             return [
                 'text' => $this->sendPrompt($userId, $message, null, $customInstructions),
@@ -139,6 +139,38 @@ class OpenAiAssistantService
                 'error' => $exception->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Responde con un agente concreto y su propia API Key.
+     *
+     * Se usa para los agentes especializados del chat: cada uno tiene su ID y
+     * su clave en los parametros del sistema. No hay respaldo al modelo: si el
+     * agente falla, el error se devuelve para que el chat lo muestre.
+     *
+     * @return array{text: string, source: string, agent_used: bool, notice: ?string, error: ?string}
+     */
+    public function sendPromptWithAgentCredentials(int|string $userId, string $message, string $agentId, ?string $apiKey = null, ?string $customInstructions = null): array
+    {
+        if (trim($message) === '') {
+            throw new RuntimeException('El mensaje para OpenAI no puede estar vacio.');
+        }
+
+        $answer = $this->requestAgent($userId, $message, $customInstructions, $agentId, $apiKey);
+        $text = trim($answer['text']);
+
+        if ($text === '') {
+            throw new RuntimeException('El agente no devolvio texto en su respuesta final.');
+        }
+
+        return [
+            'text' => $text,
+            'usage' => $answer['usage'],
+            'source' => 'agent',
+            'agent_used' => true,
+            'notice' => null,
+            'error' => null,
+        ];
     }
 
     /**
@@ -177,13 +209,13 @@ class OpenAiAssistantService
      * usuario: la primera consulta crea la sesion y las siguientes reutilizan
      * el mismo hilo mientras la sesion siga activa.
      */
-    private function requestAgent(int|string $userId, string $message, ?string $customInstructions = null): string
+    private function requestAgent(int|string $userId, string $message, ?string $customInstructions = null, ?string $agentId = null, ?string $apiKey = null): array
     {
         // El agente puede tardar varios minutos: el limite de ejecucion de PHP
         // (30-60 s por defecto) cortaria la espera antes que la configuracion.
         $this->extendExecutionTime();
 
-        $agentId = $this->agentId();
+        $agentId = $agentId ?? $this->agentId();
 
         if ($agentId === null) {
             $parameterCode = config('academic.openai.agent_id_parameter', 'IA-00003');
@@ -194,14 +226,14 @@ class OpenAiAssistantService
             throw new RuntimeException('El ID del agente debe ser un agente guardado de la Agents API (agent_...).');
         }
 
-        $sessionKey = $this->agentSessionCacheKey($userId);
+        $sessionKey = $this->agentSessionCacheKey($userId, $agentId);
         $sessionId = Cache::get($sessionKey);
         $lastAnswerId = null;
 
         if ($sessionId) {
-            if ($this->agentSessionIsIdle($sessionId)) {
+            if ($this->agentSessionIsIdle($sessionId, $apiKey)) {
                 // Se guarda la ultima respuesta para no confundirla con la nueva.
-                $lastAnswer = $this->latestAgentAnswer($sessionId);
+                $lastAnswer = $this->latestAgentAnswer($sessionId, null, $apiKey);
                 $lastAnswerId = $lastAnswer['id'] ?? null;
             } else {
                 // La sesion quedo ocupada, esperando una accion o fallida:
@@ -216,15 +248,19 @@ class OpenAiAssistantService
                 'agent_id' => $agentId,
                 'environment' => ['type' => 'none'],
                 'input' => $this->agentInput($message),
+                // La consulta usa solo el ID del agente y su API Key. Se quitan
+                // las herramientas del agente (por ejemplo un MCP con vault):
+                // sin esto, OpenAI rechaza la sesión con un error 400.
+                'agent' => ['tools' => []],
             ];
 
             // Con agent_id, estas instrucciones se agregan a las del agente
             // guardado; conservan el formato que ya usa el formulario.
             if (is_string($customInstructions) && trim($customInstructions) !== '') {
-                $payload['agent'] = ['instructions' => $customInstructions];
+                $payload['agent']['instructions'] = $customInstructions;
             }
 
-            $session = $this->agentClient()
+            $session = $this->agentClient($apiKey)
                 ->post('/agents/sessions', $payload)
                 ->throw()
                 ->json();
@@ -237,7 +273,7 @@ class OpenAiAssistantService
 
             Cache::put($sessionKey, $sessionId, now()->addMinutes($this->agentSessionMinutes()));
         } else {
-            $this->agentClient()
+            $this->agentClient($apiKey)
                 ->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
                 ->post("/agents/sessions/{$sessionId}/events", [
                     'events' => [
@@ -250,7 +286,12 @@ class OpenAiAssistantService
                 ->throw();
         }
 
-        return $this->waitForAgentAnswer($sessionId, $lastAnswerId);
+        $answer = $this->waitForAgentAnswer($sessionId, $lastAnswerId, $apiKey);
+
+        return [
+            'text' => $answer['text'],
+            'usage' => $this->agentTurnUsage($sessionId, $answer['turn_id'], $apiKey),
+        ];
     }
 
     /**
@@ -258,7 +299,7 @@ class OpenAiAssistantService
      * anterior. La Agents API trabaja de forma asincrona: se consulta el estado
      * y los items guardados en lugar de mantener abierta una conexion SSE.
      */
-    private function waitForAgentAnswer(string $sessionId, ?string $previousAnswerId): string
+    private function waitForAgentAnswer(string $sessionId, ?string $previousAnswerId, ?string $apiKey = null): array
     {
         $deadline = microtime(true) + $this->agentTimeoutSeconds();
         $intervalUs = max(200, (int) config('academic.openai.agent_poll_interval_ms', 1000)) * 1000;
@@ -267,7 +308,7 @@ class OpenAiAssistantService
         $maxIntervalUs = 5000 * 1000;
 
         while (true) {
-            $session = $this->agentClient()
+            $session = $this->agentClient($apiKey)
                 ->get("/agents/sessions/{$sessionId}")
                 ->throw()
                 ->json();
@@ -278,10 +319,10 @@ class OpenAiAssistantService
                 throw new RuntimeException('La sesion del agente fallo: ' . (string) ($session['error'] ?? 'sin detalle'));
             }
 
-            $answer = $this->latestAgentAnswer($sessionId, $previousAnswerId);
+            $answer = $this->latestAgentAnswer($sessionId, $previousAnswerId, $apiKey);
 
             if ($answer !== null && $answer['text'] !== '') {
-                return $answer['text'];
+                return $answer;
             }
 
             if ($status === 'requires_action') {
@@ -303,9 +344,9 @@ class OpenAiAssistantService
      *
      * @return array{id: ?string, text: string}|null
      */
-    private function latestAgentAnswer(string $sessionId, ?string $previousAnswerId = null): ?array
+    private function latestAgentAnswer(string $sessionId, ?string $previousAnswerId = null, ?string $apiKey = null): ?array
     {
-        $items = $this->agentClient()
+        $items = $this->agentClient($apiKey)
             ->get("/agents/sessions/{$sessionId}/items", ['order' => 'desc', 'limit' => 20])
             ->throw()
             ->json('data') ?? [];
@@ -329,16 +370,77 @@ class OpenAiAssistantService
                 ->pluck('text')
                 ->implode('');
 
-            return ['id' => $itemId, 'text' => trim((string) $text)];
+            return [
+                'id' => $itemId,
+                'text' => trim((string) $text),
+                'turn_id' => $item['turn_id'] ?? null,
+            ];
         }
 
         return null;
     }
 
-    private function agentSessionIsIdle(string $sessionId): bool
+    /**
+     * Tokens del turno que produjo la respuesta. La Agents API publica el uso
+     * en los turnos y puede tardar unos segundos en aparecer.
+     *
+     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int}
+     */
+    private function agentTurnUsage(string $sessionId, ?string $turnId, ?string $apiKey = null): array
+    {
+        $empty = ['prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+
+        if ($turnId === null) {
+            return $empty;
+        }
+
+        for ($intento = 0; $intento < 3; $intento++) {
+            try {
+                $turns = $this->agentClient($apiKey)
+                    ->get("/agents/sessions/{$sessionId}/turns", ['order' => 'desc', 'limit' => 10])
+                    ->throw()
+                    ->json('data') ?? [];
+
+                foreach ($turns as $turn) {
+                    if (($turn['id'] ?? null) !== $turnId) {
+                        continue;
+                    }
+
+                    $usage = $turn['usage'] ?? null;
+
+                    if (!is_array($usage)) {
+                        break;
+                    }
+
+                    $prompt = (int) ($usage['input_tokens'] ?? 0);
+                    $completion = (int) ($usage['output_tokens'] ?? 0);
+                    $total = (int) ($usage['total_tokens'] ?? 0);
+
+                    if ($prompt === 0 && $completion === 0 && $total === 0) {
+                        break;
+                    }
+
+                    return [
+                        'prompt_tokens' => $prompt,
+                        'completion_tokens' => $completion,
+                        'total_tokens' => $total > 0 ? $total : $prompt + $completion,
+                    ];
+                }
+            } catch (Throwable $exception) {
+                Log::warning('Academic OpenAI agent usage: ' . $exception->getMessage());
+                break;
+            }
+
+            sleep(2);
+        }
+
+        return $empty;
+    }
+
+    private function agentSessionIsIdle(string $sessionId, ?string $apiKey = null): bool
     {
         try {
-            $session = $this->agentClient()
+            $session = $this->agentClient($apiKey)
                 ->get("/agents/sessions/{$sessionId}")
                 ->throw()
                 ->json();
@@ -368,11 +470,11 @@ class OpenAiAssistantService
         ];
     }
 
-    private function agentClient(): PendingRequest
+    private function agentClient(?string $apiKey = null): PendingRequest
     {
         // Cada llamada (crear sesion, consultar estado o items) debe responder
         // rapido: la espera larga la controla waitForAgentAnswer con su deadline.
-        return Http::withToken($this->apiKey())
+        return Http::withToken($apiKey ?: $this->apiKey())
             ->baseUrl(self::BASE_URL)
             ->withHeaders(['OpenAI-Beta' => 'agents=v1'])
             ->timeout(60)
@@ -472,9 +574,10 @@ class OpenAiAssistantService
         return max(1, (int) config('academic.openai.agent_session_minutes', 720));
     }
 
-    private function agentSessionCacheKey(int|string $userId): string
+    private function agentSessionCacheKey(int|string $userId, ?string $agentId = null): string
     {
-        return 'academic:openai-agent-session:' . $userId;
+        // Cada agente tiene su propio hilo: la clave incluye su ID.
+        return 'academic:openai-agent-session:' . $userId . ($agentId ? ':' . $agentId : '');
     }
 
     private function requestResponses(int|string $userId, array $input, ?string $instructions = null, bool $continueThread = true): array

@@ -102,5 +102,14 @@ class AiPricing
                 Cache::forget('ai:price:' . $provider . ':' . $model);
             }
         }
+
+        // También las tarifas guardadas que no están en el respaldo, como las
+        // de los agentes especializados: si no se limpian, un precio editado
+        // tarda hasta 10 minutos en aplicarse.
+        if (Schema::hasTable('ai_model_prices')) {
+            foreach (AiModelPrice::query()->get(['provider', 'model']) as $price) {
+                Cache::forget('ai:price:' . $price->provider . ':' . $price->model);
+            }
+        }
     }
 }

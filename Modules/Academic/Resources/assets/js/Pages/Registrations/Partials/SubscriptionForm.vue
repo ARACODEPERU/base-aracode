@@ -3,7 +3,7 @@
     import { Select } from 'ant-design-vue';
     import InputLabel from '@/Components/InputLabel.vue';
     import InputError from '@/Components/InputError.vue';
-    import { ref, onMounted, watch } from 'vue';
+    import { ref, onMounted, watch, computed } from 'vue';
     import PrimaryButton from '@/Components/PrimaryButton.vue';
     import Swal2 from 'sweetalert2';
     import iconTrash from '@/Components/vristo/icon/icon-trash.vue';
@@ -48,11 +48,53 @@
         { immediate: true } // para que también corra al inicio
     )
 
+    // Precio con su moneda: S/ para soles y $ para dolares.
+    const money = (price) => {
+        if (!price || price.amount === null || price.amount === undefined) {
+            return '';
+        }
+
+        const symbol = String(price.currency || 'PEN').toUpperCase() === 'USD' ? '$' : 'S/';
+
+        return `${symbol} ${price.amount}`;
+    };
+
+    // Etiqueta del combo: titulo del plan (con su periodo si el titulo no lo
+    // trae) y el precio. Antes se mostraba la descripcion, que es muy larga.
+    const planLabel = (obj) => {
+        const title = (obj.title || '').trim();
+        const period = (obj.period || '').trim();
+        const conPeriodo = period && !title.toLowerCase().includes(period.toLowerCase())
+            ? `${title} (${period})`
+            : title;
+        const price = money((obj.prices || [])[0]);
+
+        return price ? `${conPeriodo} / precio: ${price}` : conPeriodo;
+    };
+
     onMounted(() => {
         dataSubscriptions.value = props.subscriptions.map((obj) => ({
             value: obj.id,
-            label: `${obj.description} / precio: ${obj.prices[0].amount}`
+            label: planLabel(obj)
         }));
+    });
+
+    // Plan elegido: se muestran sus detalles arriba del combo.
+    const selectedPlan = computed(() => {
+        if (!form.subscription_id) {
+            return null;
+        }
+
+        return props.subscriptions.find((obj) => String(obj.id) === String(form.subscription_id)) || null;
+    });
+
+    const selectedPlanDetails = computed(() => {
+        const details = selectedPlan.value?.details || [];
+
+        return details
+            .map((detail) => (typeof detail === 'string' ? detail : detail?.label))
+            .map((label) => (label || '').trim())
+            .filter(Boolean);
     });
 
     const filterOption = (input, option) => {
@@ -146,6 +188,39 @@
 <template>
     <div class="panel">
         <form @submit.prevent="saveSubscription">
+            <!-- Detalles del plan elegido: se ven arriba del combo. -->
+            <div
+                v-if="selectedPlan"
+                class="mb-4 rounded-md border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+            >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h4 class="text-lg font-semibold dark:text-white">{{ selectedPlan.title }}</h4>
+                        <span
+                            v-if="selectedPlan.period"
+                            class="mt-1 inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-primary"
+                        >
+                            {{ selectedPlan.period }}
+                        </span>
+                    </div>
+                    <span
+                        v-if="money((selectedPlan.prices || [])[0])"
+                        class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-800 dark:bg-white/10 dark:text-white"
+                    >
+                        {{ money((selectedPlan.prices || [])[0]) }}
+                    </span>
+                </div>
+                <p v-if="selectedPlan.description" class="mt-2 text-sm text-gray-600 dark:text-neutral-300">
+                    {{ selectedPlan.description }}
+                </p>
+                <ul v-if="selectedPlanDetails.length" class="mt-3 space-y-1 text-sm text-gray-700 dark:text-neutral-300">
+                    <li v-for="(detail, index) in selectedPlanDetails" :key="index" class="flex gap-2">
+                        <span class="text-primary">•</span>
+                        <span>{{ detail }}</span>
+                    </li>
+                </ul>
+            </div>
+
             <div class="space-y-6 mb-4">
                 <div class="mb-2">
                     <InputLabel for="subscription_id" value="Planes de suscripcion *" />

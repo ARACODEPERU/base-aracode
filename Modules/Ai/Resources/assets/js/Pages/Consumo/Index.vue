@@ -10,12 +10,15 @@ const props = defineProps({
     totals: { type: Object, default: () => ({ requests: 0, tokens: 0, cost: 0 }) },
     filters: { type: Object, default: () => ({}) },
     users: { type: Array, default: () => [] },
+    agentQueries: { type: Object, default: null },
+    agents: { type: Array, default: () => [] },
     sinTabla: { type: Boolean, default: false },
 });
 
 const form = reactive({
     user_id: props.filters.user_id || '',
     provider: props.filters.provider || '',
+    agent_id: props.filters.agent_id || '',
     desde: props.filters.desde || '',
     hasta: props.filters.hasta || '',
 });
@@ -35,6 +38,7 @@ const filtrar = () => {
 const limpiar = () => {
     form.user_id = '';
     form.provider = '';
+    form.agent_id = '';
     form.desde = '';
     form.hasta = '';
     filtrar();
@@ -115,6 +119,13 @@ const etiqueta = (label) =>
                         </select>
                     </div>
                     <div>
+                        <label class="mb-1 block text-xs font-medium">Agente</label>
+                        <select v-model="form.agent_id" class="form-select w-full">
+                            <option value="">Todos</option>
+                            <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.nombre }}</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="mb-1 block text-xs font-medium">Desde</label>
                         <input v-model="form.desde" type="date" class="form-input w-full" />
                     </div>
@@ -182,6 +193,80 @@ const etiqueta = (label) =>
 
                 <div v-if="usages.links?.length > 3" class="flex flex-wrap gap-1 border-t border-gray-200 p-4 dark:border-gray-700">
                     <template v-for="(link, index) in usages.links" :key="index">
+                        <Link
+                            v-if="link.url"
+                            :href="link.url"
+                            preserve-scroll
+                            class="rounded px-3 py-1 text-sm"
+                            :class="link.active ? 'bg-primary text-white' : 'bg-gray-100 text-gray-700 hover:bg-primary/10 dark:bg-gray-800 dark:text-gray-200'"
+                        >
+                            {{ etiqueta(link.label) }}
+                        </Link>
+                        <span
+                            v-else
+                            class="cursor-not-allowed rounded px-3 py-1 text-sm text-gray-400 dark:text-gray-500"
+                        >
+                            {{ etiqueta(link.label) }}
+                        </span>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Historial de los agentes especializados -->
+            <div v-if="agentQueries" class="panel">
+                <div class="border-b border-gray-200 p-5 dark:border-gray-700">
+                    <h2 class="text-lg font-semibold">Historial de agentes</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                        Preguntas y respuestas de los agentes contable, tributario y laboral, con sus tokens y su costo.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="table-hover w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200 text-left dark:border-gray-700">
+                                <th class="p-4 font-semibold">Fecha</th>
+                                <th class="p-4 font-semibold">Agente</th>
+                                <th class="p-4 font-semibold">Alumno</th>
+                                <th class="p-4 font-semibold">Pregunta y respuesta</th>
+                                <th class="p-4 text-right font-semibold">Tokens</th>
+                                <th class="p-4 text-right font-semibold">Costo</th>
+                                <th class="p-4 font-semibold">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="fila in agentQueries.data" :key="fila.id" class="border-b border-gray-100 align-top dark:border-gray-800">
+                                <td class="p-4 whitespace-nowrap">{{ fila.fecha }}</td>
+                                <td class="p-4">{{ fila.agente }}</td>
+                                <td class="p-4">{{ fila.usuario }}</td>
+                                <td class="p-4">
+                                    <details>
+                                        <summary class="cursor-pointer text-xs text-primary">Ver pregunta y respuesta</summary>
+                                        <p class="mt-2 whitespace-pre-line text-xs text-gray-600 dark:text-gray-300"><strong>Pregunta:</strong> {{ fila.pregunta }}</p>
+                                        <p class="mt-1 whitespace-pre-line text-xs text-gray-600 dark:text-gray-300"><strong>Respuesta:</strong> {{ fila.respuesta }}</p>
+                                    </details>
+                                </td>
+                                <td class="p-4 text-right">{{ número(fila.total_tokens) }}</td>
+                                <td class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td class="p-4">
+                                    <span
+                                        class="rounded px-2 py-1 text-xs"
+                                        :class="fila.estado === 'error' ? 'bg-danger/20 text-danger' : 'bg-success/20 text-success'"
+                                    >
+                                        {{ fila.estado === 'error' ? 'Error' : 'Correcta' }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr v-if="!agentQueries.data.length">
+                                <td colspan="7" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                    Todavía no hay consultas a los agentes.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div v-if="agentQueries.links?.length > 3" class="flex flex-wrap gap-1 border-t border-gray-200 p-4 dark:border-gray-700">
+                    <template v-for="(link, index) in agentQueries.links" :key="index">
                         <Link
                             v-if="link.url"
                             :href="link.url"

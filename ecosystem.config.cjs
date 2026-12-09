@@ -1,7 +1,7 @@
 /**
  * Procesos del sistema para pm2 (producción).
  *
- * Tres procesos son los que hacen que lo programado y lo encolado corra de
+ * Cuatro procesos son los que hacen que lo programado y lo encolado corra de
  * verdad:
  *
  *   - Aracode-integration-scheduler: `php artisan schedule:work`, el equivalente
@@ -17,6 +17,9 @@
  *   - Aracode-integration-imports: worker aparte para `imports` (cargas de
  *     Facturador3). Se separa porque cada chunk puede tardar hasta 10 minutos y
  *     no debe frenar los correos.
+ *   - Aracode-integration-agents: worker aparte para `agents` (consultas a los
+ *     agentes de IA del chat del alumno). Una consulta puede tardar hasta 7
+ *     minutos y no debe frenar los correos ni las exportaciones.
  *
  * `queue:work` sin `--queue` solo consume `default`: por eso las colas van
  * explícitas. Si algún día se despacha a otra cola con `onQueue(...)`, hay que
@@ -35,6 +38,7 @@
  *
  * Uso:  pm2 start ecosystem.config.cjs && pm2 save
  * Logs: pm2 logs <prefijo>-integration-queue / pm2 logs <prefijo>-integration-imports
+ *       pm2 logs <prefijo>-integration-agents
  *
  * Si en el servidor ya existe el cron de Linux (`* * * * * php artisan
  * schedule:run`), el proceso Aracode-integration-scheduler sobra: se puede
@@ -181,6 +185,19 @@ module.exports = {
             // fallido en su método failed() y reintentar 3 veces la carga
             // completa deja el job colgado horas.
             args: 'queue:work --queue=imports --sleep=2 --tries=1 --timeout=900 --max-time=7200',
+            cwd: __dirname,
+            autorestart: true,
+            max_restarts: 10,
+            restart_delay: 5000,
+        },
+        {
+            name: `${prefijo}-integration-agents`,
+            script: 'artisan',
+            interpreter: '/usr/bin/php8.5',
+            // Consultas a los agentes de IA del chat. Un solo intento: un
+            // reintento duplicaría la respuesta. El timeout de 900 s cubre los
+            // 7 minutos de espera y queda por debajo de retry_after (960 s).
+            args: 'queue:work --queue=agents --sleep=2 --tries=1 --timeout=900 --max-time=7200',
             cwd: __dirname,
             autorestart: true,
             max_restarts: 10,

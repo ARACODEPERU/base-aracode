@@ -292,6 +292,7 @@ class AcaSubscriptionTypeController extends Controller
                 'access_all_webinars' => (bool) $plan->access_all_webinars,
                 'can_view_specialization_zooms' => (bool) $plan->can_view_specialization_zooms,
                 'can_view_specialization_webinars' => (bool) $plan->can_view_specialization_webinars,
+                'can_use_specialized_agents' => (bool) $plan->can_use_specialized_agents,
             ],
         ];
     }
@@ -384,6 +385,7 @@ class AcaSubscriptionTypeController extends Controller
             'access_all_webinars' => 'Acceso a todos los webinars',
             'can_view_specialization_zooms' => 'Sesiones en vivo de especialización (Zoom/Meet)',
             'can_view_specialization_webinars' => 'Webinars dentro de los programas de especialización',
+            'can_use_specialized_agents' => 'Consultas a los agentes especializados (contable, tributario y laboral)',
         ];
 
         if ($plans->isEmpty()) {
@@ -506,6 +508,7 @@ class AcaSubscriptionTypeController extends Controller
                 'period' => 'required',
                 'recurring_enabled' => 'nullable|boolean',
                 'test_mode' => 'nullable|boolean',
+                'can_use_specialized_agents' => 'nullable|boolean',
             ],
             [
                 'title.required' => 'El título del plan es obligatorio.',
@@ -581,6 +584,7 @@ class AcaSubscriptionTypeController extends Controller
             'access_all_webinars' => $request->boolean('access_all_webinars'),
             'can_view_specialization_zooms' => $request->boolean('can_view_specialization_zooms'),
             'can_view_specialization_webinars' => $request->boolean('can_view_specialization_webinars'),
+            'can_use_specialized_agents' => $request->boolean('can_use_specialized_agents'),
         ];
     }
 

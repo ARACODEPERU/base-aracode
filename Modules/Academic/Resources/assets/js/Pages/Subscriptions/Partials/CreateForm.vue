@@ -47,7 +47,8 @@ const form = useForm({
     access_specialization_programs: false,
     access_all_webinars: false,
     can_view_specialization_zooms: false,
-    can_view_specialization_webinars: false
+    can_view_specialization_webinars: false,
+    can_use_specialized_agents: false
 });
 
 const createSubscription = () => {
@@ -217,6 +218,13 @@ const removePrice = (indexToRemove) => {
                             <span>
                                 <span class="block font-medium">Acceso a contenido Webinar</span>
                                 <span class="block text-xs text-gray-500">Habilita los contenidos tipo Webinar dentro de los programas de especialización.</span>
+                            </span>
+                        </label>
+                        <label class="flex items-start gap-3 cursor-pointer">
+                            <input v-model="form.can_use_specialized_agents" type="checkbox" class="form-checkbox mt-0.5" />
+                            <span>
+                                <span class="block font-medium">Agentes especializados</span>
+                                <span class="block text-xs text-gray-500">Muestra en el chat los contactos Agente contable, Agente tributario y Agente laboral.</span>
                             </span>
                         </label>
                     </div>

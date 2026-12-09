@@ -38,10 +38,10 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            // Debe superar el job más largo: las campañas académicas declaran
-            // 3600 s y los chunks de Facturador3, 600 s. Si fuera menor, el job
-            // seguiría en ejecución cuando otro worker lo tome y se duplicaría.
-            'retry_after' => 3900,
+            // Los agentes de IA pueden tardar hasta 7 minutos: si retry_after
+            // fuera menor, el mismo trabajo se volvería a tomar y respondería
+            // dos veces.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 960),
             'after_commit' => true,
         ],
 

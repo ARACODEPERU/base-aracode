@@ -4,6 +4,7 @@ use App\Http\Controllers\ComplaintsBookAttentionController;
 use App\Http\Controllers\ComplaintsBookController;
 use Illuminate\Support\Facades\Route;
 use Modules\CRM\Http\Controllers\ComplaintsBookExportController;
+use Modules\CRM\Http\Controllers\CrmAgentChatController;
 use Modules\CRM\Http\Controllers\CrmChatAsistenteController;
 use Modules\CRM\Http\Controllers\CrmChatbotController;
 use Modules\CRM\Http\Controllers\CrmChatController;
@@ -159,6 +160,19 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('crm')->gro
     Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
         ->post('application-ai-prompt/send/messages/geminiai', [CrmIaController::class, 'geminiQuestionService'])
         ->name('crm_application_ai_prompt_send_message');
+
+    /*
+     * Chat con los agentes especializados: el mensaje se guarda y la consulta
+     * va a la cola, para que la respuesta llegue aunque el alumno cierre la
+     * ventana.
+     */
+    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
+        ->post('application-ai-prompt/agent/send', [CrmAgentChatController::class, 'send'])
+        ->name('crm_agent_chat_send');
+
+    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
+        ->get('application-ai-prompt/agent/messages', [CrmAgentChatController::class, 'messages'])
+        ->name('crm_agent_chat_messages');
 
     Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
         ->post('application-ai-prompt/respond/messages/geminiai', [CrmIaController::class, 'geminiCensorAndStoreService'])

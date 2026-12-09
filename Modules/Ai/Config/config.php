@@ -35,6 +35,12 @@ return [
         'gemini_api_key' => 'IA-00012',
         'budget_warning_percent' => 'IA-00013',
         'budget_hard_stop' => 'IA-00014',
+        'agent_accounting_id' => 'IA-00015',
+        'agent_tax_id' => 'IA-00016',
+        'agent_labor_id' => 'IA-00017',
+        'agent_accounting_api_key' => 'IA-00018',
+        'agent_tax_api_key' => 'IA-00019',
+        'agent_labor_api_key' => 'IA-00020',
     ],
 
     /*

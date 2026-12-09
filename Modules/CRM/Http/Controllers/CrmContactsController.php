@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Academic\Entities\AcaCapRegistration;
 use Modules\Academic\Entities\AcaStudentSubscription;
 use Modules\Academic\Entities\AcaTeacher;
+use Modules\Academic\Services\SpecializedAgentsAccess;
+use Modules\Ai\Entities\AiAgent;
 use Modules\CRM\Emails\MailwithUserAccount;
 use Modules\CRM\Emails\PersonalizedEmailStudent;
 use Modules\CRM\Http\Controllers\Concerns\ResuelveIdentidadAsistente;
@@ -469,6 +471,24 @@ class CrmContactsController extends Controller
                 ->with('person')
                 ->get();
         }
+
+        // Agentes especializados: solo para alumnos con una suscripcion activa
+        // que tenga la casilla "Agentes especializados". Se agregan al final de
+        // la lista con la misma forma que un docente (person.id y person.full_name).
+        $agents = SpecializedAgentsAccess::agentsFor($student)
+            ->map(fn (AiAgent $agent) => [
+                'id' => null,
+                'is_agent' => true,
+                'person' => [
+                    'id' => $agent->person_id,
+                    'full_name' => $agent->name,
+                    'image' => $agent->person?->image,
+                ],
+            ])
+            ->values()
+            ->all();
+
+        $docents = array_merge(collect($docents)->toArray(), $agents);
 
         return response()->json([
             'success' => true,

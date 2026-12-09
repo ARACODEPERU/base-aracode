@@ -305,6 +305,79 @@ const guardar = async () => {
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00004') }}</p>
                         </div>
                     </div>
+
+                    <div class="border-t border-gray-200 p-5 dark:border-gray-700">
+                        <h3 class="text-sm font-semibold">Agentes especializados</h3>
+                        <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+                            Cada agente puede usar su propia API Key de OpenAI. Si una clave queda vacía, el agente usa la clave general.
+                        </p>
+                        <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">API Key del Agente contable</label>
+                                <input
+                                    v-model="valores['IA-00018']"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    class="form-input w-full"
+                                    :placeholder="tieneValor('IA-00018') ? '•••••••• (guardada)' : 'sk-...'"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    {{ descripcion('IA-00018') }}
+                                    <span v-if="esSecreto('IA-00018') && tieneValor('IA-00018')" class="text-success">· Hay una clave guardada</span>
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">API Key del Agente tributario</label>
+                                <input
+                                    v-model="valores['IA-00019']"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    class="form-input w-full"
+                                    :placeholder="tieneValor('IA-00019') ? '•••••••• (guardada)' : 'sk-...'"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    {{ descripcion('IA-00019') }}
+                                    <span v-if="esSecreto('IA-00019') && tieneValor('IA-00019')" class="text-success">· Hay una clave guardada</span>
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">API Key del Agente laboral</label>
+                                <input
+                                    v-model="valores['IA-00020']"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    class="form-input w-full"
+                                    :placeholder="tieneValor('IA-00020') ? '•••••••• (guardada)' : 'sk-...'"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    {{ descripcion('IA-00020') }}
+                                    <span v-if="esSecreto('IA-00020') && tieneValor('IA-00020')" class="text-success">· Hay una clave guardada</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">ID del Agente contable</label>
+                                <input v-model="valores['IA-00015']" type="text" class="form-input w-full" placeholder="agent_..." />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00015') }}</p>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">ID del Agente tributario</label>
+                                <input v-model="valores['IA-00016']" type="text" class="form-input w-full" placeholder="agent_..." />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00016') }}</p>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-sm font-medium">ID del Agente laboral</label>
+                                <input v-model="valores['IA-00017']" type="text" class="form-input w-full" placeholder="agent_..." />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00017') }}</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="panel">

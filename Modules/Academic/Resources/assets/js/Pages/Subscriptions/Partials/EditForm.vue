@@ -43,7 +43,8 @@ const form = useForm({
     access_specialization_programs: props.subscription.access_specialization_programs == 1,
     access_all_webinars: props.subscription.access_all_webinars == 1,
     can_view_specialization_zooms: props.subscription.can_view_specialization_zooms == 1,
-    can_view_specialization_webinars: props.subscription.can_view_specialization_webinars == 1
+    can_view_specialization_webinars: props.subscription.can_view_specialization_webinars == 1,
+    can_use_specialized_agents: props.subscription.can_use_specialized_agents == 1
 });
 
 // Periodos con cobro automático: 1, 3 o 12 meses entre cobros.
@@ -262,6 +263,13 @@ const removePrice = (indexToRemove) => {
                             <span>
                                 <span class="block font-medium">Acceso a contenido Webinar</span>
                                 <span class="block text-xs text-gray-500">Habilita los contenidos tipo Webinar dentro de los programas de especialización.</span>
+                            </span>
+                        </label>
+                        <label class="flex items-start gap-3 cursor-pointer">
+                            <input v-model="form.can_use_specialized_agents" type="checkbox" class="form-checkbox mt-0.5" />
+                            <span>
+                                <span class="block font-medium">Agentes especializados</span>
+                                <span class="block text-xs text-gray-500">Muestra en el chat los contactos Agente contable, Agente tributario y Agente laboral.</span>
                             </span>
                         </label>
                     </div>

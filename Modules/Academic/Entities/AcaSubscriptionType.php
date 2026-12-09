@@ -56,6 +56,7 @@ class AcaSubscriptionType extends Model
         'access_all_webinars',
         'can_view_specialization_zooms',
         'can_view_specialization_webinars',
+        'can_use_specialized_agents',
         'recurring_enabled',
         'test_mode',
         'mercadopago_plan_id',
@@ -70,6 +71,7 @@ class AcaSubscriptionType extends Model
         'access_all_webinars' => 'boolean',
         'can_view_specialization_zooms' => 'boolean',
         'can_view_specialization_webinars' => 'boolean',
+        'can_use_specialized_agents' => 'boolean',
         'recurring_enabled' => 'boolean',
         'test_mode' => 'boolean',
     ];

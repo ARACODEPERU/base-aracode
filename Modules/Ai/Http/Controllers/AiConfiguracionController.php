@@ -76,6 +76,12 @@ class AiConfiguracionController extends Controller
             'values.IA-00010' => 'nullable|integer|min:1|max:32000',
             'values.IA-00011' => 'nullable|numeric|min:0|max:2',
             'values.IA-00012' => 'nullable|string|max:500',
+            'values.IA-00015' => 'nullable|string|max:255',
+            'values.IA-00016' => 'nullable|string|max:255',
+            'values.IA-00017' => 'nullable|string|max:255',
+            'values.IA-00018' => 'nullable|string|max:500',
+            'values.IA-00019' => 'nullable|string|max:500',
+            'values.IA-00020' => 'nullable|string|max:500',
         ]);
 
         foreach ($data['values'] as $code => $value) {
@@ -93,7 +99,7 @@ class AiConfiguracionController extends Controller
 
             if (! $parameter->exists) {
                 $parameter->description = $this->descripcionPorDefecto($code);
-                $parameter->control_type = in_array($code, ['IA-00001', 'IA-00012'], true) ? 'pwd' : 'tx';
+                $parameter->control_type = in_array($code, ['IA-00001', 'IA-00012', 'IA-00018', 'IA-00019', 'IA-00020'], true) ? 'pwd' : 'tx';
             }
 
             $parameter->value_default = $value;
@@ -274,6 +280,12 @@ class AiConfiguracionController extends Controller
             'IA-00010' => 'Máximo de tokens de salida por respuesta de IA',
             'IA-00011' => 'Temperatura de las respuestas de IA (0 a 2)',
             'IA-00012' => 'API Key de Gemini para las consultas de IA del sistema',
+            'IA-00015' => 'ID del agente de OpenAI del Agente contable',
+            'IA-00016' => 'ID del agente de OpenAI del Agente tributario',
+            'IA-00017' => 'ID del agente de OpenAI del Agente laboral',
+            'IA-00018' => 'API Key de OpenAI del Agente contable',
+            'IA-00019' => 'API Key de OpenAI del Agente tributario',
+            'IA-00020' => 'API Key de OpenAI del Agente laboral',
             default => 'Parámetro de inteligencia artificial',
         };
     }

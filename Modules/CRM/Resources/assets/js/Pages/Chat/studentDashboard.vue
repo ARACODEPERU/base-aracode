@@ -30,6 +30,19 @@
         conversationId: {
             type: [Number, String],
             default: 0
+        },
+        // Agente especializado del contacto abierto. Null en un chat normal.
+        agent: {
+            type: Object,
+            default: null
+        },
+        agentWaitNoticeSeconds: {
+            type: Number,
+            default: 5
+        },
+        agentMaxWaitMinutes: {
+            type: Number,
+            default: 7
         }
     });
 
@@ -71,8 +84,16 @@
             participants.forEach(item => {
                 if(user.id == item){
                     if(tempConversationId == props.conversationId){
-                        dataMessages.value.push(newmsg);
+                        // El sondeo puede haber agregado el mismo mensaje antes.
+                        if (!dataMessages.value.some((item) => String(item.id) === String(newmsg.id))) {
+                            dataMessages.value.push(newmsg);
+                        }
                         window.scrollTo(0, document.body.scrollHeight);
+
+                        // La respuesta del agente llegó: se quita el aviso de espera.
+                        if (props.agent && String(newmsg.person_id) !== String(user.person_id)) {
+                            stopAgentWait();
+                        }
                     }
                 }
             });
@@ -81,6 +102,7 @@
 
     onUnmounted(() => {
         window.socketIo.off(channelListenChat); // Dejar el canal cuando se desmonte el componente
+        stopAgentWait();
     });
 
     const messageText = ref(null);
@@ -89,7 +111,104 @@
     const xasset = assetUrl;
     const isShowLoadingSend = ref(false);
 
+    // Espera del agente especializado: la consulta va a la cola, así que el
+    // chat avisa a los 5 segundos y consulta los mensajes nuevos mientras
+    // espera. Si el alumno cierra la ventana, la respuesta queda guardada.
+    const isWaitingAgent = ref(false);
+    const agentWaitNotice = ref('');
+    let agentNoticeTimer = null;
+    let agentPollTimer = null;
+    let agentDeadlineTimer = null;
+
+    const stopAgentWait = () => {
+        isWaitingAgent.value = false;
+        agentWaitNotice.value = '';
+
+        if (agentNoticeTimer) {
+            clearTimeout(agentNoticeTimer);
+            agentNoticeTimer = null;
+        }
+
+        if (agentPollTimer) {
+            clearInterval(agentPollTimer);
+            agentPollTimer = null;
+        }
+
+        if (agentDeadlineTimer) {
+            clearTimeout(agentDeadlineTimer);
+            agentDeadlineTimer = null;
+        }
+    };
+
+    const lastMessageId = () => {
+        const ids = dataMessages.value.map((message) => Number(message.id) || 0);
+
+        return ids.length ? Math.max(...ids) : 0;
+    };
+
+    const pollAgentMessages = () => {
+        if (!props.agent || !props.conversationId) return;
+
+        axios.get(route('crm_agent_chat_messages'), {
+            params: { conversationId: props.conversationId, afterId: lastMessageId() },
+        }).then((response) => {
+            const nuevos = response.data?.messages ?? [];
+
+            nuevos.forEach((mensaje) => {
+                if (!dataMessages.value.some((item) => String(item.id) === String(mensaje.id))) {
+                    dataMessages.value.push(mensaje);
+                }
+            });
+
+            if (nuevos.some((mensaje) => String(mensaje.person_id) !== String(user.person_id))) {
+                stopAgentWait();
+                window.scrollTo(0, document.body.scrollHeight);
+            }
+        }).catch(() => {});
+    };
+
+    const startAgentWait = () => {
+        stopAgentWait();
+        isWaitingAgent.value = true;
+
+        agentNoticeTimer = setTimeout(() => {
+            agentWaitNotice.value = `Espera un momento, el Agente está recabando información para responderte. Esto podría tomar hasta ${props.agentMaxWaitMinutes} minutos. Sé paciente.`;
+        }, Math.max(1, props.agentWaitNoticeSeconds) * 1000);
+
+        agentPollTimer = setInterval(pollAgentMessages, 10000);
+
+        // Tope de espera: si el agente no responde, el chat deja de consultar.
+        agentDeadlineTimer = setTimeout(() => {
+            stopAgentWait();
+            showMessage('El Agente no respondió en el tiempo máximo. Vuelve a abrir el chat en unos minutos.', 'info');
+        }, Math.max(1, props.agentMaxWaitMinutes) * 60 * 1000);
+    };
+
     const sendMessageChatBox = () => {
+        if (props.agent) {
+            if (!messageText.value?.trim()) return;
+
+            isShowLoadingSend.value = true;
+            axios.post(route('crm_agent_chat_send'), {
+                conversationId: props.conversationId,
+                agentPersonId: props.agent.person_id,
+                text: messageText.value,
+            }).then((response) => {
+                if (response.data.success) {
+                    dataMessages.value.push(response.data.message);
+                    messageText.value = '';
+                    window.scrollTo(0, document.body.scrollHeight);
+                    startAgentWait();
+                }
+            }).catch((error) => {
+                showMessage(error.response?.data?.message || 'No se pudo enviar la consulta al agente.', 'error');
+            }).finally(() => {
+                isShowLoadingSend.value = false;
+            });
+
+            return;
+        }
+
         if (messageText.value.trim()) {
             isShowLoadingSend.value = true;
             const msg = {
@@ -164,6 +283,16 @@
                 <div  class="py-10 lg:py-14">
 
 
+                    <!-- Nombre del agente: siempre visible para saber con quién se habla. -->
+                    <div
+                        v-if="agent"
+                        class="mb-6 flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700"
+                    >
+                        <span class="text-sm font-semibold uppercase tracking-wide text-primary">
+                            {{ agent.name.toUpperCase() }}
+                        </span>
+                    </div>
+
                     <ul v-if="dataMessages.length > 0" class="mt-16 space-y-5">
                         <template v-for="(message, key) in dataMessages">
                             <li v-if="user.person_id == message.person_id" >
@@ -235,12 +364,30 @@
                                         </div>
                                     </div>
                                     <div class="flex-1">
-                                        <p v-html="message.content" class="text-gray-800 dark:text-neutral-200"></p>
+                                        <!-- v-html: el agente responde con HTML (tablas, listas, negritas). -->
+                                        <div
+                                            v-html="message.content"
+                                            class="prose-sm max-w-none text-gray-800 dark:text-neutral-200 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_table]:w-full [&_th]:border [&_th]:p-2 [&_td]:border [&_td]:p-2 [&_a]:text-primary [&_a]:underline"
+                                        ></div>
                                     </div>
                                 </div>
                             </li>
                         </template>
 
+                        <li v-if="isWaitingAgent">
+                            <div class="max-w-2xl flex gap-x-2 sm:gap-x-2">
+                                <div class="ltr:mr-4 rtl:ml-4">
+                                    <div class="bg-gray-100 items-center rounded-full px-2 py-2 dark:bg-gray-700">
+                                        <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
+                                    </div>
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-gray-800 dark:text-neutral-200">
+                                        {{ agentWaitNotice || 'El Agente está recibiendo tu consulta...' }}
+                                    </p>
+                                </div>
+                            </div>
+                        </li>
                     </ul>
                     <!-- Title -->
                     <div v-else class="max-w-4xl px-4 sm:px-6 lg:px-8 mx-auto text-center">
@@ -251,7 +398,10 @@
                         <h1 class="text-3xl font-bold text-gray-800 sm:text-4xl dark:text-white">
                             Bienvenido a {{ company.name }}
                         </h1>
-                        <p class="mt-3 text-gray-600 dark:text-neutral-400">
+                        <p v-if="agent" class="mt-3 text-lg font-semibold uppercase text-gray-800 dark:text-neutral-200">
+                            {{ agent.name.toUpperCase() }}
+                        </p>
+                        <p v-else class="mt-3 text-gray-600 dark:text-neutral-400">
                             Consulta con nuestros docentes expertos.
                         </p>
                     </div>
