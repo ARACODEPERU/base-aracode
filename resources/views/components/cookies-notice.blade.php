@@ -193,7 +193,7 @@
                 Utilizamos cookies propias y de terceros para el correcto funcionamiento del sitio, analizar el tráfico
                 y medir nuestras campañas. Puedes aceptarlas todas, rechazar las no necesarias o configurarlas.
                 Más información en nuestra
-                <a href="{{ route('politicas_cookies') }}" class="cpa-consent__link">Política de cookies</a>.
+                <a href="{{ route('politica_cookies') }}" class="cpa-consent__link">Política de cookies</a>.
             </p>
             <p class="cpa-consent__hint">Las cookies necesarias se mantienen siempre activas.</p>
         </div>

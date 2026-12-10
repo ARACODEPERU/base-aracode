@@ -57,7 +57,7 @@
             {{ old('privacy_accepted') ? 'checked' : '' }}>
         <span>
             He leído y acepto la
-            <a href="{{ route('politicas_privacidad') }}" target="_blank" rel="noopener">Política de Privacidad</a>.
+            <a href="{{ route('politica_privacidad') }}" target="_blank" rel="noopener">Política de Privacidad</a>.
         </span>
     </label>
     <label class="cpa-consent-field">
