@@ -600,7 +600,7 @@
                                                     @focus="showModuleTooltip(menu.text)"
                                                     @blur="hideModuleTooltip(menu.text)"
                                                     class="group relative w-12 h-12 rounded-xl flex items-center justify-center hover:bg-primary-light dark:hover:bg-primary/20 transition-all duration-200 hover:scale-105 hover:shadow-sm hover:shadow-primary/25 dark:hover:shadow-primary/20"
-                                                    :class="activeModule === menu.text ? 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
+                                                    :class="activeModule === menu.text ? 'brand-module-active bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
                                                 >
                                                     <font-awesome-icon
                                                         :icon="menu.icom"
@@ -638,7 +638,7 @@
                                                     @focus="showModuleTooltip(menu.text)"
                                                     @blur="hideModuleTooltip(menu.text)"
                                                     class="group relative w-12 h-12 rounded-xl flex items-center justify-center hover:bg-primary-light dark:hover:bg-primary/20 transition-all duration-200 hover:scale-105 hover:shadow-sm hover:shadow-primary/25 dark:hover:shadow-primary/20"
-                                                    :class="activeModule === menu.text ? 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
+                                                    :class="activeModule === menu.text ? 'brand-module-active bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
                                                 >
                                                     <font-awesome-icon
                                                         :icon="menu.icom"
@@ -677,7 +677,7 @@
                                                     @focus="showModuleTooltip(menu.text)"
                                                     @blur="hideModuleTooltip(menu.text)"
                                                     class="group relative w-12 h-12 rounded-xl flex items-center justify-center hover:bg-primary-light dark:hover:bg-primary/20 transition-all duration-200 hover:scale-105 hover:shadow-sm hover:shadow-primary/25 dark:hover:shadow-primary/20"
-                                                    :class="activeModule === menu.text ? 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
+                                                    :class="activeModule === menu.text ? 'brand-module-active bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
                                                 >
                                                     <font-awesome-icon
                                                         :icon="menu.icom"
@@ -709,7 +709,7 @@
                         <Link
                             :href="route('profile.edit')"
                             class="group relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 hover:shadow-primary/25 dark:hover:shadow-primary/20"
-                            :class="activeModule === 'profile' ? 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
+                            :class="activeModule === 'profile' ? 'brand-module-active bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/30' : ''"
                         >
                             <div class="h-10 w-10 rounded-full ring-2 ring-primary/30 dark:ring-primary/40 overflow-hidden bg-primary-light dark:bg-primary/20 p-0.5">
                                 <img v-if="$page.props.auth.user.avatar" class="rounded-full" :src="getImage($page.props.auth.user.avatar)" alt="" />

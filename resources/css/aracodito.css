@@ -1,350 +1,231 @@
-/* ==========================================================================
-   Aracodito — asistente virtual centrado
-   Componente global (independiente de Vue): lo monta resources/js/aracodito.js
-   y se controla con window.Aracodito.showMessage(...).
-   ========================================================================== */
+/**
+ * Aracodito — estilos del asistente virtual.
+ *
+ * El widget lo construye resources/js/aracodito.js dentro de <body>:
+ *
+ *   #aracodito-widget (> .aracodito__bubble + > .aracodito__avatar)
+ *
+ * El color de acento sale del tipo de mensaje (aracodito--success, --error,
+ * --warning, --confirm, --help, --info, --question) y la forma del tema elegido
+ * (aracodito--classic, --pixel, --futbol).
+ */
 
 #aracodito-widget {
+    --ac-radius: 18px;
+    --ac-accent: #2563eb;
+    --ac-accent-soft: #dbeafe;
+    --ac-accent-ink: #1e3a8a;
+    --ac-surface: #ffffff;
+    --ac-surface-alt: #f8fafc;
+    --ac-text: #0f172a;
+    --ac-muted: #64748b;
+    --ac-border: rgba(15, 23, 42, 0.1);
+    --ac-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.45);
+
     position: fixed;
-    inset: 0;
+    right: 22px;
+    bottom: 22px;
     z-index: 9998;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    padding: 20px;
-    /* El contenedor cubre la pantalla para centrar el aviso, pero no debe
-       bloquear los clics del ERP: solo la burbuja y el robot los reciben. */
+    align-items: flex-end;
+    gap: 10px;
     pointer-events: none;
-    font-family: inherit;
-    --aracodito-accent: #2196f3;
-    --aracodito-bubble-bg: #f8fbff;
-    --aracodito-bubble-tail: #f8fbff;
-    --aracodito-bubble-border: rgba(33, 150, 243, 0.35);
-    --aracodito-bubble-text: #0b1f3a;
-    --aracodito-bubble-highlight: #ffffff;
-    --aracodito-bubble-tint: rgba(33, 150, 243, 0.06);
-    --aracodito-bubble-shadow: 6px 6px 0 var(--aracodito-pixel-shadow);
-    --aracodito-icon-bg: rgba(33, 150, 243, 0.12);
-    --aracodito-icon-border: rgba(33, 150, 243, 0.34);
-    --aracodito-button-primary-bg: #0b1f3a;
-    --aracodito-button-primary-text: #f8fbff;
-    --aracodito-pixel-ink: #071426;
-    --aracodito-pixel-grid: rgba(33, 150, 243, 0.20);
-    --aracodito-pixel-shadow: rgba(7, 20, 38, 0.28);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.45;
 }
 
+#aracodito-widget > * {
+    pointer-events: auto;
+}
+
+/* ---------------------------------------------------------------- tipos --- */
+
 #aracodito-widget.aracodito--success {
-    --aracodito-accent: #00ab55;
-    --aracodito-bubble-border: rgba(0, 171, 85, 0.22);
-    --aracodito-bubble-tint: rgba(0, 171, 85, 0.08);
-    --aracodito-icon-bg: rgba(0, 171, 85, 0.12);
-    --aracodito-icon-border: rgba(0, 171, 85, 0.28);
+    --ac-accent: #16a34a;
+    --ac-accent-soft: #dcfce7;
+    --ac-accent-ink: #14532d;
 }
 
 #aracodito-widget.aracodito--error {
-    --aracodito-accent: #e7515a;
-    --aracodito-bubble-border: rgba(231, 81, 90, 0.22);
-    --aracodito-bubble-tint: rgba(231, 81, 90, 0.09);
-    --aracodito-icon-bg: rgba(231, 81, 90, 0.12);
-    --aracodito-icon-border: rgba(231, 81, 90, 0.28);
-}
-
-#aracodito-widget.aracodito--info {
-    --aracodito-accent: #2196f3;
-    --aracodito-bubble-border: rgba(33, 150, 243, 0.20);
-    --aracodito-bubble-tint: rgba(33, 150, 243, 0.07);
-    --aracodito-icon-bg: rgba(33, 150, 243, 0.12);
-    --aracodito-icon-border: rgba(33, 150, 243, 0.26);
+    --ac-accent: #dc2626;
+    --ac-accent-soft: #fee2e2;
+    --ac-accent-ink: #7f1d1d;
 }
 
 #aracodito-widget.aracodito--warning {
-    --aracodito-accent: #d97706;
-    --aracodito-bubble-border: rgba(217, 119, 6, 0.24);
-    --aracodito-bubble-tint: rgba(245, 158, 11, 0.10);
-    --aracodito-icon-bg: rgba(245, 158, 11, 0.12);
-    --aracodito-icon-border: rgba(217, 119, 6, 0.30);
+    --ac-accent: #d97706;
+    --ac-accent-soft: #fef3c7;
+    --ac-accent-ink: #78350f;
 }
 
 #aracodito-widget.aracodito--confirm {
-    --aracodito-accent: #0d9488;
-    --aracodito-bubble-border: rgba(13, 148, 136, 0.24);
-    --aracodito-bubble-tint: rgba(13, 148, 136, 0.09);
-    --aracodito-icon-bg: rgba(13, 148, 136, 0.12);
-    --aracodito-icon-border: rgba(13, 148, 136, 0.30);
+    --ac-accent: #4f46e5;
+    --ac-accent-soft: #e0e7ff;
+    --ac-accent-ink: #312e81;
 }
 
-#aracodito-widget.aracodito--help {
-    --aracodito-accent: #6366f1;
-    --aracodito-bubble-border: rgba(99, 102, 241, 0.24);
-    --aracodito-bubble-tint: rgba(99, 102, 241, 0.09);
-    --aracodito-icon-bg: rgba(99, 102, 241, 0.12);
-    --aracodito-icon-border: rgba(99, 102, 241, 0.30);
-}
-
+#aracodito-widget.aracodito--help,
 #aracodito-widget.aracodito--question {
-    --aracodito-accent: #c026d3;
-    --aracodito-bubble-border: rgba(192, 38, 211, 0.24);
-    --aracodito-bubble-tint: rgba(217, 70, 239, 0.08);
-    --aracodito-icon-bg: rgba(217, 70, 239, 0.12);
-    --aracodito-icon-border: rgba(192, 38, 211, 0.30);
+    --ac-accent: #7c3aed;
+    --ac-accent-soft: #ede9fe;
+    --ac-accent-ink: #4c1d95;
 }
 
-/* Modo oscuro del tema Vristo */
-.dark #aracodito-widget {
-    --aracodito-bubble-bg: #101a2e;
-    --aracodito-bubble-tail: #101a2e;
-    --aracodito-bubble-border: rgba(125, 211, 252, 0.42);
-    --aracodito-bubble-text: #eef4ff;
-    --aracodito-bubble-highlight: rgba(255, 255, 255, 0.10);
-    --aracodito-bubble-tint: rgba(56, 189, 248, 0.08);
-    --aracodito-bubble-shadow: 6px 6px 0 var(--aracodito-pixel-shadow);
-    --aracodito-icon-bg: rgba(56, 189, 248, 0.16);
-    --aracodito-icon-border: rgba(125, 211, 252, 0.38);
-    --aracodito-button-primary-bg: #eef4ff;
-    --aracodito-button-primary-text: #10203a;
-    --aracodito-pixel-ink: #020814;
-    --aracodito-pixel-grid: rgba(125, 211, 252, 0.16);
-    --aracodito-pixel-shadow: rgba(0, 0, 0, 0.62);
+#aracodito-widget.aracodito--info {
+    --ac-accent: #2563eb;
+    --ac-accent-soft: #dbeafe;
+    --ac-accent-ink: #1e3a8a;
 }
 
-.dark #aracodito-widget.aracodito--success {
-    --aracodito-accent: #34d399;
-    --aracodito-bubble-border: rgba(52, 211, 153, 0.32);
-    --aracodito-bubble-tint: rgba(52, 211, 153, 0.12);
-    --aracodito-icon-bg: rgba(52, 211, 153, 0.16);
-    --aracodito-icon-border: rgba(52, 211, 153, 0.36);
-}
-
-.dark #aracodito-widget.aracodito--error {
-    --aracodito-accent: #fb7185;
-    --aracodito-bubble-border: rgba(251, 113, 133, 0.32);
-    --aracodito-bubble-tint: rgba(251, 113, 133, 0.12);
-    --aracodito-icon-bg: rgba(251, 113, 133, 0.16);
-    --aracodito-icon-border: rgba(251, 113, 133, 0.36);
-}
-
-.dark #aracodito-widget.aracodito--info {
-    --aracodito-accent: #7dd3fc;
-    --aracodito-bubble-border: rgba(125, 211, 252, 0.30);
-    --aracodito-bubble-tint: rgba(56, 189, 248, 0.10);
-    --aracodito-icon-bg: rgba(56, 189, 248, 0.16);
-    --aracodito-icon-border: rgba(125, 211, 252, 0.34);
-}
-
-.dark #aracodito-widget.aracodito--warning {
-    --aracodito-accent: #fbbf24;
-    --aracodito-bubble-border: rgba(251, 191, 36, 0.34);
-    --aracodito-bubble-tint: rgba(251, 191, 36, 0.12);
-    --aracodito-icon-bg: rgba(251, 191, 36, 0.16);
-    --aracodito-icon-border: rgba(251, 191, 36, 0.38);
-}
-
-.dark #aracodito-widget.aracodito--confirm {
-    --aracodito-accent: #2dd4bf;
-    --aracodito-bubble-border: rgba(45, 212, 191, 0.32);
-    --aracodito-bubble-tint: rgba(45, 212, 191, 0.12);
-    --aracodito-icon-bg: rgba(45, 212, 191, 0.16);
-    --aracodito-icon-border: rgba(45, 212, 191, 0.36);
-}
-
-.dark #aracodito-widget.aracodito--help {
-    --aracodito-accent: #a5b4fc;
-    --aracodito-bubble-border: rgba(165, 180, 252, 0.32);
-    --aracodito-bubble-tint: rgba(129, 140, 248, 0.14);
-    --aracodito-icon-bg: rgba(129, 140, 248, 0.18);
-    --aracodito-icon-border: rgba(165, 180, 252, 0.36);
-}
-
-.dark #aracodito-widget.aracodito--question {
-    --aracodito-accent: #e879f9;
-    --aracodito-bubble-border: rgba(232, 121, 249, 0.32);
-    --aracodito-bubble-tint: rgba(232, 121, 249, 0.13);
-    --aracodito-icon-bg: rgba(232, 121, 249, 0.18);
-    --aracodito-icon-border: rgba(232, 121, 249, 0.36);
-}
-
-/* Burbuja de conversación ------------------------------------------------- */
+/* --------------------------------------------------------------- burbuja --- */
 
 .aracodito__bubble {
     position: relative;
+    max-width: 330px;
+    min-width: 210px;
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    width: max-content;
-    max-width: min(460px, calc(100vw - 32px));
-    padding: 15px 48px 16px 18px;
-    border: 3px solid var(--aracodito-pixel-ink);
-    border-radius: 0;
-    background:
-        linear-gradient(to right, var(--aracodito-pixel-grid) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--aracodito-pixel-grid) 1px, transparent 1px),
-        var(--aracodito-bubble-bg);
-    background-size: 8px 8px, 8px 8px, auto;
-    color: var(--aracodito-bubble-text);
-    box-shadow:
-        inset 0 0 0 2px var(--aracodito-bubble-border),
-        var(--aracodito-bubble-shadow);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-weight: 700;
-    /* Oculta por defecto; showMessage() agrega .is-visible */
+    gap: 10px;
+    padding: 14px 16px 14px 14px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius);
+    background: var(--ac-surface);
+    color: var(--ac-text);
+    box-shadow: var(--ac-shadow);
+    font-size: 0.875rem;
+    text-align: left;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(8px);
-    pointer-events: none;
-    transition:
-        opacity 0.12s steps(2, end),
-        transform 0.12s steps(2, end),
-        visibility 0s linear 0.12s;
+    transform: translateY(10px) scale(0.96);
+    transform-origin: bottom right;
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 180ms linear;
 }
 
 .aracodito__bubble.is-visible {
     opacity: 1;
     visibility: visible;
-    transform: none;
-    pointer-events: auto;
-    transition-delay: 0s;
+    transform: translateY(0) scale(1);
 }
 
-.aracodito__close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 2px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--aracodito-bubble-text);
-    opacity: 0.65;
-    cursor: pointer;
-    transition: opacity 0.1s steps(2, end), background-color 0.1s steps(2, end), border-color 0.1s steps(2, end);
-}
-
-.aracodito__close:hover {
-    border-color: var(--aracodito-pixel-ink);
-    background: var(--aracodito-accent);
-    color: #ffffff;
-    opacity: 1;
-}
-
-.dark .aracodito__close:hover {
-    border-color: var(--aracodito-pixel-ink);
-    background: var(--aracodito-accent);
-    color: #071426;
-}
-
-.aracodito__close:focus-visible {
-    outline: 3px solid var(--aracodito-accent);
-    outline-offset: 2px;
-    opacity: 1;
-}
-
-.aracodito__close svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-}
-
-/* Cola escalonada de la burbuja, alineada con la retícula del sprite. */
+/* Cola de la burbuja: apunta al robot. */
 .aracodito__tail {
     position: absolute;
-    left: 50%;
-    bottom: -20px;
-    width: 24px;
-    height: 20px;
-    transform: translateX(-50%);
-    pointer-events: none;
+    right: 30px;
+    bottom: -15px;
+    width: 20px;
+    height: 17px;
+    display: block;
+    filter: drop-shadow(0 6px 6px rgba(15, 23, 42, 0.08));
 }
 
 .aracodito__tail svg {
     display: block;
     width: 100%;
     height: 100%;
+    overflow: visible;
 }
 
 .aracodito__tail-outline {
-    fill: var(--aracodito-pixel-ink);
+    fill: var(--ac-border);
 }
 
 .aracodito__tail-fill {
-    fill: var(--aracodito-bubble-bg);
+    fill: var(--ac-surface);
+}
+
+.aracodito__close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ac-muted);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.aracodito__close svg {
+    width: 11px;
+    height: 11px;
+}
+
+.aracodito__close:hover {
+    background: var(--ac-surface-alt);
+    color: var(--ac-text);
+}
+
+.aracodito__close:focus-visible {
+    outline: 2px solid var(--ac-accent);
+    outline-offset: 2px;
 }
 
 .aracodito__icon {
+    flex: 0 0 auto;
     display: inline-flex;
-    flex: none;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    width: 34px;
-    height: 34px;
-    padding: 6px;
-    border: 2px solid var(--aracodito-icon-border);
-    border-radius: 0;
-    background: var(--aracodito-icon-bg);
-    color: var(--aracodito-accent);
-    box-shadow: 2px 2px 0 var(--aracodito-pixel-ink);
+    width: 30px;
+    height: 30px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: var(--ac-accent-soft);
+    color: var(--ac-accent);
 }
 
 .aracodito__icon svg {
-    width: 100%;
-    height: 100%;
+    width: 17px;
+    height: 17px;
 }
 
 .aracodito__content {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
     gap: 8px;
     min-width: 0;
-    /* Respeta los saltos de línea de las guías y mensajes largos. */
-    white-space: pre-line;
+    padding-right: 16px;
 }
 
 .aracodito__text {
     margin: 0;
-    font-size: 14px;
-    line-height: 1.55;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ac-text);
     overflow-wrap: anywhere;
 }
 
 .aracodito__badge {
     align-self: flex-start;
-    margin-top: 1px;
-    padding: 2px 5px;
-    border: 2px solid var(--aracodito-accent);
-    border-radius: 0;
-    background: var(--aracodito-icon-bg);
-    color: var(--aracodito-accent);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 9px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--ac-accent);
+    color: #fff;
+    font-size: 0.625rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
-.dark .aracodito__badge {
-    border-color: var(--aracodito-accent);
-    background: var(--aracodito-icon-bg);
-    color: var(--aracodito-accent);
+.aracodito__badge[hidden] {
+    display: none;
 }
 
-/* Botones de acción ------------------------------------------------------- */
+/* -------------------------------------------------------------- acciones --- */
 
 .aracodito__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 6px;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
 }
 
 .aracodito__actions[hidden] {
@@ -352,206 +233,370 @@
 }
 
 .aracodito__action {
-    appearance: none;
-    padding: 8px 12px;
-    border: 2px solid var(--aracodito-pixel-ink);
-    border-radius: 0;
-    background: var(--aracodito-bubble-bg);
-    color: var(--aracodito-bubble-text);
-    box-shadow: 3px 3px 0 var(--aracodito-pixel-ink);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
-    transition: transform 0.1s steps(2, end), box-shadow 0.1s steps(2, end), background-color 0.1s steps(2, end), color 0.1s steps(2, end);
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .aracodito__action:hover {
-        transform: translate(-1px, -1px);
-        box-shadow: 4px 4px 0 var(--aracodito-pixel-ink);
-    }
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease,
+        transform 120ms ease;
 }
 
 .aracodito__action:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 var(--aracodito-pixel-ink);
+    transform: translateY(1px);
 }
 
 .aracodito__action:focus-visible {
-    outline: 3px solid var(--aracodito-accent);
+    outline: 2px solid var(--ac-accent);
     outline-offset: 2px;
 }
 
 .aracodito__action--primary {
-    border-color: var(--aracodito-pixel-ink);
-    background: var(--aracodito-button-primary-bg);
-    color: var(--aracodito-button-primary-text);
+    background: var(--ac-accent);
+    color: #fff;
+    border-color: var(--ac-accent);
 }
 
 .aracodito__action--primary:hover {
-    opacity: 1;
+    filter: brightness(1.06);
 }
 
 .aracodito__action--secondary {
-    border-color: var(--aracodito-pixel-ink);
-    background: var(--aracodito-bubble-bg);
-    color: var(--aracodito-bubble-text);
+    background: var(--ac-surface-alt);
+    color: var(--ac-accent-ink);
+    border-color: var(--ac-border);
 }
 
 .aracodito__action--secondary:hover {
-    background: var(--aracodito-icon-bg);
+    background: var(--ac-accent-soft);
 }
 
 .aracodito__action--danger {
-    border-color: var(--aracodito-pixel-ink);
-    background: #b91c1c;
-    color: #ffffff;
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #fff;
 }
 
-@media (hover: hover) and (pointer: fine) {
-    .aracodito__action--danger:hover {
-        background: #991b1b;
-    }
-}
-
-/* Robot ------------------------------------------------------------------ */
+/* ---------------------------------------------------------------- avatar --- */
 
 .aracodito__avatar {
-    display: grid;
     position: relative;
-    place-items: center;
-    width: clamp(180px, 26vw, 300px);
-    height: clamp(180px, 26vw, 300px);
+    width: 96px;
+    height: 114px;
     padding: 0;
     border: 0;
-    border-radius: 0;
-    pointer-events: auto;
     background: transparent;
-    box-shadow: none;
     cursor: pointer;
-    filter: drop-shadow(5px 5px 0 var(--aracodito-pixel-shadow));
-    transition: transform 0.12s steps(2, end);
-    /* Entrada suave: el robot sube flotando en lugar de aparecer de golpe. */
-    animation: aracodito-avatar-enter 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes aracodito-avatar-enter {
-    0% {
-        opacity: 0;
-        translate: 0 26px;
-        scale: 0.86;
-    }
-    60% {
-        opacity: 1;
-        scale: 1.03;
-    }
-    100% {
-        opacity: 1;
-        translate: 0 0;
-        scale: 1;
-    }
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .aracodito__avatar:hover {
-        transform: translateY(-4px);
-    }
+    filter: drop-shadow(0 12px 16px rgba(15, 23, 42, 0.28));
+    animation: aracodito-float 4.2s ease-in-out infinite;
 }
 
 .aracodito__avatar:focus-visible {
-    outline: 3px solid var(--aracodito-accent);
+    outline: 2px solid var(--ac-accent);
     outline-offset: 4px;
+    border-radius: 14px;
 }
 
 .aracodito__avatar svg {
+    display: block;
     width: 100%;
     height: 100%;
-    display: block;
+    overflow: visible;
+}
+
+.aracodito__sprite {
     image-rendering: pixelated;
+}
+
+.aracodito__emote {
+    position: absolute;
+    top: 2px;
+    right: -2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--ac-accent);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.5);
+}
+
+/* ------------------------------------------------------ piezas del robot --- */
+
+.aracodito__eyes,
+.aracodito__eyes-happy,
+.aracodito__mouth-smile {
+    transform-box: fill-box;
     transform-origin: center;
-    animation: aracodito-float 3.2s steps(2, end) infinite;
 }
 
-/* Botón de ayuda: Aracodito pequeño que flota y espera tu pregunta.
-   Reutiliza las mismas partes del sprite (cabeza, ojos, brazos). */
-/* Movimiento continuo (sin pasos): respiración suave y flotación lenta. */
-.aracodito-ayuda__boton svg {
-    width: 100%;
-    height: 100%;
+.aracodito__eyes-happy {
+    opacity: 0;
+    transition: opacity 140ms ease;
+}
+
+.aracodito__mouth-smile {
+    opacity: 0;
+}
+
+/* Cabeza: leve inclinación al aparecer un mensaje y en la espera. */
+#aracodito-widget .aracodito__head {
+    transform-box: fill-box;
+    transform-origin: 50% 80%;
+    transition: transform 220ms ease;
+}
+
+#aracodito-widget.is-loading .aracodito__head {
+    transform: translateY(-2px) rotate(-2deg);
+}
+
+/* Celebración: ojos felices en éxito y confirmación. */
+#aracodito-widget.aracodito--success .aracodito__eyes,
+#aracodito-widget.aracodito--confirm .aracodito__eyes {
+    opacity: 0;
+}
+
+#aracodito-widget.aracodito--success .aracodito__eyes-happy,
+#aracodito-widget.aracodito--confirm .aracodito__eyes-happy,
+#aracodito-widget.is-loading .aracodito__eyes-happy {
+    opacity: 1;
+}
+
+#aracodito-widget.aracodito--success .aracodito__mouth,
+#aracodito-widget.aracodito--confirm .aracodito__mouth,
+#aracodito-widget.is-loading .aracodito__mouth {
+    opacity: 0;
+}
+
+#aracodito-widget.aracodito--success .aracodito__mouth-smile,
+#aracodito-widget.aracodito--confirm .aracodito__mouth-smile,
+#aracodito-widget.is-loading .aracodito__mouth-smile {
+    opacity: 1;
+}
+
+/* Habla: la boca se abre y se cierra. */
+#aracodito-widget.is-talking .aracodito__mouth {
+    animation: aracodito-talk 320ms steps(2, end) infinite;
+}
+
+.aracodito__plume,
+.aracodito__plume-core {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: aracodito-plume 1.4s ease-in-out infinite;
+}
+
+.aracodito__plume-core {
+    animation-duration: 0.9s;
+}
+
+.aracodito__arm--left {
+    transform-box: fill-box;
+    transform-origin: 90% 10%;
+    animation: aracodito-arm-left 5.5s ease-in-out infinite;
+}
+
+.aracodito__arm--right {
+    transform-box: fill-box;
+    transform-origin: 10% 10%;
+    animation: aracodito-arm-right 5.5s ease-in-out infinite;
+}
+
+/* ------------------------------------------------- terminal del pecho --- */
+
+.aracodito__chest-screen {
+    display: none;
+}
+
+.aracodito__chest-core {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: aracodito-core 2.6s ease-in-out infinite;
+}
+
+#aracodito-widget.is-loading .aracodito__chest-core {
+    display: none;
+}
+
+#aracodito-widget.is-loading .aracodito__chest-screen {
     display: block;
+}
+
+#aracodito-widget.is-loading .aracodito__terminal-cursor {
+    animation: aracodito-blink 700ms steps(1, end) infinite;
+}
+
+#aracodito-widget.is-loading .aracodito__terminal-line {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: aracodito-terminal-line 900ms ease-in-out infinite;
+}
+
+#aracodito-widget.is-loading .aracodito__terminal-line--2 {
+    animation-delay: 140ms;
+}
+
+#aracodito-widget.is-loading .aracodito__terminal-line--3 {
+    animation-delay: 280ms;
+}
+
+#aracodito-widget.is-loading .aracodito__terminal-progress {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: aracodito-progress 1.5s ease-in-out infinite;
+}
+
+/* Balón del tema futbolero. */
+.aracodito__ball {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: aracodito-ball 2.4s ease-in-out infinite;
+}
+
+.aracodito__ball-shadow {
+    animation: aracodito-ball-shadow 2.4s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------ tema pixel --- */
+
+#aracodito-widget.aracodito--pixel {
+    --ac-radius: 2px;
+    --ac-border: rgba(7, 20, 38, 0.55);
+    --ac-shadow: 0 0 0 3px rgba(7, 20, 38, 0.9), 0 10px 0 -2px rgba(7, 20, 38, 0.35);
+    font-family: "Courier New", ui-monospace, SFMono-Regular, monospace;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__bubble {
+    border-width: 2px;
+    background: #050d18;
+    color: #e0f2fe;
+    padding: 12px 14px;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__text {
+    color: #e0f2fe;
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__tail-outline {
+    fill: #7dd3fc;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__tail-fill {
+    fill: #050d18;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__icon {
+    border-radius: 0;
+    background: #0d2138;
+    color: #7dd3fc;
+    box-shadow: inset 0 0 0 2px #38bdf8;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__close {
+    border-radius: 0;
+    color: #7dd3fc;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__close:hover {
+    background: #0d2138;
+    color: #e0f2fe;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__badge {
+    border-radius: 0;
+    background: #38bdf8;
+    color: #04121f;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__action {
+    border-radius: 0;
+    font-family: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__action--secondary {
+    background: #0d2138;
+    color: #7dd3fc;
+    border-color: #38bdf8;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__action--secondary:hover {
+    background: #123a6b;
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__avatar {
+    animation: aracodito-float-pixel 1.6s steps(3, end) infinite;
+    filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+}
+
+#aracodito-widget.aracodito--pixel .aracodito__avatar svg {
     image-rendering: pixelated;
-    transform-origin: 50% 100%;
-    animation: aracodito-espera-respira 4.2s ease-in-out infinite;
 }
 
-/* Espera: el brazo derecho se mece despacio, como diciendo «te escucho». */
-.aracodito-ayuda__boton .aracodito__arm--right {
-    animation: aracodito-arm-espera 4.2s ease-in-out infinite;
+#aracodito-widget.aracodito--pixel .aracodito__emote {
+    border-radius: 0;
+    background: #38bdf8;
+    color: #04121f;
+    box-shadow: 0 0 0 2px #050d18;
 }
 
-/* La cabeza acompaña al brazo con un giro leve y desfasado. */
-.aracodito-ayuda__boton .aracodito__head {
-    animation: aracodito-head-espera 5.1s ease-in-out infinite;
+#aracodito-widget.aracodito--pixel .aracodito__arm--left,
+#aracodito-widget.aracodito--pixel .aracodito__arm--right {
+    animation: none;
 }
 
-@keyframes aracodito-espera-respira {
-    0%,
-    100% {
-        transform: translateY(0) scale(1);
-    }
-    50% {
-        transform: translateY(-3px) scale(1.02);
-    }
+/* -------------------------------------------------------- tema futbolero --- */
+
+#aracodito-widget.aracodito--futbol {
+    --ac-accent: #16a34a;
+    --ac-accent-soft: #dcfce7;
+    --ac-accent-ink: #14532d;
 }
 
-@keyframes aracodito-arm-espera {
-    0%,
-    100% {
-        transform: rotate(-52deg);
-    }
-    50% {
-        transform: rotate(-60deg);
-    }
-}
+/* ---------------------------------------------------------- adaptaciones --- */
 
-@keyframes aracodito-head-espera {
-    0%,
-    100% {
-        transform: rotate(-1deg);
+@media (max-width: 480px) {
+    #aracodito-widget {
+        right: 12px;
+        bottom: 12px;
+        gap: 6px;
     }
-    50% {
-        transform: rotate(2deg);
+
+    .aracodito__bubble {
+        max-width: calc(100vw - 48px);
+        min-width: 180px;
+        font-size: 0.82rem;
+    }
+
+    .aracodito__avatar {
+        width: 72px;
+        height: 86px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .aracodito-ayuda__boton svg,
-    .aracodito-ayuda__boton .aracodito__arm--right,
-    .aracodito-ayuda__boton .aracodito__head {
-        animation: none;
+    #aracodito-widget *,
+    #aracodito-widget *::before,
+    #aracodito-widget *::after {
+        animation: none !important;
+        transition-duration: 1ms !important;
     }
 }
 
-.aracodito__pixel-grid {
-    pointer-events: none;
-}
-
-/* El sprite flota en pasos discretos, como una animación de pocos fotogramas. */
-.aracodito__head {
-    transform-box: fill-box;
-    transform-origin: 50% 95%;
-    animation: aracodito-head 3.2s steps(2, end) infinite;
-}
-
-.aracodito__eyes {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: aracodito-blink 4.8s steps(1, end) infinite;
-}
+/* ---------------------------------------------------------- animaciones --- */
 
 @keyframes aracodito-float {
     0%,
@@ -563,82 +608,113 @@
     }
 }
 
-@keyframes aracodito-head {
+@keyframes aracodito-float-pixel {
     0%,
     100% {
         transform: translateY(0);
     }
     50% {
-        transform: translateY(-2px);
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes aracodito-plume {
+    0%,
+    100% {
+        transform: scaleY(0.82);
+        opacity: 0.75;
+    }
+    50% {
+        transform: scaleY(1.12);
+        opacity: 1;
+    }
+}
+
+@keyframes aracodito-arm-left {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+    30% {
+        transform: rotate(-4deg);
+    }
+    60% {
+        transform: rotate(3deg);
+    }
+}
+
+@keyframes aracodito-arm-right {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+    30% {
+        transform: rotate(4deg);
+    }
+    60% {
+        transform: rotate(-3deg);
+    }
+}
+
+@keyframes aracodito-core {
+    0%,
+    100% {
+        opacity: 0.85;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+@keyframes aracodito-talk {
+    0%,
+    100% {
+        transform: scaleY(1);
+    }
+    50% {
+        transform: scaleY(2.2);
     }
 }
 
 @keyframes aracodito-blink {
     0%,
-    91%,
+    49% {
+        opacity: 1;
+    }
+    50%,
     100% {
-        transform: scaleY(1);
-    }
-    94% {
-        transform: scaleY(0.12);
-    }
-    97% {
-        transform: scaleY(1);
+        opacity: 0;
     }
 }
 
-/* Balón del estilo futbolero ---------------------------------------------- */
-
-.aracodito__ball {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: aracodito-ball-bounce 1.6s ease-in-out infinite;
-}
-
-.aracodito__ball-body {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: aracodito-ball-spin 6s linear infinite;
-}
-
-.aracodito__ball-shadow {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: aracodito-ball-shadow 1.6s ease-in-out infinite;
-}
-
-/* Confirmación en curso: el balón hace jueguitos mientras el robot "piensa". */
-#aracodito-widget.is-loading .aracodito__ball {
-    animation: aracodito-ball-juggle 0.72s ease-in-out infinite;
-}
-
-#aracodito-widget.is-loading .aracodito__ball-body {
-    animation: aracodito-ball-spin 1.05s linear infinite;
-}
-
-@keyframes aracodito-ball-bounce {
+@keyframes aracodito-terminal-line {
     0%,
     100% {
-        transform: translateY(0);
+        transform: scaleX(0.35);
+        opacity: 0.55;
     }
     50% {
-        transform: translateY(-7px);
+        transform: scaleX(1);
+        opacity: 1;
     }
 }
 
-@keyframes aracodito-ball-juggle {
+@keyframes aracodito-progress {
+    0% {
+        transform: scaleX(0.08);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes aracodito-ball {
     0%,
     100% {
         transform: translateY(0) rotate(0deg);
     }
     50% {
-        transform: translateY(-15px) rotate(-7deg);
-    }
-}
-
-@keyframes aracodito-ball-spin {
-    to {
-        transform: rotate(360deg);
+        transform: translateY(-5px) rotate(14deg);
     }
 }
 
@@ -649,912 +725,7 @@
         opacity: 0.32;
     }
     50% {
-        transform: scaleX(0.68);
-        opacity: 0.2;
+        transform: scaleX(0.82);
+        opacity: 0.22;
     }
-}
-
-/* Boca del robot ---------------------------------------------------------- */
-
-.aracodito__mouth {
-    transform-box: fill-box;
-    transform-origin: center;
-}
-
-#aracodito-widget.is-talking .aracodito__mouth {
-    animation: aracodito-mouth-talk 0.28s steps(2, end) infinite;
-}
-
-@keyframes aracodito-mouth-talk {
-    0%,
-    100% {
-        transform: scaleY(0.45);
-    }
-    50% {
-        transform: scaleY(1.8);
-    }
-}
-
-/* Manos y gestos --------------------------------------------------------- */
-
-.aracodito__arm {
-    transform-box: view-box;
-    transform-origin: 34px 103px;
-    transition: transform 0.24s ease;
-}
-
-.aracodito__arm--right {
-    transform-origin: 86px 103px;
-}
-
-/* En pixel art los hombros quedan más adentro y los brazos son bloques. */
-.aracodito__arms--pixel .aracodito__arm--left {
-    transform-origin: 28px 100px;
-}
-
-.aracodito__arms--pixel .aracodito__arm--right {
-    transform-origin: 92px 100px;
-}
-
-/* Propulsión: sustituye a las piernas y sostiene la sensación de flotar. */
-.aracodito__thruster {
-    pointer-events: none;
-}
-
-.aracodito__plume {
-    transform-box: fill-box;
-    transform-origin: 50% 0%;
-    animation: aracodito-plume-flicker 0.9s ease-in-out infinite;
-}
-
-.aracodito__plume-core {
-    transform-box: fill-box;
-    transform-origin: 50% 0%;
-    animation: aracodito-plume-flicker 0.62s ease-in-out infinite;
-}
-
-/* Con el proceso en marcha el empuje se acelera. */
-#aracodito-widget.is-loading .aracodito__plume {
-    animation-duration: 0.42s;
-}
-
-#aracodito-widget.is-loading .aracodito__plume-core {
-    animation-duration: 0.3s;
-}
-
-@keyframes aracodito-plume-flicker {
-    0%,
-    100% {
-        transform: scaleY(1) scaleX(1);
-        opacity: 1;
-    }
-    50% {
-        transform: scaleY(0.74) scaleX(0.9);
-        opacity: 0.72;
-    }
-}
-
-/* La burbuja llega un instante después que el robot. */
-.aracodito__bubble.is-visible {
-    animation: aracodito-bubble-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
-}
-
-@keyframes aracodito-bubble-enter {
-    0% {
-        opacity: 0;
-        translate: 0 10px;
-        scale: 0.96;
-    }
-    100% {
-        opacity: 1;
-        translate: 0 0;
-        scale: 1;
-    }
-}
-
-/* La cara acompaña el gesto: sonrisa y ojos felices al celebrar. */
-#aracodito-widget.aracodito--success .aracodito__eyes-happy,
-#aracodito-widget.aracodito--success .aracodito__mouth-smile {
-    opacity: 1;
-}
-
-#aracodito-widget.aracodito--success .aracodito__eyes,
-#aracodito-widget.aracodito--success .aracodito__mouth {
-    opacity: 0;
-}
-
-/* info: explica con la mano derecha levantada. */
-#aracodito-widget.aracodito--info .aracodito__arm--right {
-    animation: aracodito-arm-explain 2.6s ease-in-out infinite;
-}
-
-/* success: los dos brazos arriba, celebrando. */
-#aracodito-widget.aracodito--success .aracodito__arm--left {
-    animation: aracodito-arm-cheer-left 1.1s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--success .aracodito__arm--right {
-    animation: aracodito-arm-cheer-right 1.1s ease-in-out infinite;
-}
-
-/* error: se lleva las manos a la cabeza y la sacude. */
-#aracodito-widget.aracodito--error .aracodito__arm--left {
-    animation: aracodito-arm-alarm-left 0.9s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--error .aracodito__arm--right {
-    animation: aracodito-arm-alarm-right 0.9s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--error .aracodito__avatar .aracodito__head {
-    animation: aracodito-head-shake 0.7s ease-in-out 2;
-}
-
-/* warning: palma abierta en alto, como diciendo «espera». */
-#aracodito-widget.aracodito--warning .aracodito__arm--left {
-    transform: rotate(16deg);
-}
-
-#aracodito-widget.aracodito--warning .aracodito__arm--right {
-    animation: aracodito-arm-stop 1.2s ease-in-out infinite;
-}
-
-/* confirm: abre las manos y asiente, esperando la respuesta del usuario. */
-#aracodito-widget.aracodito--confirm .aracodito__arm--left {
-    animation: aracodito-arm-offer-left 2.4s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--confirm .aracodito__arm--right {
-    animation: aracodito-arm-offer-right 2.4s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--confirm .aracodito__avatar .aracodito__head {
-    animation: aracodito-head-nod 2.4s ease-in-out infinite;
-}
-
-/* question y help: mano al mentón, pensando la respuesta. */
-#aracodito-widget.aracodito--question .aracodito__arm--right,
-#aracodito-widget.aracodito--help .aracodito__arm--right {
-    animation: aracodito-arm-think 2.8s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--question .aracodito__avatar .aracodito__head,
-#aracodito-widget.aracodito--help .aracodito__avatar .aracodito__head {
-    animation: aracodito-head-tilt 3.4s ease-in-out infinite;
-}
-
-@keyframes aracodito-arm-explain {
-    0%,
-    100% {
-        transform: rotate(-54deg);
-    }
-    50% {
-        transform: rotate(-70deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-cheer-left {
-    0%,
-    100% {
-        transform: rotate(84deg);
-    }
-    50% {
-        transform: rotate(97deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-cheer-right {
-    0%,
-    100% {
-        transform: rotate(-84deg);
-    }
-    50% {
-        transform: rotate(-97deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-alarm-left {
-    0%,
-    100% {
-        transform: rotate(116deg);
-    }
-    50% {
-        transform: rotate(128deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-alarm-right {
-    0%,
-    100% {
-        transform: rotate(-116deg);
-    }
-    50% {
-        transform: rotate(-128deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-stop {
-    0%,
-    100% {
-        transform: rotate(-104deg);
-    }
-    50% {
-        transform: rotate(-86deg);
-    }
-}
-
-@keyframes aracodito-arm-offer-left {
-    0%,
-    100% {
-        transform: rotate(20deg);
-    }
-    50% {
-        transform: rotate(30deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-offer-right {
-    0%,
-    100% {
-        transform: rotate(-20deg);
-    }
-    50% {
-        transform: rotate(-30deg) translateY(-1px);
-    }
-}
-
-@keyframes aracodito-arm-think {
-    0%,
-    100% {
-        transform: rotate(-132deg);
-    }
-    50% {
-        transform: rotate(-122deg);
-    }
-}
-
-@keyframes aracodito-head-shake {
-    0%,
-    100% {
-        transform: translateX(0) rotate(0deg);
-    }
-    25% {
-        transform: translateX(-2px) rotate(-2deg);
-    }
-    75% {
-        transform: translateX(2px) rotate(2deg);
-    }
-}
-
-@keyframes aracodito-head-nod {
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-    50% {
-        transform: translateY(1.6px);
-    }
-}
-
-@keyframes aracodito-head-tilt {
-    0%,
-    100% {
-        transform: rotate(0deg);
-    }
-    50% {
-        transform: rotate(-4deg) translateY(-1px);
-    }
-}
-
-/* Emote: símbolo junto a la cabeza que resume el mensaje ------------------ */
-
-.aracodito__emote {
-    position: absolute;
-    top: 2%;
-    right: 4%;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 34px;
-    height: 34px;
-    padding: 0 6px;
-    border: 3px solid var(--aracodito-pixel-ink);
-    background: var(--aracodito-bubble-tail);
-    color: var(--aracodito-accent);
-    box-shadow: 3px 3px 0 var(--aracodito-pixel-ink);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1;
-    pointer-events: none;
-    animation: aracodito-emote-pop 2.2s ease-in-out infinite;
-}
-
-.aracodito__emote:empty {
-    display: none;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__emote {
-    min-width: 30px;
-    height: 30px;
-    border: 1px solid var(--aracodito-bubble-border);
-    border-radius: 999px;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
-    font-family: inherit;
-    font-size: 16px;
-}
-
-@keyframes aracodito-emote-pop {
-    0%,
-    100% {
-        transform: translateY(0) scale(1);
-    }
-    40% {
-        transform: translateY(-3px) scale(1.08);
-    }
-    70% {
-        transform: translateY(-1px) scale(1);
-    }
-}
-
-/* Proceso en curso: mini consola en el pecho y cara feliz ----------------- */
-
-.aracodito__chest-screen,
-.aracodito__eyes-happy,
-.aracodito__mouth-smile {
-    opacity: 0;
-}
-
-#aracodito-widget.is-loading .aracodito__chest-screen,
-#aracodito-widget.is-loading .aracodito__eyes-happy,
-#aracodito-widget.is-loading .aracodito__mouth-smile {
-    opacity: 1;
-}
-
-#aracodito-widget.is-loading .aracodito__chest-core,
-#aracodito-widget.is-loading .aracodito__eyes,
-#aracodito-widget.is-loading .aracodito__mouth {
-    opacity: 0;
-}
-
-/* Mientras el servidor responde, las manos escriben en la terminal. */
-#aracodito-widget.is-loading .aracodito__arm--left {
-    animation: aracodito-arm-type-left 0.5s steps(2, end) infinite;
-}
-
-#aracodito-widget.is-loading .aracodito__arm--right {
-    animation: aracodito-arm-type-right 0.5s steps(2, end) 0.25s infinite;
-}
-
-@keyframes aracodito-arm-type-left {
-    0%,
-    100% {
-        transform: rotate(62deg) translateX(2px);
-    }
-    50% {
-        transform: rotate(46deg) translateX(-1px);
-    }
-}
-
-@keyframes aracodito-arm-type-right {
-    0%,
-    100% {
-        transform: rotate(-46deg) translateX(1px);
-    }
-    50% {
-        transform: rotate(-62deg) translateX(-2px);
-    }
-}
-
-/* La carita no se mueve: ojos cerrados hacia arriba y una sonrisa tranquila. */
-#aracodito-widget.is-loading .aracodito__eyes {
-    animation: none;
-}
-
-.aracodito__terminal-cursor {
-    animation: aracodito-terminal-blink 0.9s steps(1, end) infinite;
-}
-
-.aracodito__terminal-line {
-    opacity: 0.4;
-}
-
-#aracodito-widget.is-loading .aracodito__terminal-line {
-    animation: aracodito-terminal-code 1.8s steps(2, end) infinite;
-}
-
-#aracodito-widget.is-loading .aracodito__terminal-line--2 {
-    animation-delay: 0.22s;
-}
-
-#aracodito-widget.is-loading .aracodito__terminal-line--3 {
-    animation-delay: 0.44s;
-}
-
-.aracodito__terminal-progress {
-    transform-box: fill-box;
-    transform-origin: left center;
-    transform: scaleX(0.68);
-}
-
-#aracodito-widget.is-loading .aracodito__terminal-progress {
-    animation: aracodito-terminal-progress 1.8s steps(6, end) infinite alternate;
-}
-
-#aracodito-widget.is-loading .aracodito__chest-screen-bezel {
-    animation: aracodito-terminal-glow 2s steps(1, end) infinite;
-}
-
-@keyframes aracodito-terminal-blink {
-    0%,
-    45% {
-        opacity: 1;
-    }
-    46%,
-    100% {
-        opacity: 0;
-    }
-}
-
-@keyframes aracodito-terminal-code {
-    0%,
-    100% {
-        opacity: 0.35;
-    }
-    30%,
-    60% {
-        opacity: 1;
-    }
-}
-
-@keyframes aracodito-terminal-progress {
-    from {
-        transform: scaleX(0.18);
-    }
-    to {
-        transform: scaleX(0.92);
-    }
-}
-
-@keyframes aracodito-terminal-glow {
-    0%,
-    100% {
-        stroke-opacity: 0.55;
-    }
-    50% {
-        stroke-opacity: 1;
-    }
-}
-
-/* Responsive y accesibilidad --------------------------------------------- */
-
-@media (max-width: 480px) {
-    #aracodito-widget {
-        gap: 14px;
-        padding: 16px;
-    }
-
-    .aracodito__avatar {
-        width: clamp(170px, 48vw, 220px);
-        height: clamp(170px, 48vw, 220px);
-    }
-
-    .aracodito__bubble {
-        max-width: calc(100vw - 24px);
-        padding: 12px 44px 14px 14px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .aracodito__bubble,
-    .aracodito__bubble.is-visible,
-    .aracodito__avatar,
-    .aracodito__avatar:hover,
-    .aracodito__close,
-    .aracodito__action,
-    .aracodito__action:hover,
-    .aracodito__action:active {
-        transition: none;
-        transform: none;
-    }
-
-    .aracodito__avatar svg,
-    .aracodito__head,
-    .aracodito__eyes,
-    #aracodito-widget.is-loading .aracodito__terminal-cursor,
-    #aracodito-widget.is-loading .aracodito__terminal-line,
-    #aracodito-widget.is-loading .aracodito__terminal-progress,
-    #aracodito-widget.is-loading .aracodito__chest-screen-bezel {
-        animation: none;
-    }
-
-    #aracodito-widget.is-talking .aracodito__mouth {
-        animation: none;
-    }
-
-    .aracodito__ball,
-    .aracodito__ball-body,
-    .aracodito__ball-shadow,
-    #aracodito-widget.is-loading .aracodito__ball,
-    #aracodito-widget.is-loading .aracodito__ball-body {
-        animation: none;
-    }
-
-    .aracodito__avatar,
-    .aracodito__bubble.is-visible,
-    .aracodito__plume,
-    .aracodito__plume-core,
-    #aracodito-widget.is-loading .aracodito__plume,
-    #aracodito-widget.is-loading .aracodito__plume-core,
-    .aracodito__arm,
-    .aracodito__emote,
-    #aracodito-widget.is-loading .aracodito__arm--left,
-    #aracodito-widget.is-loading .aracodito__arm--right,
-    #aracodito-widget.aracodito--error .aracodito__head,
-    #aracodito-widget.aracodito--confirm .aracodito__head,
-    #aracodito-widget.aracodito--question .aracodito__head,
-    #aracodito-widget.aracodito--help .aracodito__head {
-        animation: none;
-    }
-}
-
-@media print {
-    #aracodito-widget {
-        display: none !important;
-    }
-}
-
-/* ==========================================================================
-   Tema clásico
-   Se mantiene como variante seleccionable para no perder el Aracodito
-   existente. El tema base del archivo es el retro pixel.
-   ========================================================================== */
-
-#aracodito-widget:where(.aracodito--classic) {
-    --aracodito-bubble-bg: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
-    --aracodito-bubble-tail: #f5f9ff;
-    --aracodito-bubble-text: #10203a;
-    --aracodito-bubble-highlight: rgba(255, 255, 255, 0.85);
-    --aracodito-bubble-tint: rgba(33, 150, 243, 0.07);
-    --aracodito-bubble-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.08);
-    --aracodito-button-primary-bg: #10203a;
-    --aracodito-button-primary-text: #ffffff;
-}
-
-.dark #aracodito-widget:where(.aracodito--classic) {
-    --aracodito-bubble-bg: linear-gradient(180deg, #1a2742 0%, #101a2e 100%);
-    --aracodito-bubble-tail: #101a2e;
-    --aracodito-bubble-text: #eef4ff;
-    --aracodito-bubble-highlight: rgba(255, 255, 255, 0.10);
-    --aracodito-bubble-tint: rgba(56, 189, 248, 0.10);
-    --aracodito-bubble-shadow: 0 26px 65px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(148, 180, 255, 0.06);
-    --aracodito-button-primary-bg: #eef4ff;
-    --aracodito-button-primary-text: #10203a;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__bubble {
-    max-width: min(440px, calc(100vw - 32px));
-    padding: 14px 46px 14px 18px;
-    border: 1px solid var(--aracodito-bubble-border);
-    border-radius: 22px;
-    background:
-        linear-gradient(180deg, var(--aracodito-bubble-tint) 0%, transparent 65%),
-        var(--aracodito-bubble-bg);
-    box-shadow:
-        var(--aracodito-bubble-shadow),
-        inset 0 1px 0 var(--aracodito-bubble-highlight);
-    font-family: inherit;
-    font-weight: 400;
-    transform: translateY(10px) scale(0.97);
-    transition:
-        opacity 0.22s ease,
-        transform 0.22s ease,
-        visibility 0s linear 0.22s;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__bubble.is-visible {
-    transform: none;
-    transition-delay: 0s;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__close {
-    top: 7px;
-    right: 7px;
-    width: 26px;
-    height: 26px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--aracodito-bubble-text);
-    opacity: 0.6;
-    transition: opacity 0.18s ease, background-color 0.18s ease;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__close:hover {
-    border-color: transparent;
-    background: rgba(15, 23, 42, 0.08);
-    color: var(--aracodito-bubble-text);
-    opacity: 1;
-}
-
-.dark #aracodito-widget.aracodito--classic .aracodito__close:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: var(--aracodito-bubble-text);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__close:focus-visible {
-    outline: 2px solid var(--aracodito-accent);
-    outline-offset: 2px;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__close svg {
-    width: 14px;
-    height: 14px;
-    stroke-linecap: round;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__tail {
-    display: none;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__bubble::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: -9px;
-    width: 18px;
-    height: 18px;
-    background: var(--aracodito-bubble-tail);
-    border-inline-end: 1px solid var(--aracodito-bubble-border);
-    border-bottom: 1px solid var(--aracodito-bubble-border);
-    border-bottom-right-radius: 5px;
-    transform: translateX(-50%) rotate(45deg);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__icon {
-    width: 32px;
-    height: 32px;
-    padding: 6px;
-    border: 1px solid var(--aracodito-icon-border);
-    border-radius: 50%;
-    background: var(--aracodito-icon-bg);
-    box-shadow: inset 0 1px 0 var(--aracodito-bubble-highlight);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__content {
-    gap: 6px;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__text {
-    font-weight: 400;
-    letter-spacing: normal;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__badge {
-    padding: 2px 7px;
-    border: 1px solid rgba(67, 97, 238, 0.18);
-    border-radius: 999px;
-    background: rgba(67, 97, 238, 0.10);
-    color: #3d55d9;
-    font-family: inherit;
-    font-size: 10px;
-    letter-spacing: 0.04em;
-}
-
-.dark #aracodito-widget.aracodito--classic .aracodito__badge {
-    border-color: rgba(147, 180, 255, 0.22);
-    background: rgba(67, 97, 238, 0.24);
-    color: #b8ceff;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__actions {
-    gap: 8px;
-    margin-top: 4px;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action {
-    padding: 7px 12px;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--aracodito-bubble-text);
-    box-shadow: none;
-    font-family: inherit;
-    font-size: 12.5px;
-    line-height: 1.1;
-    letter-spacing: normal;
-    text-transform: none;
-    transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    #aracodito-widget.aracodito--classic .aracodito__action:hover {
-        transform: translateY(-1px);
-        box-shadow: none;
-    }
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action:active {
-    transform: none;
-    box-shadow: none;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action:focus-visible {
-    outline: 2px solid var(--aracodito-accent);
-    outline-offset: 2px;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action--primary {
-    border-color: var(--aracodito-button-primary-bg);
-    background: var(--aracodito-button-primary-bg);
-    color: var(--aracodito-button-primary-text);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action--primary:hover {
-    opacity: 0.9;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action--secondary {
-    border-color: var(--aracodito-bubble-border);
-    background: transparent;
-    color: var(--aracodito-bubble-text);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action--secondary:hover {
-    background: var(--aracodito-icon-bg);
-}
-
-#aracodito-widget.aracodito--classic .aracodito__action--danger {
-    border-color: #b91c1c;
-    background: #b91c1c;
-    color: #ffffff;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    #aracodito-widget.aracodito--classic .aracodito__action--danger:hover {
-        background: #991b1b;
-    }
-}
-
-#aracodito-widget.aracodito--classic .aracodito__avatar {
-    filter: none;
-    transition: transform 0.2s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    #aracodito-widget.aracodito--classic .aracodito__avatar:hover {
-        transform: translateY(-2px);
-    }
-}
-
-#aracodito-widget.aracodito--classic .aracodito__avatar:focus-visible {
-    outline: 3px solid rgba(67, 97, 238, 0.45);
-    outline-offset: 3px;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__avatar svg {
-    image-rendering: auto;
-    animation: aracodito-classic-float 4.5s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__head {
-    animation: aracodito-classic-head 3.8s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--classic .aracodito__eyes {
-    animation: aracodito-blink 5.2s ease-in-out infinite;
-}
-
-@keyframes aracodito-classic-float {
-    0%,
-    100% {
-        transform: translateY(0) rotate(-1.2deg);
-    }
-    50% {
-        transform: translateY(-9px) rotate(1.2deg);
-    }
-}
-
-@keyframes aracodito-classic-head {
-    0%,
-    100% {
-        transform: rotate(-2deg);
-    }
-    50% {
-        transform: rotate(2.5deg) translateY(-1px);
-    }
-}
-
-#aracodito-widget.aracodito--classic.is-talking .aracodito__mouth {
-    animation: aracodito-mouth-talk 0.28s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--classic.is-loading .aracodito__terminal-line {
-    animation: aracodito-terminal-code 1.8s ease-in-out infinite;
-}
-
-#aracodito-widget.aracodito--classic.is-loading .aracodito__terminal-progress {
-    animation: aracodito-terminal-progress 1.8s ease-in-out infinite alternate;
-}
-
-#aracodito-widget.aracodito--classic.is-loading .aracodito__chest-screen-bezel {
-    animation: aracodito-terminal-glow 2s ease-in-out infinite;
-}
-
-@media (max-width: 480px) {
-    #aracodito-widget.aracodito--classic .aracodito__bubble {
-        max-width: calc(100vw - 32px);
-        padding: 14px 46px 14px 18px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    #aracodito-widget.aracodito--classic .aracodito__bubble,
-    #aracodito-widget.aracodito--classic .aracodito__bubble.is-visible,
-    #aracodito-widget.aracodito--classic .aracodito__avatar,
-    #aracodito-widget.aracodito--classic .aracodito__avatar:hover,
-    #aracodito-widget.aracodito--classic .aracodito__close,
-    #aracodito-widget.aracodito--classic .aracodito__action,
-    #aracodito-widget.aracodito--classic .aracodito__action:hover,
-    #aracodito-widget.aracodito--classic .aracodito__action:active {
-        transition: none;
-        transform: none;
-    }
-
-    #aracodito-widget.aracodito--classic .aracodito__avatar svg,
-    #aracodito-widget.aracodito--classic .aracodito__head,
-    #aracodito-widget.aracodito--error .aracodito__avatar .aracodito__head,
-    #aracodito-widget.aracodito--confirm .aracodito__avatar .aracodito__head,
-    #aracodito-widget.aracodito--question .aracodito__avatar .aracodito__head,
-    #aracodito-widget.aracodito--help .aracodito__avatar .aracodito__head,
-    #aracodito-widget.aracodito--classic .aracodito__eyes,
-    #aracodito-widget.aracodito--classic.is-loading .aracodito__terminal-line,
-    #aracodito-widget.aracodito--classic.is-loading .aracodito__terminal-progress,
-    #aracodito-widget.aracodito--classic.is-loading .aracodito__chest-screen-bezel {
-        animation: none;
-    }
-
-    #aracodito-widget.aracodito--classic.is-talking .aracodito__mouth {
-        animation: none;
-    }
-
-    .aracodito__ball,
-    .aracodito__ball-body,
-    .aracodito__ball-shadow {
-        animation: none;
-    }
-}
-
-/* ==========================================================================
-   Tema futbolero
-   Comparte la burbuja clásica (el widget conserva .aracodito--classic) y suma
-   la camiseta verde y el balón animado.
-   ========================================================================== */
-
-#aracodito-widget.aracodito--futbol .aracodito__bubble {
-    border-color: rgba(22, 163, 74, 0.38);
-}
-
-.dark #aracodito-widget.aracodito--futbol .aracodito__bubble {
-    border-color: rgba(74, 222, 128, 0.42);
-}
-
-#aracodito-widget.aracodito--futbol .aracodito__bubble::after {
-    border-inline-end-color: rgba(22, 163, 74, 0.38);
-    border-bottom-color: rgba(22, 163, 74, 0.38);
-}
-
-.dark #aracodito-widget.aracodito--futbol .aracodito__bubble::after {
-    border-inline-end-color: rgba(74, 222, 128, 0.42);
-    border-bottom-color: rgba(74, 222, 128, 0.42);
-}
-
-#aracodito-widget.aracodito--futbol .aracodito__icon {
-    border-color: rgba(22, 163, 74, 0.3);
-    background: rgba(22, 163, 74, 0.1);
-}
-
-#aracodito-widget.aracodito--futbol .aracodito__avatar:focus-visible {
-    outline-color: rgba(22, 163, 74, 0.55);
 }

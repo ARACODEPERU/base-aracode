@@ -1,6 +1,7 @@
 import "./bootstrap";
 import "../css/app.css";
 import "../../public/themes/vristo/css/app.css"
+import "../css/branding-panel.css";
 import 'easymde/dist/easymde.min.css';
 import "./aracodito";
 import "./alerta-sistema";

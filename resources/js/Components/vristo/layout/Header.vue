@@ -166,7 +166,7 @@
 
     <header class="z-40" :class="{ dark: store.semidark && store.menu === 'horizontal' }">
         <div class="shadow-sm">
-            <div class="relative bg-white flex w-full items-center px-5 py-2.5 dark:bg-[#0e1726]">
+            <div class="brand-header relative flex w-full items-center bg-white px-5 py-2.5 dark:bg-[#0e1726]">
                 <div class="horizontal-logo flex lg:hidden justify-between items-center ltr:mr-2 rtl:ml-2">
                     <Link :href="route('dashboard')" class="main-logo flex items-center shrink-0 bg-white dark:bg-white rounded-lg p-2">
                         <template v-if="store.theme === 'light'">

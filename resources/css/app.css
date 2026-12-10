@@ -10,6 +10,47 @@
     --brand-primary-light: 234 241 255; /* #eaf1ff */
     --brand-secondary: 128 93 202; /* #805dca */
     --brand-secondary-light: 235 228 247; /* #ebe4f7 */
+
+    /* Paleta del panel (Configuraciones → Branding). Solo la usan las reglas
+       de branding-panel.css, dentro del layout con sesión iniciada. */
+    --brand-link: 67 97 238;
+    --brand-heading: 14 23 38;
+    --brand-body: 59 63 92;
+    --brand-muted: 136 142 168;
+    --brand-bg: 250 250 250;
+    --brand-card: 255 255 255;
+    --brand-border: 224 230 237;
+    --brand-sidebar-bg: 255 255 255;
+    --brand-sidebar-text: 59 63 92;
+    --brand-sidebar-active-bg: 234 241 255;
+    --brand-sidebar-active-text: 67 97 238;
+    --brand-sidebar-module-active-bg: 67 97 238;
+    --brand-sidebar-module-active-text: 255 255 255;
+    --brand-header-bg: 255 255 255;
+    --brand-header-text: 14 23 38;
+    --brand-footer-bg: 250 250 250;
+    --brand-footer-text: 136 142 168;
+}
+
+/* Modo oscuro: mismos roles con la paleta nocturna de fábrica. */
+body.dark {
+    --brand-link: 147 180 255;
+    --brand-heading: 255 255 255;
+    --brand-body: 136 142 168;
+    --brand-muted: 107 114 128;
+    --brand-bg: 6 8 24;
+    --brand-card: 14 23 38;
+    --brand-border: 25 30 58;
+    --brand-sidebar-bg: 14 23 38;
+    --brand-sidebar-text: 224 230 237;
+    --brand-sidebar-active-bg: 42 53 80;
+    --brand-sidebar-active-text: 255 255 255;
+    --brand-sidebar-module-active-bg: 67 97 238;
+    --brand-sidebar-module-active-text: 255 255 255;
+    --brand-header-bg: 14 23 38;
+    --brand-header-text: 224 230 237;
+    --brand-footer-bg: 6 8 24;
+    --brand-footer-text: 136 142 168;
 }
 
 /* Mantiene el encabezado principal por encima de las barras pegajosas del contenido. */

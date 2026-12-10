@@ -32,7 +32,7 @@
             @foreach (($section['items'] ?? []) as $item)
                 <div class="legal-card-item">
                     @if (! empty($item['value']))
-                        <div class="legal-hero-eyebrow" style="color:#002060;background:#eef2f7;border-color:#e2e8f0;">{{ $item['value'] }}</div>
+                        <div class="legal-hero-eyebrow" style="color:#1d1d1b;background:#f7f8f9;border-color:#e5e7eb;">{{ $item['value'] }}</div>
                     @endif
                     @if (! empty($item['title']))
                         <h3>{{ $item['title'] }}</h3>
@@ -49,7 +49,7 @@
     @elseif ($kind === 'rich_text')
         <div class="legal-card mb-4">
             @if (! empty($section['title']))
-                <h2 style="font-size:1.12rem;color:#002060;font-weight:700;margin-bottom:12px;">{{ $section['title'] }}</h2>
+                <h2 style="font-size:1.12rem;color:#1d1d1b;font-weight:700;margin-bottom:12px;">{{ $section['title'] }}</h2>
             @endif
             {!! $section['body'] ?? '' !!}
         </div>
@@ -73,7 +73,7 @@
             <div class="{{ ($design['show_index'] ?? true) && count($items) > 1 ? 'col-lg-9' : 'col-12' }}">
                 <div class="legal-card">
                     @if (! empty($section['title']))
-                        <h2 style="font-size:1.2rem;color:#002060;font-weight:700;margin-bottom:18px;">{{ $section['title'] }}</h2>
+                        <h2 style="font-size:1.2rem;color:#1d1d1b;font-weight:700;margin-bottom:18px;">{{ $section['title'] }}</h2>
                     @endif
 
                     @foreach ($items as $index => $item)
@@ -90,7 +90,7 @@
     @elseif ($kind === 'contact')
         <div class="legal-card mb-4">
             @if (! empty($section['title']))
-                <h2 style="font-size:1.12rem;color:#002060;font-weight:700;margin-bottom:12px;">{{ $section['title'] }}</h2>
+                <h2 style="font-size:1.12rem;color:#1d1d1b;font-weight:700;margin-bottom:12px;">{{ $section['title'] }}</h2>
             @endif
             @foreach (($section['items'] ?? []) as $item)
                 <p style="margin-bottom:8px;">
@@ -107,7 +107,7 @@
     @elseif ($kind === 'cta')
         <div class="legal-card text-center">
             @if (! empty($section['title']))
-                <h2 style="font-size:1.12rem;color:#002060;font-weight:700;margin-bottom:10px;">{{ $section['title'] }}</h2>
+                <h2 style="font-size:1.12rem;color:#1d1d1b;font-weight:700;margin-bottom:10px;">{{ $section['title'] }}</h2>
             @endif
             {!! $section['body'] ?? '' !!}
             @if (! empty($section['button_text']) && ! empty($section['button_link']))

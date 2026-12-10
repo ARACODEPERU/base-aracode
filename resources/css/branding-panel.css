@@ -1,0 +1,115 @@
+/*
+ * Branding del panel: pinta botones, enlaces, textos, tarjetas, menú lateral,
+ * encabezado y pie con la paleta guardada en Configuraciones → Branding.
+ *
+ * Solo actúa dentro de `.main-section`, el contenedor que monta AppLayout.vue
+ * con sesión iniciada. Las vistas públicas (.blade.php) y el login no reciben
+ * estas reglas.
+ */
+
+/* Fondo del área de trabajo. */
+.main-section .main-container {
+    background-color: rgb(var(--brand-bg));
+}
+
+/* Tarjetas del contenido. */
+.main-section .panel {
+    background-color: rgb(var(--brand-card));
+    border-color: rgb(var(--brand-border));
+    color: rgb(var(--brand-body));
+}
+
+.main-section .panel :is(h1, h2, h3, h4, h5, h6):not([class*='text-']) {
+    color: rgb(var(--brand-heading));
+}
+
+.main-section .panel .text-white-dark {
+    color: rgb(var(--brand-muted));
+}
+
+/* Enlaces del contenido (las utilidades de color propias se respetan). */
+.main-section .panel a:not(.btn):not([class*='text-']):not([class*='badge']) {
+    color: rgb(var(--brand-link));
+}
+
+.main-section .panel a:not(.btn):not([class*='text-']):not([class*='badge']):hover {
+    text-decoration: underline;
+}
+
+/* Menú lateral: fondo de los dos paneles. */
+.main-section nav.sidebar > #divSiempreVisible {
+    background-color: rgb(var(--brand-sidebar-bg));
+}
+
+.main-section nav.sidebar > #divSiempreVisible > div:first-child {
+    background-color: rgb(var(--brand-sidebar-bg));
+}
+
+.main-section nav.sidebar > #divSiempreVisible > div:nth-child(2) {
+    background-color: rgb(var(--brand-sidebar-bg));
+}
+
+/* Texto de las opciones del menú. */
+.main-section nav.sidebar .sidebar-option-item :is(.text-slate-700, .text-slate-600) {
+    color: rgb(var(--brand-sidebar-text));
+}
+
+.main-section nav.sidebar .sidebar-option-item a.rounded-lg {
+    color: rgb(var(--brand-sidebar-text));
+}
+
+/* Ítem activo: fondo y texto propios. */
+.main-section nav.sidebar .sidebar-option-item > :is(a, button)[class*='bg-primary-light'],
+.main-section nav.sidebar .sidebar-option-item > :is(a, button)[class*='bg-secondary-light'] {
+    background-color: rgb(var(--brand-sidebar-active-bg));
+    color: rgb(var(--brand-sidebar-active-text));
+}
+
+.main-section nav.sidebar .sidebar-option-item a.rounded-lg[class*='bg-primary-light'] {
+    background-color: rgb(var(--brand-sidebar-active-bg));
+    color: rgb(var(--brand-sidebar-active-text));
+}
+
+/* Icono del módulo activo en la barra de módulos (el recuadro marcado). */
+.main-section nav.sidebar .brand-module-active {
+    background-color: rgb(var(--brand-sidebar-module-active-bg));
+    color: rgb(var(--brand-sidebar-module-active-text));
+}
+
+.main-section nav.sidebar .brand-module-active svg {
+    color: rgb(var(--brand-sidebar-module-active-text));
+}
+
+/* Búsqueda entre la vista previa de Branding y sus colores. */
+@keyframes brand-destello {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgb(var(--brand-primary) / 0.9);
+    }
+    50% {
+        box-shadow: 0 0 0 7px rgb(var(--brand-primary) / 0);
+    }
+}
+
+.campo-destacado {
+    border-radius: 0.5rem;
+    outline: 2px solid rgb(var(--brand-primary));
+    outline-offset: 3px;
+    animation: brand-destello 0.5s ease-in-out 4;
+}
+
+.muestra-destacada {
+    outline: 2px solid rgb(var(--brand-primary));
+    outline-offset: 1px;
+    animation: brand-destello 0.33s ease-in-out 3;
+}
+
+/* Encabezado y pie. */
+.main-section header .brand-header {
+    background-color: rgb(var(--brand-header-bg));
+    color: rgb(var(--brand-header-text));
+}
+
+.main-section .brand-footer {
+    background-color: rgb(var(--brand-footer-bg));
+    color: rgb(var(--brand-footer-text));
+}

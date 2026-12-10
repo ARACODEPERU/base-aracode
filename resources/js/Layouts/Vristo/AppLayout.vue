@@ -23,7 +23,7 @@
     import SuperEditorGear from 'Modules/Security/Resources/assets/js/Components/SuperEditor/Gear.vue';
     import SuperEditorPanel from 'Modules/Security/Resources/assets/js/Components/SuperEditor/Panel.vue';
     import SuperEditorPasswordModal from 'Modules/Security/Resources/assets/js/Components/SuperEditor/PasswordModal.vue';
-    import { variablesDeMarca } from '@/utils/colorMarca';
+    import { variablesDeMarca, cssDePaleta } from '@/utils/colorMarca';
     import { reservarTemaDeportivo } from '@/utils/temaDeportivo';
     // Una cuenta con rol de panel entra al panel aunque también tenga el rol
     // 'Alumno'; el campus del alumno se muestra solo cuando es su único rol.
@@ -46,14 +46,22 @@
     // Cuando PW00001 selecciona Torneos, usa la paleta del login futbolero y
     // deja intactos los colores corporativos del modo principal.
     const companyData = page.props.company;
-    const marcaEstilo = computed(() =>
-        variablesDeMarca(sportsTheme.value
-            ? { primary: '#a3e635', secondary: '#10b981' }
-            : {
-                primary: companyData?.brand_primary,
-                secondary: companyData?.brand_secondary,
-            })
-    );
+    // Con paleta nueva se usa el <style> (que ya distingue claro y oscuro). El
+    // color primario antiguo solo se aplica si la instalación no tiene paleta.
+    const marcaEstilo = computed(() => {
+        if (sportsTheme.value) {
+            return variablesDeMarca({ primary: '#a3e635', secondary: '#10b981' });
+        }
+
+        if (companyData?.brand_palette) {
+            return {};
+        }
+
+        return variablesDeMarca({
+            primary: companyData?.brand_primary,
+            secondary: companyData?.brand_secondary,
+        });
+    });
 // 1. Control de la clase para el tema de torneos
     watch(sportsTheme, (enabled) => {
         if (typeof document !== 'undefined') {
@@ -61,7 +69,40 @@
         }
     }, { immediate: true });
 
-    // 2. Variables de marca que publica el layout
+    // 2. Paleta completa de Branding: se publica en un <style> solo mientras el
+    // panel está montado. Al salir de sesión (o en el login) no queda nada, así
+    // que las vistas públicas no cambian de color.
+    const paletaEmpresa = computed(() =>
+        sportsTheme.value ? null : (companyData?.brand_palette ?? null)
+    );
+
+    watchEffect(() => {
+        if (typeof document === 'undefined') {
+            return;
+        }
+
+        // El alumno recibe, además, sus colores exclusivos.
+        const css = cssDePaleta(
+            paletaEmpresa.value ?? {},
+            esModoAlumno(userData.roles) ? 'alumno' : 'general'
+        );
+        let etiqueta = document.getElementById('brand-palette');
+
+        if (!css) {
+            etiqueta?.remove();
+            return;
+        }
+
+        if (!etiqueta) {
+            etiqueta = document.createElement('style');
+            etiqueta.id = 'brand-palette';
+            document.head.appendChild(etiqueta);
+        }
+
+        etiqueta.textContent = css;
+    });
+
+    // 2b. Variables de marca que publica el layout
     const VARIABLES_DE_MARCA = [
         '--brand-primary',
         '--brand-primary-light',
@@ -103,6 +144,8 @@
             for (const nombre of VARIABLES_DE_MARCA) {
                 document.documentElement.style.removeProperty(nombre);
             }
+
+            document.getElementById('brand-palette')?.remove();
         }
     });
 

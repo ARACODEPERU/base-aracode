@@ -1,10 +1,9 @@
-// El proyecto es ESM (`type: module` en package.json) y Tailwind 3.4 carga su
-// config con `require` antes de caer a jiti: en Node 22 ese camino revienta
-// (`require is not defined`) y el servidor de Vite no puede compilar el CSS.
-// Con `export default` el archivo lo cargan igual `require(esm)`, jiti y el CLI.
-import plugin from 'tailwindcss/plugin';
-import forms from '@tailwindcss/forms';
-import typography from '@tailwindcss/typography';
+// El proyecto es ESM ("type": "module" en package.json). Tailwind 3.4.19
+// intenta cargar este archivo con require() y falla. Se usa sintaxis ESM.
+import defaultTheme from "tailwindcss/defaultTheme.js";
+import plugin from "tailwindcss/plugin.js";
+import forms from "@tailwindcss/forms";
+import typography from "@tailwindcss/typography";
 
 /** @type {import('tailwindcss').Config} */
 
@@ -53,19 +52,22 @@ export default {
         },
         extend: {
             colors: {
-                /* Admin / Existing palette */
-                // Piloto de branding: los tokens de marca leen variables CSS, así
-                // que se pueden redefinir por pantalla o por instalación sin tocar
-                // los componentes. El valor de fábrica vive en resources/css/app.css.
+                brand: {
+                    navy: '#002060',
+                    orange: '#f8aa4b',
+                    'navy-light': '#f6f7fb',
+                },
+                // Los dos colores de marca salen de las variables que publica
+                // el layout del panel (Configuraciones → Branding).
                 primary: {
                     DEFAULT: 'rgb(var(--brand-primary) / <alpha-value>)',
                     light: 'rgb(var(--brand-primary-light) / <alpha-value>)',
-                    'dark-light': 'rgb(var(--brand-primary) / 0.15)',
+                    'dark-light': 'rgba(67,97,238,.15)',
                 },
                 secondary: {
                     DEFAULT: 'rgb(var(--brand-secondary) / <alpha-value>)',
                     light: 'rgb(var(--brand-secondary-light) / <alpha-value>)',
-                    'dark-light': 'rgb(var(--brand-secondary) / 0.15)',
+                    'dark-light': 'rgb(128 93 202 / 15%)',
                 },
                 success: {
                     DEFAULT: '#00ab55',
@@ -102,42 +104,9 @@ export default {
                     light: '#e0e6ed',
                     dark: '#888ea8',
                 },
-                /* ARACODE Brand Palette */
-                'ara-navy': {
-                    DEFAULT: '#060E2D',
-                    light: '#0c1a40',
-                },
-                'ara-blue': {
-                    DEFAULT: '#0188EE',
-                    light: '#e6f4fc',
-                    dark: '#016bc4',
-                },
-                'ara-green': {
-                    DEFAULT: '#4EAE33',
-                    light: '#edf8ea',
-                    dark: '#3d8b29',
-                },
-                'ara-red': {
-                    DEFAULT: '#F11600',
-                    light: '#fef0ee',
-                    dark: '#c41200',
-                },
-                'ara-slate': {
-                    50: '#F5F7FA',
-                    100: '#E8ECF1',
-                    200: '#CBD2DC',
-                    300: '#9DA6B4',
-                    400: '#64748B',
-                    500: '#475569',
-                    600: '#334155',
-                    700: '#1E293B',
-                    800: '#0F172A',
-                    900: '#060E2D',
-                },
             },
             fontFamily: {
                 nunito: ['Nunito', 'sans-serif'],
-                'ara-sans': ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
             },
             spacing: {
                 4.5: '18px',
@@ -163,49 +132,17 @@ export default {
                 },
             }),
             keyframes: {
+                // Define la secuencia de la animación (cómo se mueve la flecha)
                 pointRight: {
-                    '0%, 100%': { transform: 'translateX(0)' },
-                    '50%': { transform: 'translateX(4px)' },
-                },
-                fadeInUp: {
-                    '0%': { opacity: '0', transform: 'translateY(30px)' },
-                    '100%': { opacity: '1', transform: 'translateY(0)' },
-                },
-                fadeIn: {
-                    '0%': { opacity: '0' },
-                    '100%': { opacity: '1' },
-                },
-                slideInLeft: {
-                    '0%': { opacity: '0', transform: 'translateX(-30px)' },
-                    '100%': { opacity: '1', transform: 'translateX(0)' },
-                },
-                slideInRight: {
-                    '0%': { opacity: '0', transform: 'translateX(30px)' },
-                    '100%': { opacity: '1', transform: 'translateX(0)' },
-                },
-                countUp: {
-                    '0%': { opacity: '0', transform: 'scale(0.5)' },
-                    '100%': { opacity: '1', transform: 'scale(1)' },
-                },
-                float: {
-                    '0%, 100%': { transform: 'translateY(0)' },
-                    '50%': { transform: 'translateY(-10px)' },
-                },
-                pulse: {
-                    '0%, 100%': { opacity: '1' },
-                    '50%': { opacity: '0.5' },
-                },
+                '0%, 100%': { transform: 'translateX(0)' }, // En el inicio y al final, la flecha está en su posición original
+                '50%': { transform: 'translateX(4px)' },   // A la mitad de la animación, se mueve 4px a la derecha
+                }
             },
             animation: {
+                // Aplica el keyframe 'pointRight' con una duración de 1 segundo,
+                // una función de tiempo suave (ease-in-out) y repetición infinita
                 'point-right': 'pointRight 1s ease-in-out infinite',
-                'fade-in-up': 'fadeInUp 0.6s ease-out forwards',
-                'fade-in': 'fadeIn 0.6s ease-out forwards',
-                'slide-in-left': 'slideInLeft 0.6s ease-out forwards',
-                'slide-in-right': 'slideInRight 0.6s ease-out forwards',
-                'count-up': 'countUp 0.5s ease-out forwards',
-                'float': 'float 3s ease-in-out infinite',
-                'pulse-slow': 'pulse 3s ease-in-out infinite',
-            },
+            }
         },
     },
     plugins: [

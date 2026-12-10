@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { loadMercadoPago } from "@mercadopago/sdk-js";
 import { router, usePage } from '@inertiajs/vue3'
 
@@ -25,11 +25,63 @@ const props = defineProps({
     personInvoice:{
         type: Array,
         default: {},
-    }
+    },
+    // El botón de pagar solo se habilita cuando el cliente aceptó los tres documentos legales.
+    legalAccepted: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 let mp;
 const page = usePage();
+
+// Bloquea el botón de pagar del brick (vive dentro de shadow DOM) hasta aceptar los documentos.
+const applySubmitState = () => {
+    const container = cardPaymentBrickContainer.value;
+    if (!container) {
+        return;
+    }
+
+    const blocked = !props.legalAccepted;
+
+    container.querySelectorAll('button[type="submit"]').forEach(button => {
+        if (button.disabled !== blocked) {
+            button.disabled = blocked;
+        }
+    });
+
+    const walk = (root) => {
+        root.querySelectorAll('button[type="submit"]').forEach(button => {
+            if (button.disabled !== blocked) {
+                button.disabled = blocked;
+            }
+        });
+
+        root.querySelectorAll('*').forEach(el => {
+            if (!el.shadowRoot) {
+                return;
+            }
+
+            let styleEl = el.shadowRoot.querySelector('.mp-legal-block');
+
+            if (blocked && !styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.className = 'mp-legal-block';
+                styleEl.textContent = 'button[type="submit"]{pointer-events:none !important;opacity:.55 !important;cursor:not-allowed !important;}';
+                el.shadowRoot.prepend(styleEl);
+            } else if (!blocked && styleEl) {
+                styleEl.remove();
+            }
+
+            walk(el.shadowRoot);
+        });
+    };
+
+    walk(container);
+};
+
+watch(() => props.legalAccepted, applySubmitState);
 
 onMounted(async () => {
     console.log('MercadoPago public key:', props.publicKey);
@@ -66,8 +118,13 @@ const renderCardPaymentBrick = async (bricksBuilder) => {
         callbacks: {
             onReady: () => {
                 console.log("Brick está listo");
+                applySubmitState();
             },
             onSubmit: (cardFormData) => {
+                if (!props.legalAccepted) {
+                    alert("Acepta los tres documentos legales para continuar con el pago.");
+                    return Promise.reject(new Error("Debes aceptar los documentos legales."));
+                }
                 cardFormData.personInvoice = props.personInvoice
                 // Adjuntar datos de tráfico (UTM, fbclid, gclid, referrer, origen) capturados en localStorage
                 let _tt = {};
@@ -115,6 +172,17 @@ const renderCardPaymentBrick = async (bricksBuilder) => {
             "cardPaymentBrick_container",
             settings
         );
+
+        applySubmitState();
+        new MutationObserver(applySubmitState).observe(container, { childList: true, subtree: true });
+
+        // El brick vuelve a dibujar su botón al cambiar de estado: mientras no estén
+        // aceptados los documentos se mantiene bloqueado.
+        setInterval(() => {
+            if (!props.legalAccepted) {
+                applySubmitState();
+            }
+        }, 500);
     } else {
         console.error("El contenedor 'cardPaymentBrick_container' no está disponible.");
     }
