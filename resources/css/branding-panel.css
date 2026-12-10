@@ -36,6 +36,38 @@
     text-decoration: underline;
 }
 
+/* Botones: fondo principal y secundario, cada uno con su texto. */
+.main-section .panel .btn-primary {
+    background-color: rgb(var(--brand-primary));
+    color: rgb(var(--brand-button-text));
+}
+
+.main-section .panel .btn-secondary {
+    background-color: rgb(var(--brand-secondary));
+    color: rgb(var(--brand-secondary-text));
+}
+
+/* Campos de formulario del contenido. */
+.main-section .main-container :is(input:not([type='color']):not([type='checkbox']):not([type='radio']), select, textarea) {
+    background-color: rgb(var(--brand-input-bg));
+    color: rgb(var(--brand-input-text));
+    border-color: rgb(var(--brand-border));
+}
+
+/* Tablas del contenido. */
+.main-section .panel table {
+    background-color: rgb(var(--brand-table-bg));
+}
+
+.main-section .panel table thead,
+.main-section .panel table thead tr {
+    background-color: rgb(var(--brand-table-header-bg));
+}
+
+.main-section .panel table :is(th, td) {
+    border-color: rgb(var(--brand-border));
+}
+
 /* Menú lateral: fondo de los dos paneles. */
 .main-section nav.sidebar > #divSiempreVisible {
     background-color: rgb(var(--brand-sidebar-bg));

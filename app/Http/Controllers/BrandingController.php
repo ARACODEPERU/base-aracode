@@ -14,6 +14,9 @@ class BrandingController extends Controller
      */
     private const ROLES = [
         'primary',
+        'buttonText',
+        'secondary',
+        'secondaryText',
         'link',
         'heading',
         'body',
@@ -31,6 +34,10 @@ class BrandingController extends Controller
         'headerText',
         'footerBg',
         'footerText',
+        'inputBg',
+        'inputText',
+        'tableBg',
+        'tableHeaderBg',
     ];
 
     /**

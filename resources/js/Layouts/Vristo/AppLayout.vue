@@ -27,7 +27,9 @@
     import { reservarTemaDeportivo } from '@/utils/temaDeportivo';
     // Una cuenta con rol de panel entra al panel aunque también tenga el rol
     // 'Alumno'; el campus del alumno se muestra solo cuando es su único rol.
-    import { esModoAlumno } from '@/utils/modoAlumno';
+    import { esModoAlumno, nombresDeRol } from '@/utils/modoAlumno';
+    // Aracodito solo está activo para los roles admin y Administrador.
+    const ROLES_ARACODITO = ['admin', 'Administrador'];
     // Guía de Aracodito por pestaña de Tesorería (solo actúa en /treasury).
     import TreasuryGuide from 'Modules/Treasury/Resources/assets/js/Components/TreasuryGuide.vue';
     // Aracodito: ayuda global, visible en todas las pantallas del sistema.
@@ -179,6 +181,9 @@
     const baseURL = assetUrl;
 
     const modoAlumno = computed(() => esModoAlumno(userData.roles));
+    const veAracodito = computed(() =>
+        nombresDeRol(userData.roles).some((rol) => ROLES_ARACODITO.includes(rol))
+    );
 </script>
 
 <template>
@@ -270,7 +275,7 @@
             </div>
         </div>
         <TreasuryGuide />
-        <AracoditoAyuda :elevado="showTopButton" />
+        <AracoditoAyuda v-if="veAracodito" :elevado="showTopButton" />
         <ChatBox />
         <ForcePinChange />
         <OrganizationAccessAlert />

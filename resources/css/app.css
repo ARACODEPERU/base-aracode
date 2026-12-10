@@ -30,6 +30,12 @@
     --brand-header-text: 14 23 38;
     --brand-footer-bg: 250 250 250;
     --brand-footer-text: 136 142 168;
+    --brand-button-text: 255 255 255;
+    --brand-secondary-text: 255 255 255;
+    --brand-input-bg: 255 255 255;
+    --brand-input-text: 59 63 92;
+    --brand-table-bg: 255 255 255;
+    --brand-table-header-bg: 246 248 250;
 }
 
 /* Modo oscuro: mismos roles con la paleta nocturna de fábrica. */
@@ -51,6 +57,12 @@ body.dark {
     --brand-header-text: 224 230 237;
     --brand-footer-bg: 6 8 24;
     --brand-footer-text: 136 142 168;
+    --brand-button-text: 255 255 255;
+    --brand-secondary-text: 255 255 255;
+    --brand-input-bg: 14 23 38;
+    --brand-input-text: 224 230 237;
+    --brand-table-bg: 14 23 38;
+    --brand-table-header-bg: 25 30 58;
 }
 
 /* Mantiene el encabezado principal por encima de las barras pegajosas del contenido. */

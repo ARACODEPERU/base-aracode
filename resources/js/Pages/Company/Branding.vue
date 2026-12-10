@@ -505,23 +505,90 @@ const guardar = () => {
                                 </p>
                                 <div class="flex flex-wrap gap-1.5 pt-1">
                                     <span
-                                        class="rounded px-2 py-1 text-[10px] font-semibold text-white"
+                                        class="rounded px-2 py-1 text-[10px] font-semibold"
                                         title="Botones principales"
                                         :class="{ 'muestra-destacada': muestraResaltada === 'primary' }"
-                                        :style="{ backgroundColor: 'var(--brand-primary)' }"
-                                        @click.stop="enfocarCampo('primary')"
+                                        :style="{
+                                            backgroundColor: 'var(--brand-primary)',
+                                            color: 'var(--brand-button-text)',
+                                        }"
+                                        @click.self="enfocarCampo('primary')"
                                     >
-                                        Guardar
+                                        <span
+                                            title="Texto de botones principales"
+                                            :class="{ 'muestra-destacada': muestraResaltada === 'buttonText' }"
+                                            @click.stop="enfocarCampo('buttonText')"
+                                        >
+                                            Guardar
+                                        </span>
                                     </span>
                                     <span
-                                        class="rounded border px-2 py-1 text-[10px] font-semibold"
+                                        class="rounded px-2 py-1 text-[10px] font-semibold"
+                                        title="Botones secundarios"
+                                        :class="{ 'muestra-destacada': muestraResaltada === 'secondary' }"
                                         :style="{
-                                            borderColor: 'var(--brand-primary)',
-                                            color: 'var(--brand-primary)',
+                                            backgroundColor: 'var(--brand-secondary)',
+                                            color: 'var(--brand-secondary-text)',
                                         }"
+                                        @click.self="enfocarCampo('secondary')"
                                     >
-                                        Cancelar
+                                        <span
+                                            title="Texto de botones secundarios"
+                                            :class="{ 'muestra-destacada': muestraResaltada === 'secondaryText' }"
+                                            @click.stop="enfocarCampo('secondaryText')"
+                                        >
+                                            Cancelar
+                                        </span>
                                     </span>
+                                </div>
+
+                                <div
+                                    class="rounded border px-2 py-1 text-[10px]"
+                                    title="Fondo de campos"
+                                    :class="{ 'muestra-destacada': muestraResaltada === 'inputBg' }"
+                                    :style="{
+                                        backgroundColor: 'var(--brand-input-bg)',
+                                        borderColor: 'var(--brand-border)',
+                                        color: 'var(--brand-input-text)',
+                                    }"
+                                    @click.self="enfocarCampo('inputBg')"
+                                >
+                                    <span
+                                        title="Texto de los campos"
+                                        :class="{ 'muestra-destacada': muestraResaltada === 'inputText' }"
+                                        @click.stop="enfocarCampo('inputText')"
+                                    >
+                                        Nombre del campo
+                                    </span>
+                                </div>
+
+                                <div class="overflow-hidden rounded border" :style="{ borderColor: 'var(--brand-border)' }">
+                                    <div
+                                        class="grid grid-cols-2 gap-1 px-2 py-1 text-[10px] font-semibold"
+                                        title="Fondo de cabecera de tabla"
+                                        :class="{ 'muestra-destacada': muestraResaltada === 'tableHeaderBg' }"
+                                        :style="{
+                                            backgroundColor: 'var(--brand-table-header-bg)',
+                                            color: 'var(--brand-heading)',
+                                        }"
+                                        @click.stop="enfocarCampo('tableHeaderBg')"
+                                    >
+                                        <span>Nombre</span>
+                                        <span>Total</span>
+                                    </div>
+                                    <div
+                                        class="grid grid-cols-2 gap-1 px-2 py-1 text-[10px]"
+                                        title="Fondo de tablas"
+                                        :class="{ 'muestra-destacada': muestraResaltada === 'tableBg' }"
+                                        :style="{
+                                            backgroundColor: 'var(--brand-table-bg)',
+                                            color: 'var(--brand-body)',
+                                        }"
+                                        @click.stop="enfocarCampo('tableBg')"
+                                    >
+                                        <span>Servicio</span>
+                                        <span>S/ 100</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>

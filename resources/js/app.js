@@ -121,11 +121,18 @@ createInertiaApp({
             const usuario = page?.props?.auth?.user;
 
             if (usuario) {
+                // Aracodito solo está activo para los roles admin y
+                // Administrador. En los demás roles las alertas vuelven a Swal.
+                const roles = (page?.props?.auth?.roles || []).map((rol) =>
+                    typeof rol === 'string' ? rol : rol?.name
+                );
+                const rolPermitido = roles.includes('admin') || roles.includes('Administrador');
+
                 window.USER_CONFIG = {
                     ...(window.USER_CONFIG || {}),
-                    aracodito_enabled: Boolean(Number(usuario.aracodito_enabled)),
-                    aracodito_audio_enabled: Boolean(Number(usuario.aracodito_audio_enabled)),
-                    aracodito_ia_enabled: Boolean(Number(usuario.aracodito_ia_enabled)),
+                    aracodito_enabled: rolPermitido && Boolean(Number(usuario.aracodito_enabled)),
+                    aracodito_audio_enabled: rolPermitido && Boolean(Number(usuario.aracodito_audio_enabled)),
+                    aracodito_ia_enabled: rolPermitido && Boolean(Number(usuario.aracodito_ia_enabled)),
                     aracodito_style: usuario.aracodito_style || 'classic',
                 };
             }

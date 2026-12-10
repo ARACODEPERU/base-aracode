@@ -19,6 +19,9 @@ export const GRUPOS_PALETA = [
         titulo: 'Botones y enlaces',
         roles: [
             { key: 'primary', label: 'Botones principales', claro: '#4361ee', oscuro: '#4361ee' },
+            { key: 'buttonText', label: 'Texto de botones principales', claro: '#ffffff', oscuro: '#ffffff' },
+            { key: 'secondary', label: 'Botones secundarios', claro: '#805dca', oscuro: '#805dca' },
+            { key: 'secondaryText', label: 'Texto de botones secundarios', claro: '#ffffff', oscuro: '#ffffff' },
             { key: 'link', label: 'Enlaces', claro: '#4361ee', oscuro: '#93b4ff' },
         ],
     },
@@ -50,6 +53,15 @@ export const GRUPOS_PALETA = [
         ],
     },
     {
+        titulo: 'Formularios y tablas',
+        roles: [
+            { key: 'inputBg', label: 'Fondo de campos', claro: '#ffffff', oscuro: '#0e1726' },
+            { key: 'inputText', label: 'Texto de los campos', claro: '#3b3f5c', oscuro: '#e0e6ed' },
+            { key: 'tableBg', label: 'Fondo de tablas', claro: '#ffffff', oscuro: '#0e1726' },
+            { key: 'tableHeaderBg', label: 'Fondo de cabecera de tabla', claro: '#f6f8fa', oscuro: '#191e3a' },
+        ],
+    },
+    {
         titulo: 'Encabezado y pie',
         roles: [
             { key: 'headerBg', label: 'Fondo del encabezado', claro: '#ffffff', oscuro: '#0e1726' },
@@ -66,6 +78,9 @@ export const ROLES_PALETA = GRUPOS_PALETA.flatMap((grupo) => grupo.roles);
 /** Variable CSS que pinta cada rol. */
 export const VARIABLE_POR_ROL = {
     primary: '--brand-primary',
+    buttonText: '--brand-button-text',
+    secondary: '--brand-secondary',
+    secondaryText: '--brand-secondary-text',
     link: '--brand-link',
     heading: '--brand-heading',
     body: '--brand-body',
@@ -83,6 +98,10 @@ export const VARIABLE_POR_ROL = {
     headerText: '--brand-header-text',
     footerBg: '--brand-footer-bg',
     footerText: '--brand-footer-text',
+    inputBg: '--brand-input-bg',
+    inputText: '--brand-input-text',
+    tableBg: '--brand-table-bg',
+    tableHeaderBg: '--brand-table-header-bg',
 };
 
 /** Pares de color que deben distinguirse para que el texto se lea. */
@@ -95,6 +114,10 @@ const PARES_CONTRASTE = [
     { texto: 'sidebarActiveText', fondo: 'sidebarActiveBg', nombre: 'Ítem activo del menú' },
     { texto: 'headerText', fondo: 'headerBg', nombre: 'Texto del encabezado' },
     { texto: 'footerText', fondo: 'footerBg', nombre: 'Texto del pie' },
+    { texto: 'buttonText', fondo: 'primary', nombre: 'Texto de los botones principales' },
+    { texto: 'secondaryText', fondo: 'secondary', nombre: 'Texto de los botones secundarios' },
+    { texto: 'inputText', fondo: 'inputBg', nombre: 'Texto de los campos' },
+    { texto: 'body', fondo: 'tableBg', nombre: 'Texto sobre las tablas' },
 ];
 
 /** '#0188EE' (o '0188EE') a canales «1 136 238»; `null` si no es un hex válido. */
@@ -177,6 +200,10 @@ export function variablesDeModo(colores = {}) {
 
         if (rol.key === 'primary') {
             variables['--brand-primary-light'] = tinteClaro(canales);
+        }
+
+        if (rol.key === 'secondary') {
+            variables['--brand-secondary-light'] = tinteClaro(canales);
         }
     }
 
@@ -324,16 +351,6 @@ export function avisosDeContraste(paleta = {}, umbral = 4.5, seccion = 'general'
             }
         }
 
-        // El texto de los botones es blanco: también debe leerse.
-        const relacionBoton = contraste('#ffffff', colores.primary);
-
-        if (relacionBoton < umbral) {
-            avisos.push({
-                modo,
-                nombre: 'Texto blanco sobre los botones',
-                relacion: Math.round(relacionBoton * 100) / 100,
-            });
-        }
     }
 
     return avisos;
