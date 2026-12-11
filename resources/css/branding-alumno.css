@@ -1,0 +1,213 @@
+/*
+ * Campus del alumno: aplica la paleta de Configuraciones → Branding a las
+ * pantallas del alumno, que estaban pintadas con colores fijos del tema.
+ *
+ * Solo actúa dentro de `.student-campus`, la clase que AppLayout.vue agrega al
+ * contenedor cuando el usuario entra como alumno. Los colores salen de las
+ * variables `--brand-*` que el layout ya publica para ese rol.
+ *
+ * Los colores de estado (verde de éxito, ámbar de aviso, rojo de error) se
+ * mantienen: no son parte de la marca.
+ */
+
+/* --------------------------------------------------------------------------
+ * Menú lateral del alumno
+ * ------------------------------------------------------------------------ */
+
+.student-campus nav.sidebar .nav-item .nav-link {
+    color: rgb(var(--brand-sidebar-text));
+}
+
+.student-campus nav.sidebar .nav-item .nav-link:hover {
+    background-color: rgb(var(--brand-sidebar-active-bg));
+    color: rgb(var(--brand-sidebar-active-text));
+}
+
+/* Texto secundario del menú (pie y ayudas). */
+.student-campus nav.sidebar [class~='text-gray-500'],
+.student-campus nav.sidebar [class~='text-gray-400'] {
+    color: rgb(var(--brand-muted));
+}
+
+/* --------------------------------------------------------------------------
+ * Fondo, tarjetas y bordes del contenido
+ * ------------------------------------------------------------------------ */
+
+.student-campus .main-content [class~='bg-white'],
+.student-campus .main-content [class~='dark:bg-gray-800'] {
+    background-color: rgb(var(--brand-card));
+}
+
+.student-campus .main-content [class~='bg-gray-50'],
+.student-campus .main-content [class~='bg-gray-100'] {
+    background-color: rgb(var(--brand-bg));
+}
+
+.student-campus .main-content [class~='bg-gray-200'],
+.student-campus .main-content [class~='dark:bg-gray-700'] {
+    background-color: rgb(var(--brand-border));
+}
+
+.student-campus .main-content [class~='border-gray-200'],
+.student-campus .main-content [class~='border-gray-300'],
+.student-campus .main-content [class~='dark:border-gray-700'] {
+    border-color: rgb(var(--brand-border));
+}
+
+/* --------------------------------------------------------------------------
+ * Textos
+ * ------------------------------------------------------------------------ */
+
+.student-campus .main-content [class~='text-gray-900'],
+.student-campus .main-content [class~='text-gray-800'],
+.student-campus .main-content [class~='dark:text-white'] {
+    color: rgb(var(--brand-heading));
+}
+
+.student-campus .main-content [class~='text-gray-700'],
+.student-campus .main-content [class~='text-gray-600'],
+.student-campus .main-content [class~='text-gray-500'],
+.student-campus .main-content [class~='text-gray-400'],
+.student-campus .main-content [class~='dark:text-gray-300'],
+.student-campus .main-content [class~='dark:text-gray-400'] {
+    color: rgb(var(--brand-muted));
+}
+
+/* Texto sobre un fondo de marca. */
+.student-campus .main-content [class~='text-white'] {
+    color: rgb(var(--brand-button-text));
+}
+
+/* --------------------------------------------------------------------------
+ * Acentos: azul, índigo y violeta pasan a la marca
+ * ------------------------------------------------------------------------ */
+
+/* Fondos sólidos → color principal. */
+.student-campus .main-content [class~='bg-blue-500'],
+.student-campus .main-content [class~='bg-blue-600'],
+.student-campus .main-content [class~='bg-indigo-500'],
+.student-campus .main-content [class~='bg-indigo-600'] {
+    background-color: rgb(var(--brand-primary));
+}
+
+.student-campus .main-content [class~='hover:bg-blue-600']:hover,
+.student-campus .main-content [class~='hover:bg-blue-700']:hover,
+.student-campus .main-content [class~='group'] [class~='group-hover:bg-blue-600'],
+.student-campus .main-content [class~='group'] [class~='group-hover:bg-indigo-600'] {
+    background-color: rgb(var(--brand-primary));
+    filter: brightness(0.92);
+}
+
+/* Fondos sólidos → color secundario. */
+.student-campus .main-content [class~='bg-purple-500'],
+.student-campus .main-content [class~='bg-purple-600'],
+.student-campus .main-content [class~='bg-violet-500'] {
+    background-color: rgb(var(--brand-secondary));
+}
+
+.student-campus .main-content [class~='hover:bg-purple-600']:hover,
+.student-campus .main-content [class~='group'] [class~='group-hover:bg-purple-600'] {
+    background-color: rgb(var(--brand-secondary));
+    filter: brightness(0.92);
+}
+
+/* Fondos suaves (etiquetas, pestañas, avisos). */
+.student-campus .main-content [class~='bg-blue-50'],
+.student-campus .main-content [class~='bg-blue-100'],
+.student-campus .main-content [class~='bg-indigo-50'],
+.student-campus .main-content [class~='bg-indigo-100'] {
+    background-color: rgb(var(--brand-primary-light));
+}
+
+.student-campus .main-content [class~='hover:bg-blue-50']:hover,
+.student-campus .main-content [class~='hover:bg-blue-100']:hover,
+.student-campus .main-content [class~='hover:bg-gray-100']:hover {
+    background-color: rgb(var(--brand-primary-light));
+}
+
+.student-campus .main-content [class~='bg-purple-50'],
+.student-campus .main-content [class~='bg-purple-100'],
+.student-campus .main-content [class~='bg-violet-50'] {
+    background-color: rgb(var(--brand-secondary-light));
+}
+
+/* Fondos oscuros de las etiquetas. */
+.student-campus .main-content [class~='bg-blue-900'],
+.student-campus .main-content [class~='bg-indigo-900'],
+.student-campus .main-content [class~='bg-purple-900'] {
+    background-color: rgb(var(--brand-primary));
+}
+
+/* Textos de acento. */
+.student-campus .main-content [class~='text-blue-500'],
+.student-campus .main-content [class~='text-blue-600'],
+.student-campus .main-content [class~='text-blue-700'],
+.student-campus .main-content [class~='text-blue-800'],
+.student-campus .main-content [class~='text-indigo-600'],
+.student-campus .main-content [class~='group'] [class~='group-hover:text-blue-600'],
+.student-campus .main-content [class~='group'] [class~='group-hover:text-blue-400'] {
+    color: rgb(var(--brand-primary));
+}
+
+.student-campus .main-content [class~='text-blue-300'],
+.student-campus .main-content [class~='text-blue-400'],
+.student-campus .main-content [class~='dark:text-blue-400'] {
+    color: rgb(var(--brand-button-text));
+}
+
+.student-campus .main-content [class~='text-purple-500'],
+.student-campus .main-content [class~='text-purple-600'],
+.student-campus .main-content [class~='text-purple-700'],
+.student-campus .main-content [class~='text-purple-900'],
+.student-campus .main-content [class~='group'] [class~='group-hover:text-purple-600'],
+.student-campus .main-content [class~='group'] [class~='group-hover:text-purple-400'] {
+    color: rgb(var(--brand-secondary));
+}
+
+/* Bordes de acento. */
+.student-campus .main-content [class~='border-blue-500'],
+.student-campus .main-content [class~='border-indigo-200'],
+.student-campus .main-content [class~='border-indigo-700'] {
+    border-color: rgb(var(--brand-primary));
+}
+
+.student-campus .main-content [class~='border-blue-100'],
+.student-campus .main-content [class~='border-blue-200'],
+.student-campus .main-content [class~='border-purple-100'],
+.student-campus .main-content [class~='border-purple-200'] {
+    border-color: rgb(var(--brand-border));
+}
+
+/* Degradados de acento. */
+.student-campus .main-content [class~='from-blue-500'],
+.student-campus .main-content [class~='from-blue-600'] {
+    --tw-gradient-from: rgb(var(--brand-primary)) var(--tw-gradient-from-position);
+    --tw-gradient-to: rgb(var(--brand-primary) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+.student-campus .main-content [class~='to-indigo-500'],
+.student-campus .main-content [class~='to-blue-700'] {
+    --tw-gradient-to: rgb(var(--brand-primary)) var(--tw-gradient-to-position);
+}
+
+.student-campus .main-content [class~='from-purple-500'],
+.student-campus .main-content [class~='from-purple-600'] {
+    --tw-gradient-from: rgb(var(--brand-secondary)) var(--tw-gradient-from-position);
+    --tw-gradient-to: rgb(var(--brand-secondary) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+.student-campus .main-content [class~='to-purple-600'] {
+    --tw-gradient-to: rgb(var(--brand-secondary)) var(--tw-gradient-to-position);
+}
+
+/* --------------------------------------------------------------------------
+ * Campos y pestañas del campus
+ * ------------------------------------------------------------------------ */
+
+.student-campus .main-content [class~='bg-slate-200/50'],
+.student-campus .main-content [class~='dark:bg-slate-800/50'] {
+    background-color: rgb(var(--brand-bg));
+    border-color: rgb(var(--brand-border));
+}

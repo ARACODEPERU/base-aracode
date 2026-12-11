@@ -339,7 +339,10 @@
 <template>
     <div :class="{ 'dark text-white-dark': store.semidark }">
         <nav class="sidebar fixed min-h-screen h-full top-0 bottom-0 w-[300px] shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] z-50 transition-all duration-300">
-            <div class="bg-white dark:bg-[#0e1726] h-full">
+            <div
+                class="bg-white dark:bg-[#0e1726] h-full"
+                :style="{ backgroundColor: 'rgb(var(--brand-sidebar-bg))' }"
+            >
                 <div class="flex justify-between items-center px-4 py-3">
                     <Link :href="route('dashboard')" class="main-logo flex items-center shrink-0">
                         <template v-if="store.theme === 'light' || store.theme === 'system'">
@@ -368,14 +371,34 @@
                     class="h-[calc(100vh-80px-60px)] relative"
                 >
                     <ul class="relative font-semibold space-y-0.5 p-4 py-0">
-                        <div v-show="store.menu != 'collapsible-vertical'" class="mb-6 p-4 mt-6 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700">
+                        <div
+                            v-show="store.menu != 'collapsible-vertical'"
+                            class="mb-6 p-4 mt-6 rounded-xl border"
+                            :style="{
+                                backgroundColor: 'rgb(var(--brand-primary-light))',
+                                borderColor: 'rgb(var(--brand-primary) / 0.35)',
+                            }"
+                        >
                             <div class="flex items-center space-x-3 justify-between">
-                                <div class="w-12 h-12 rounded-full bg-indigo-500 dark:bg-indigo-600 flex items-center justify-center">
-                                    <i class="ri-user-3-line text-white text-xl"></i>
+                                <div
+                                    class="w-12 h-12 rounded-full flex items-center justify-center"
+                                    :style="{ backgroundColor: 'rgb(var(--brand-primary))' }"
+                                >
+                                    <i
+                                        class="ri-user-3-line text-xl"
+                                        :style="{ color: 'rgb(var(--brand-button-text))' }"
+                                    ></i>
                                 </div>
                                 <div class="ltr:ml-1.5 rtl:mr-1.5 align-middle lg:inline">
-                                    <h3 class="font-semibold text-gray-900 dark:text-white">¡Hola, {{ page.props.auth.user.name }}!</h3>
-                                    <p class="text-sm text-gray-600 dark:text-gray-300">Bienvenido a tu plataforma</p>
+                                    <h3
+                                        class="font-semibold"
+                                        :style="{ color: 'rgb(var(--brand-heading))' }"
+                                    >
+                                        ¡Hola, {{ page.props.auth.user.name }}!
+                                    </h3>
+                                    <p class="text-sm" :style="{ color: 'rgb(var(--brand-muted))' }">
+                                        Bienvenido a tu plataforma
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -400,18 +423,25 @@
                                     class="nav-link group px-4 py-3 text-sm font-medium rounded-xl transition-all duration-200"
                                     :class="[
                                         activeSection === menuItem.id
-                                            ? getColorClasses(menuItem.color, 'bg') + ' text-white shadow-lg'
+                                            ? 'shadow-lg'
                                             : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
                                     ]"
+                                    :style="
+                                        activeSection === menuItem.id
+                                            ? {
+                                                  backgroundColor:
+                                                      'rgb(var(--brand-sidebar-active-bg))',
+                                                  color: 'rgb(var(--brand-sidebar-active-text))',
+                                              }
+                                            : null
+                                    "
                                 >
                                     <div class="flex items-center justify-between gap-2">
                                         <i
                                             :class="[
                                                 menuItem.icon,
                                                 'text-xl',
-                                                activeSection === menuItem.id
-                                                    ? 'text-white'
-                                                    : getColorClasses(menuItem.color, 'text')
+                                                activeSection === menuItem.id ? '' : 'opacity-70'
                                             ]"
                                         ></i>
                                         <span class="ltr:pl-3 rtl:pr-3 font-medium">{{ menuItem.title }}</span>
@@ -492,7 +522,13 @@
                 </perfect-scrollbar>
 
                 <!-- Footer fijo del sidebar - fuera del perfect-scrollbar -->
-                <div class="absolute bottom-0 left-0 right-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0e1726]">
+                <div
+                    class="absolute bottom-0 left-0 right-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0e1726]"
+                    :style="{
+                        backgroundColor: 'rgb(var(--brand-sidebar-bg))',
+                        borderColor: 'rgb(var(--brand-border))',
+                    }"
+                >
                     <div class="px-4 py-3">
                         <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                             <span>Plataforma Educativa</span>

@@ -190,7 +190,7 @@
     <Head :title="title" />
     <div
         class="main-section antialiased relative font-nunito text-sm font-normal"
-        :class="[store.sidebar ? 'toggle-sidebar' : '', store.menu, store.layout, store.rtlClass, sportsTheme ? 'theme-torneos' : '']"
+        :class="[store.sidebar ? 'toggle-sidebar' : '', store.menu, store.layout, store.rtlClass, sportsTheme ? 'theme-torneos' : '', modoAlumno ? 'student-campus' : '']"
         :style="marcaEstilo"
     >
         <!--  BEGIN MAIN CONTAINER  -->

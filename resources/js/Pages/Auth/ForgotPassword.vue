@@ -4,7 +4,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Head, useForm, usePage, Link } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import IconMail from '@/Components/vristo/icon/icon-mail.vue';
 import { useAppStore } from '@/stores/index';
 
@@ -48,16 +48,17 @@ const store = useAppStore();
                     class="relative flex w-full max-w-[1502px] flex-col justify-between overflow-hidden rounded-md bg-white/60 backdrop-blur-lg dark:bg-black/50 lg:min-h-[758px] lg:flex-row lg:gap-10 xl:gap-0"
                 >
                     <div
-                        class="relative hidden w-full items-center justify-center bg-[linear-gradient(225deg,rgba(239,18,98,1)_0%,rgba(67,97,238,1)_100%)] p-5 lg:inline-flex lg:max-w-[835px] xl:-ms-28 ltr:xl:skew-x-[14deg] rtl:xl:skew-x-[-14deg]"
+                        class="auth-brand relative hidden w-full items-center justify-center p-5 lg:inline-flex lg:max-w-[835px] xl:-ms-28 ltr:xl:skew-x-[14deg] rtl:xl:skew-x-[-14deg]"
                     >
                         <div
                             class="absolute inset-y-0 w-8 from-primary/10 via-transparent to-transparent ltr:-right-10 ltr:bg-gradient-to-r rtl:-left-10 rtl:bg-gradient-to-l xl:w-16 ltr:xl:-right-20 rtl:xl:-left-20"
                         ></div>
                         <div class="ltr:xl:-skew-x-[14deg] rtl:xl:skew-x-[14deg]">
-                            <Link :href="route('index_main')" class="w-48 block lg:w-72 ms-10">
+                            <!-- Ancla normal: el home es una pagina Blade, no una pagina Inertia. -->
+                            <a :href="route('index_main')" class="w-48 block lg:w-72 ms-10">
                                 <img v-if="company.logo_negative == '/img/logo176x32_negativo.png'" :src="company.logo_negative" alt="Logo" class="w-full" />
                                 <img v-else :src="`${baseUrl}storage/${company.logo_negative}`" alt="Logo" class="w-full" />
-                            </Link>
+                            </a>
                             <div class="mt-24 hidden w-full max-w-[430px] lg:block">
                                 <img :src="`${baseUrl}/themes/vristo/images/auth/reset-password.svg`" alt="Cover Image" class="w-full" />
                             </div>
@@ -65,7 +66,7 @@ const store = useAppStore();
                     </div>
                     <div class="relative flex w-full flex-col items-center justify-center gap-6 px-4 pb-16 pt-6 sm:px-6 lg:max-w-[667px]">
                         <div class="flex w-full max-w-[440px] items-center gap-2 lg:absolute lg:end-6 lg:top-6 lg:max-w-full">
-                            <Link :href="route('index_main')" class="w-8 block lg:hidden">
+                            <a :href="route('index_main')" class="w-8 block lg:hidden">
                                 <template v-if="store.theme === 'light'">
                                     <img v-if="company.isotipo == '/img/isotipo.png'" :src="`${baseUrl}/img/isotipo.png`" alt="Logo" class="mx-auto w-10" />
                                     <img v-else :src="`${baseUrl}storage/${company.isotipo}`" alt="Logo" class="mx-auto w-10" />
@@ -74,7 +75,7 @@ const store = useAppStore();
                                     <img v-if="company.isotipo == '/img/isotipo_negativo.png'" :src="`${baseUrl}/img/isotipo_negativo.png`" alt="Logo" class="mx-auto w-10" />
                                     <img v-else :src="`${baseUrl}storage/${company.isotipo_negative}`" alt="Logo" class="mx-auto w-10" />
                                 </template>
-                            </Link>
+                            </a>
                             <div class="dropdown ms-auto w-max">
                                 <!-- <Popper :placement="'bottom-start'" offsetDistance="8">
                                     <button
@@ -134,7 +135,7 @@ const store = useAppStore();
                                     </div>
                                     <InputError class="mt-2" :message="form.errors.email" />
                                 </div>
-                                <button :class="{ 'opacity-25': form.processing }" :disabled="form.processing" type="submit" class="btn btn-gradient !mt-6 w-full border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)]">
+                                <button :class="{ 'opacity-25': form.processing }" :disabled="form.processing" type="submit" class="auth-submit !mt-6 w-full border-0 uppercase">
                                     Solicitar enlace para restablecer de contraseña
                                 </button>
                                 <div v-if="status" class="mt-4 font-medium text-sm text-green-600 dark:text-green-400">
@@ -149,3 +150,37 @@ const store = useAppStore();
         </div>
     </GuestLayout>
 </template>
+
+<style scoped>
+/* Misma paleta roja que la vista de inicio de sesión. */
+.auth-brand {
+    background: #c7121b;
+    background: linear-gradient(225deg, #d01622 0%, #c7121b 55%, #a30f16 100%);
+}
+
+.auth-submit {
+    height: 50px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: #c7121b;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -10px rgba(199, 18, 27, 0.55);
+    transition: background 0.15s;
+}
+.auth-submit:hover { background: #a30f16; }
+.auth-submit:focus-visible { outline: 3px solid rgba(199, 18, 27, 0.35); outline-offset: 2px; }
+.auth-submit:disabled { cursor: default; }
+
+.form-input:focus {
+    border-color: #c7121b;
+    box-shadow: 0 0 0 3px rgba(199, 18, 27, 0.16);
+}
+
+label { color: #1d1d1b; }
+:global(.dark) label { color: #f6f7fb; }
+</style>

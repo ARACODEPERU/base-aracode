@@ -1,380 +1,222 @@
 <script setup>
-    import { computed, ref } from 'vue';
-    import { useAppStore } from '@/stores/index';
-    import AuthLayout from '@/Layouts/Vristo/AuthLayout.vue';
-    import IconMail from '@/Components/vristo/icon/icon-mail.vue';
-    import IconLockDots from '@/Components/vristo/icon/icon-lock-dots.vue';
-    import IconInstagram from '@/Components/vristo/icon/icon-instagram.vue';
-    import IconFacebookCircle from '@/Components/vristo/icon/icon-facebook-circle.vue';
-    import IconTwitter from '@/Components/vristo/icon/icon-twitter.vue';
-    import IconYoutube from '@/Components/vristo/icon/icon-youtube.vue';
-    import IconSun from '@/Components/vristo/icon/icon-sun.vue';
-    import IconMoon from '@/Components/vristo/icon/icon-moon.vue';
-    import { Link, useForm, Head, usePage } from '@inertiajs/vue3';
-    import Checkbox from '@/Components/vristo/inputs/Checkbox.vue';
-    import InputError from '@/Components/InputError.vue';
-    import SpinnerLoading from '@/Components/SpinnerLoading.vue';
-    import { useAracodeLoginAnimations } from '@/composables/useAracodeLoginAnimations';
-    import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-    import {
-        faBriefcase,
-        faPuzzlePiece,
-        faGraduationCap,
-        faCalendarDays,
-        faChurch,
-        faBook,
-        faCoins,
-        faShieldHalved,
-        faPlug,
-        faCube,
-        faChartLine,
-        faCloud,
-        faLock,
-        faUsers,
-        faBolt,
-    } from '@fortawesome/free-solid-svg-icons';
+import { computed, ref } from "vue";
+import { useAppStore } from "@/stores/index";
+import AuthLayout from "@/Layouts/Vristo/AuthLayout.vue";
+import { Link, router, useForm, Head, usePage } from "@inertiajs/vue3";
+import Checkbox from "@/Components/vristo/inputs/Checkbox.vue";
+import InputError from "@/Components/InputError.vue";
 
-    const props = defineProps({
-        activeModules: {
-            type: Array,
-            default: () => [],
-        },
-        socialNetworks: {
-            type: Array,
-            default: () => [],
-        },
-        status: String,
+const store = useAppStore();
+const company = usePage().props.company;
+const socialNetworks = usePage().props.socialNetworks;
+
+const baseUrl = assetUrl;
+const showPassword = ref(false);
+
+const isDark = computed(() => store.theme === "dark");
+
+const form = useForm({
+    email: "",
+    password: "",
+    remember: false,
+});
+
+const submit = () => {
+    form.post(route("login"), {
+        onFinish: () => form.reset("password"),
     });
-
-    const store = useAppStore();
-    const page = usePage();
-    const company = page.props.company;
-    const loginRoot = ref(null);
-    // Alerta enviada por el servidor (por ejemplo: cuenta ya registrada al crear la cuenta).
-    const flashError = computed(() => page.props.flash?.error || '');
-
-    useAracodeLoginAnimations(loginRoot);
-
-    const toggleTheme = (checked) => {
-        store.toggleTheme(checked ? 'dark' : 'light');
-    };
-
-    const baseUrl = assetUrl;
-
-    const benefits = [
-        {
-            icon: faChartLine,
-            title: 'Gestión integral',
-            text: 'Centraliza ventas, academico, eventos y más en una sola plataforma.',
-        },
-        {
-            icon: faCloud,
-            title: 'Facturación electrónica',
-            text: 'Emisión de comprobantes SUNAT con trazabilidad y reportes.',
-        },
-        {
-            icon: faLock,
-            title: 'Seguridad por roles',
-            text: 'Accesos controlados con permisos granulares por usuario.',
-        },
-        {
-            icon: faUsers,
-            title: 'Multi-módulo',
-            text: 'Activa solo lo que tu empresa necesita, sin complejidad extra.',
-        },
-    ];
-
-    const moduleIconMap = {
-        faBriefcase,
-        faPuzzlePiece,
-        faGraduationCap,
-        faCalendarDays,
-        faChurch,
-        faBook,
-        faCoins,
-        faShieldHalved,
-        faPlug,
-        faCube,
-    };
-
-    const resolveModuleIcon = (module) => {
-        if (module?.icon && moduleIconMap[module.icon]) {
-            return moduleIconMap[module.icon];
-        }
-
-        const desc = (module?.description || '').toLowerCase();
-
-        if (desc.includes('academ')) return faGraduationCap;
-        if (desc.includes('evento')) return faCalendarDays;
-        if (desc.includes('iglesia') || desc.includes('comunidad')) return faChurch;
-        if (desc.includes('biblio')) return faBook;
-        if (desc.includes('cobrar') || desc.includes('cobran')) return faCoins;
-        if (desc.includes('seguridad') || desc.includes('configur')) return faShieldHalved;
-        if (desc.includes('integr')) return faPlug;
-        if (desc.includes('comercial')) return faBriefcase;
-
-        return faCube;
-    };
-
-    const defaultCompanyAssets = {
-        logo: '/img/logo176x32.png',
-        logo_dark: '/img/logo176x32Dark.jpeg',
-        logo_negative: '/img/logo176x32_negativo.png',
-    };
-
-    const resolveCompanyAsset = (path, fallbackPath = null) => {
-        const resolvedPath = path || fallbackPath;
-
-        if (!resolvedPath) {
-            return null;
-        }
-
-        if (resolvedPath.startsWith('http://') || resolvedPath.startsWith('https://')) {
-            return resolvedPath;
-        }
-
-        if (resolvedPath.startsWith('/img/')) {
-            return `${baseUrl}${resolvedPath.replace(/^\//, '')}`;
-        }
-
-        if (resolvedPath.startsWith('/')) {
-            return `${baseUrl}${resolvedPath.replace(/^\//, '')}`;
-        }
-
-        return `${baseUrl}storage/${resolvedPath}`;
-    };
-
-    const companyLogoUrl = computed(() => {
-        // En oscuro va el LOGO NEGATIVO: sobre el navy del panel se lee, y al
-        // ser un PNG con transparencia no arrastra el recuadro blanco que traía
-        // `logo_dark` —el archivo que se sube suele ser un JPG con fondo claro—.
-        // Se prefiere el negativo de la empresa y, si no lo tiene, su logo para
-        // fondo oscuro; el nombre de la propiedad iba escrito con un error
-        // (`logo_degative`), así que la empresa nunca llegaba a aportarlo.
-        if (store.isDarkMode) {
-            return (
-                resolveCompanyAsset(company?.logo_negative)
-                || resolveCompanyAsset(company?.logo_dark)
-                || resolveCompanyAsset(company?.isotipo_dark)
-                || resolveCompanyAsset(null, defaultCompanyAssets.logo_negative)
-                || `${baseUrl}themes/vristo/images/auth/logo-white.svg`
-            );
-        }
-
-        return (
-            resolveCompanyAsset(company?.logo, defaultCompanyAssets.logo)
-            || resolveCompanyAsset(company?.logo_document, defaultCompanyAssets.logo)
-            || `${baseUrl}themes/vristo/images/logo.svg`
-        );
-    });
-
-    const companyLogoWrapClass = computed(() => (
-        store.isDarkMode ? 'aracode-login__logo-wrap aracode-login__logo-wrap--dark' : 'aracode-login__logo-wrap aracode-login__logo-wrap--light'
-    ));
-
-    const companyName = computed(() => company?.tradename || company?.business_name || company?.name || 'ARACODE');
-
-    const redirectTo = computed(() => {
-        const queryString = page.url?.split('?')[1] ?? '';
-        const params = new URLSearchParams(queryString);
-
-        return params.get('redirect_to') ?? '';
-    });
-
-    const form = useForm({
-        email: '',
-        password: '',
-        remember: false,
-        redirect_to: redirectTo.value,
-    });
-
-    const submit = () => {
-        form.post(route('login'), {
-            onFinish: () => {
-                form.reset('password');
-            },
-        });
-    };
+};
 </script>
 
 <template>
     <AuthLayout>
         <Head title="Acceso" />
 
-        <div
-            ref="loginRoot"
-            class="aracode-login"
-            :class="store.isDarkMode ? 'aracode-login--dark' : 'aracode-login--light'"
-        >
-            <div class="aracode-login__bg" data-login-bg aria-hidden="true">
-                <div class="aracode-login__grid" />
-            </div>
+        <div class="login-page" :class="{ 'is-dark': isDark }">
+            <div class="login-split">
+                <!-- Panel rojo: marca y beneficios -->
+                <aside class="login-brand">
+                    <!-- Ancla normal: el home es una pagina Blade, no una pagina Inertia. -->
+                    <a :href="route('index_main')" class="login-brand-link" aria-label="Ir al inicio">
+                        <!-- Mismo logo blanco que el encabezado del sitio público. -->
+                        <img
+                            :src="`${baseUrl}themes/webpage/images/Logo_cpa_blanco.png`"
+                            alt="Logo"
+                            class="login-brand-logo"
+                        />
+                    </a>
 
-            <div class="aracode-login__shell">
-                <!-- Panel informativo -->
-                <section class="aracode-login__info" data-login-enter>
-                    <div class="aracode-login__brand">
-                        <div :class="companyLogoWrapClass">
-                            <img
-                                :src="companyLogoUrl"
-                                :alt="companyName"
-                                class="aracode-login__logo"
-                            />
-                        </div>
-                        <p class="aracode-login__badge">
-                            <FontAwesomeIcon :icon="faBolt" class="mr-1" />
-                            Plataforma empresarial ARACODE
-                        </p>
-                        <h1 class="aracode-login__title">
-                            Bienvenido a <span>{{ companyName }}</span>
-                        </h1>
-                        <p class="aracode-login__subtitle">
-                            Accede a tu ecosistema digital: operaciones, reportes y módulos activos en un solo lugar.
-                        </p>
-                    </div>
-
-                    <ul class="aracode-login__benefits">
-                        <li
-                            v-for="(benefit, index) in benefits"
-                            :key="benefit.title"
-                            class="aracode-login__benefit"
-                            data-login-enter
-                            :style="{ animationDelay: `${index * 80}ms` }"
-                        >
-                            <span class="aracode-login__benefit-icon">
-                                <FontAwesomeIcon :icon="benefit.icon" />
-                            </span>
-                            <div>
-                                <strong>{{ benefit.title }}</strong>
-                                <p>{{ benefit.text }}</p>
-                            </div>
-                        </li>
-                    </ul>
-
-                    <div v-if="activeModules.length" class="aracode-login__modules" data-login-enter>
-                        <h2 class="aracode-login__modules-title">Módulos activos en tu empresa</h2>
-                        <ul class="aracode-login__modules-grid">
-                            <li
-                                v-for="module in activeModules"
-                                :key="module.identifier"
-                                class="aracode-login__module-card"
-                                data-login-module
-                            >
-                                <span class="aracode-login__module-icon">
-                                    <FontAwesomeIcon :icon="resolveModuleIcon(module)" />
+                    <div class="login-brand-body">
+                        <h2>Tu formación contable, con respaldo oficial.</h2>
+                        <ul class="login-benefits">
+                            <li>
+                                <span class="login-benefit-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="12" cy="9" r="6" />
+                                        <path d="M9 14.5 8 22l4-2 4 2-1-7.5" />
+                                    </svg>
                                 </span>
-                                <div class="aracode-login__module-text">
-                                    <strong>{{ module.description }}</strong>
-                                    <small>{{ module.identifier }}</small>
+                                <div>
+                                    <strong>Certificados oficiales</strong>
+                                    <span>Descarga y comparte tus certificados al terminar cada curso.</span>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="login-benefit-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+                                        <path d="M8 7h8M8 11h6" />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong>Cursos a tu ritmo</strong>
+                                    <span>Continúa donde lo dejaste desde cualquier dispositivo.</span>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="login-benefit-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="7" />
+                                        <path d="M20 20l-4-4" />
+                                        <path d="M8.5 11l1.8 1.8 3.2-3.6" />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong>Validación de certificados</strong>
+                                    <span>Comprueba la autenticidad de un certificado con el DNI del alumno.</span>
                                 </div>
                             </li>
                         </ul>
                     </div>
-                </section>
 
-                <!-- Panel formulario -->
-                <section class="aracode-login__form-panel" data-login-enter>
-                    <div class="aracode-login__form-top">
-                        <p class="aracode-login__form-label">Acceso seguro</p>
-                        <div class="aracode-login__theme-toggle">
-                            <IconSun class="w-4 h-4 text-amber-400" />
-                            <label class="aracode-login__switch">
-                                <input
-                                    type="checkbox"
-                                    class="sr-only"
-                                    :checked="store.isDarkMode"
-                                    @change="toggleTheme($event.target.checked)"
-                                />
-                                <span class="aracode-login__switch-track" />
+                </aside>
+
+                <!-- Formulario -->
+                <section class="login-form-side">
+                    <a :href="route('index_main')" class="login-back">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M15 18l-6-6 6-6" />
+                        </svg>
+                        Volver al inicio
+                    </a>
+
+                    <div class="login-form-wrap">
+                        <h1>Iniciar sesión</h1>
+                        <p class="login-sub">
+                            Ingrese su correo electrónico y contraseña para entrar.
+                        </p>
+
+                        <form novalidate @submit.prevent="submit">
+                            <div class="login-field" :class="{ 'has-error': form.errors.email }">
+                                <label for="Email">Correo electrónico</label>
+                                <div class="login-input">
+                                    <svg class="login-lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="5" width="18" height="14" rx="3" />
+                                        <path d="M4 7l8 5 8-5" />
+                                    </svg>
+                                    <input
+                                        id="Email"
+                                        v-model="form.email"
+                                        type="email"
+                                        inputmode="email"
+                                        autocomplete="email"
+                                        placeholder="nombre@correo.com"
+                                        tabindex="1"
+                                        :aria-invalid="form.errors.email ? 'true' : 'false'"
+                                        @input="(e) => (form.email = e.target.value.trim())"
+                                    />
+                                </div>
+                                <InputError class="login-error" :message="form.errors.email" />
+                            </div>
+
+                            <div class="login-field" :class="{ 'has-error': form.errors.password }">
+                                <div class="login-label-row">
+                                    <label for="Password">Contraseña</label>
+                                    <Link :href="route('password.request')">¿Has olvidado tu contraseña?</Link>
+                                </div>
+                                <div class="login-input">
+                                    <svg class="login-lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="4" y="10" width="16" height="10" rx="3" />
+                                        <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+                                    </svg>
+                                    <input
+                                        id="Password"
+                                        v-model="form.password"
+                                        :type="showPassword ? 'text' : 'password'"
+                                        autocomplete="current-password"
+                                        placeholder="Ingrese su contraseña"
+                                        tabindex="2"
+                                        :aria-invalid="form.errors.password ? 'true' : 'false'"
+                                        @input="(e) => (form.password = e.target.value.trim())"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="login-eye"
+                                        :aria-label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                        :aria-pressed="showPassword ? 'true' : 'false'"
+                                        @click="showPassword = !showPassword"
+                                    >
+                                        <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3 3l18 18" />
+                                            <path d="M10.6 6.1A10.9 10.9 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9" />
+                                            <path d="M6.2 7.3A16.6 16.6 0 0 0 2 12s3.6 6.5 10 6.5c1.4 0 2.7-.3 3.9-.8" />
+                                            <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <InputError class="login-error" :message="form.errors.password" />
+                            </div>
+
+                            <label class="login-remember">
+                                <Checkbox v-model:checked="form.remember" />
+                                Acuérdate de mí
                             </label>
-                            <IconMoon class="w-4 h-4 text-indigo-300" />
-                        </div>
-                    </div>
 
-                    <h2 class="aracode-login__form-title">Iniciar sesión</h2>
-                    <p class="aracode-login__form-desc">Ingresa tus credenciales corporativas</p>
+                            <button class="login-submit" type="submit" :disabled="form.processing">
+                                Iniciar sesión
+                            </button>
+                        </form>
 
-                    <div v-if="status" class="aracode-login__status">{{ status }}</div>
-                    <div v-if="flashError" role="alert" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-                        {{ flashError }}
-                    </div>
-
-                    <form class="aracode-login__form" @submit.prevent="submit" novalidate>
-                        <div class="aracode-login__field">
-                            <label for="Email">Correo electrónico</label>
-                            <div class="aracode-login__input-wrap">
-                                <IconMail class="aracode-login__input-icon" />
-                                <input
-                                    id="Email"
-                                    v-model="form.email"
-                                    type="email"
-                                    placeholder="tu@empresa.com"
-                                    autocomplete="username"
-                                    @input="(e) => form.email = e.target.value.trim()"
-                                />
-                            </div>
-                            <InputError :message="form.errors.email" />
-                        </div>
-
-                        <div class="aracode-login__field">
-                            <div class="aracode-login__field-head">
-                                <label for="Password">Contraseña</label>
-                                <Link :href="route('password.request')" class="aracode-login__link">
-                                    ¿Olvidaste tu contraseña?
-                                </Link>
-                            </div>
-                            <div class="aracode-login__input-wrap">
-                                <IconLockDots class="aracode-login__input-icon" />
-                                <input
-                                    id="Password"
-                                    v-model="form.password"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    autocomplete="current-password"
-                                    @input="(e) => form.password = e.target.value.trim()"
-                                />
-                            </div>
-                            <InputError :message="form.errors.password" />
-                        </div>
-
-                        <label class="aracode-login__remember">
-                            <Checkbox v-model:checked="form.remember" />
-                            <span>Recordarme en este equipo</span>
-                        </label>
-
-                        <button type="submit" class="aracode-login__submit" :disabled="form.processing">
-                            <span v-if="form.processing" class="aracode-login__submit-loading">
-                                <SpinnerLoading :display="true" class="aracode-login__submit-spinner" />
-                                <span>Iniciando...</span>
-                            </span>
-                            <span v-else>Entrar al sistema</span>
-                        </button>
-                    </form>
-
-                    <div v-if="socialNetworks?.length" class="aracode-login__social">
-                        <p>Síguenos</p>
-                        <ul>
-                            <li v-for="network in socialNetworks" :key="network.id">
+                        <template v-if="socialNetworks && socialNetworks.length">
+                            <div class="login-divider">o continúa con</div>
+                            <div class="login-social">
                                 <a
-                                    v-if="network.route"
+                                    v-for="network in socialNetworks"
+                                    :key="network.id"
+                                    v-show="network.route"
                                     :href="network.route"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
                                     :aria-label="network.id"
+                                    target="_blank"
+                                    rel="noopener"
                                 >
-                                    <IconInstagram v-if="network.id === 'instagram'" class="h-4 w-4" />
-                                    <IconFacebookCircle v-else-if="network.id === 'facebook'" class="h-4 w-4" />
-                                    <IconTwitter v-else-if="network.id === 'x-twiter'" class="h-4 w-4" :fill="true" />
-                                    <IconYoutube v-else-if="network.id === 'youtube'" class="h-4 w-4" />
-                                    <span v-else class="text-xs font-bold">{{ network.id.substring(0, 2).toUpperCase() }}</span>
+                                    <svg v-if="network.id === 'facebook'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.2-1.5 1.6-1.5h1.6V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.3H7.6V14h2.7v8z" /></svg>
+                                    <svg v-else-if="network.id === 'instagram'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" /></svg>
+                                    <svg v-else-if="network.id === 'x-twiter'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 3h3l-6.6 7.6L21.6 21h-5.8l-4.1-5.4L6.8 21H3.8l7-8L2.6 3h5.9l3.8 5 .2.3zM16.3 19.2h1.6L7.7 4.7H6z" /></svg>
+                                    <svg v-else-if="network.id === 'youtube'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a3 3 0 0 0-2.1-2.1C17.8 4.6 12 4.6 12 4.6s-5.8 0-7.5.5A3 3 0 0 0 2.4 7.2C2 8.9 2 12 2 12s0 3.1.4 4.8a3 3 0 0 0 2.1 2.1c1.7.5 7.5.5 7.5.5s5.8 0 7.5-.5a3 3 0 0 0 2.1-2.1C22 15.1 22 12 22 12s0-3.1-.4-4.8zM10 15.2V8.8l5.5 3.2z" /></svg>
+                                    <svg v-else-if="network.id === 'linkedin'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.9 3.5a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2zM3.2 9.4h3.4V21H3.2zM9.4 9.4h3.3v1.6h.1c.5-.9 1.7-1.9 3.5-1.9 3 0 3.7 1.9 3.7 4.5V21h-3.4v-6.3c0-1.5-.5-2.5-1.8-2.5s-2 .9-2 2.4V21H9.4z" /></svg>
+                                    <svg v-else-if="network.id === 'tiktok'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 2h-2.9v12.2a2.4 2.4 0 1 1-2-2.4V8.9a5.4 5.4 0 1 0 4.9 5.4V8.7a6 6 0 0 0 3.4 1.1V6.9a3.4 3.4 0 0 1-3.4-3.4z" /></svg>
+                                    <span v-else>{{ network.id }}</span>
                                 </a>
-                            </li>
-                        </ul>
-                    </div>
+                            </div>
+                        </template>
 
-                    <p class="aracode-login__footer">
-                        © {{ new Date().getFullYear() }} {{ companyName }} · ARACODE
-                    </p>
+                        <p class="login-register">
+                            ¿No tienes cuenta?
+                            <Link :href="route('register')">Regístrate</Link>
+                        </p>
+
+                        <p class="login-credit">
+                            © {{ new Date().getFullYear() }} CPA Academy. GLOBAL CPA BUSINESS SCHOOL S.A.C. ·
+                            RUC 20613668323 · Desarrollado por
+                            <a href="https://aracodeperu.com/" target="_blank" rel="noopener">
+                                ARACODE SMART SOLUTIONS
+                            </a>
+                        </p>
+                    </div>
                 </section>
             </div>
         </div>
@@ -382,519 +224,247 @@
 </template>
 
 <style scoped>
-.aracode-login {
-    --login-accent: #06b6d4;
-    --login-accent-2: #6366f1;
-    --login-glow: rgba(6, 182, 212, 0.35);
-    --login-surface: rgba(255, 255, 255, 0.72);
-    --login-border: rgba(148, 163, 184, 0.35);
-    --login-text: #0f172a;
-    --login-muted: #64748b;
-
-    position: relative;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
-    overflow: hidden;
-    color: var(--login-text);
-    background: linear-gradient(135deg, #ecfeff 0%, #e0e7ff 45%, #f0f9ff 100%);
+.login-page {
+    --red: #c7121b;
+    --red-hover: #a30f16;
+    --ink: #1d1d1b;
+    --ink-soft: #6b7280;
+    --surface: #ffffff;
+    --line: #e5e7eb;
+    --field: #ffffff;
+    --bg-soft: #f7f8f9;
+    color: var(--ink);
+    background: var(--surface);
 }
 
-.aracode-login--dark {
-    --login-accent: #22d3ee;
-    --login-accent-2: #818cf8;
-    --login-glow: rgba(34, 211, 238, 0.28);
-    --login-surface: rgba(15, 23, 42, 0.78);
-    --login-border: rgba(148, 163, 184, 0.18);
-    --login-text: #f8fafc;
-    --login-muted: #94a3b8;
-
-    background: linear-gradient(135deg, #020617 0%, #0f172a 40%, #1e1b4b 100%);
+.login-page.is-dark {
+    --ink: #f6f7fb;
+    --ink-soft: #9ca3af;
+    --surface: #1f2937;
+    --line: #374151;
+    --field: #111827;
+    --bg-soft: #111827;
 }
 
-.aracode-login__bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-}
-
-.aracode-login__grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-        linear-gradient(rgba(99, 102, 241, 0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(99, 102, 241, 0.08) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(circle at center, black 30%, transparent 85%);
-}
-
-.aracode-login--dark .aracode-login__grid {
-    background-image:
-        linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
-}
-
-.aracode-login__shell {
-    position: relative;
-    z-index: 1;
-    width: min(1120px, 100%);
+.login-split {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
 }
 
-@media (min-width: 1024px) {
-    .aracode-login__shell {
-        grid-template-columns: 1.15fr 0.85fr;
-        gap: 1.5rem;
-    }
-}
-
-.aracode-login__info,
-.aracode-login__form-panel {
-    border: 1px solid var(--login-border);
-    border-radius: 1.5rem;
-    backdrop-filter: blur(18px);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
-}
-
-.aracode-login__info {
-    background: var(--login-surface);
-    padding: 1.75rem;
-}
-
-.aracode-login__form-panel {
-    background: var(--login-surface);
-    padding: 1.75rem;
+/* ---------- panel rojo ---------- */
+.login-brand {
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
+    padding: 48px 56px;
+    color: #fff;
+    background: var(--red);
 }
-
-.aracode-login__logo-wrap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1rem;
-    max-width: 100%;
-}
-
-.aracode-login__logo-wrap--light {
-    padding: 0.75rem 1rem;
-    border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.92);
-    border: 1px solid var(--login-border);
-}
-
-.aracode-login__logo-wrap--dark {
-    padding: 0;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-}
-
-.aracode-login__logo {
-    max-height: 4rem;
-    max-width: min(280px, 100%);
-    width: auto;
-    object-fit: contain;
-}
-
-.aracode-login__logo-wrap--dark .aracode-login__logo {
-    max-height: 4.5rem;
-    filter: drop-shadow(0 8px 24px rgba(34, 211, 238, 0.15));
-}
-
-.aracode-login__badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--login-accent);
-    margin-bottom: 0.75rem;
-}
-
-.aracode-login__title {
-    font-size: clamp(1.6rem, 3vw, 2.2rem);
-    font-weight: 800;
+.login-brand-link { display: block; }
+.login-brand-logo { display: block; width: 176px; height: auto; }
+.login-brand-body { max-width: 420px; margin: auto 0; }
+.login-brand-body h2 {
+    margin: 0 0 28px;
+    font-size: 34px;
     line-height: 1.15;
-    margin-bottom: 0.75rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #fff;
 }
-
-.aracode-login__title span {
-    background: linear-gradient(90deg, var(--login-accent), var(--login-accent-2));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
-
-.aracode-login__subtitle {
-    color: var(--login-muted);
-    line-height: 1.6;
-    max-width: 38rem;
-}
-
-.aracode-login__benefits {
-    margin-top: 1.5rem;
-    display: grid;
-    gap: 0.75rem;
-}
-
-@media (min-width: 768px) {
-    .aracode-login__benefits {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.aracode-login__benefit {
-    display: flex;
-    gap: 0.75rem;
-    padding: 0.85rem;
-    border-radius: 0.9rem;
-    border: 1px solid var(--login-border);
-    background: rgba(255, 255, 255, 0.45);
-}
-
-.aracode-login--dark .aracode-login__benefit {
-    background: rgba(2, 6, 23, 0.35);
-}
-
-.aracode-login__benefit-icon {
-    flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 0.65rem;
+.login-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.login-benefits li { display: flex; gap: 14px; align-items: flex-start; }
+.login-benefit-icon {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
     display: grid;
     place-items: center;
-    color: white;
-    background: linear-gradient(135deg, var(--login-accent), var(--login-accent-2));
-    box-shadow: 0 8px 20px var(--login-glow);
+    background: rgba(255, 255, 255, 0.14);
 }
+.login-benefit-icon svg { width: 20px; height: 20px; }
+.login-benefits strong { display: block; font-size: 16px; font-weight: 800; color: #fff; }
+.login-benefits span { font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.82); }
 
-.aracode-login__benefit strong {
-    display: block;
-    font-size: 0.92rem;
-    margin-bottom: 0.15rem;
-}
-
-.aracode-login__benefit p {
-    font-size: 0.82rem;
-    color: var(--login-muted);
-    line-height: 1.45;
-}
-
-.aracode-login__modules {
-    margin-top: 1.5rem;
-}
-
-.aracode-login__modules-title {
-    font-size: 0.95rem;
-    font-weight: 700;
-    margin-bottom: 0.75rem;
-}
-
-.aracode-login__modules-grid {
-    display: grid;
-    gap: 0.55rem;
-}
-
-@media (min-width: 640px) {
-    .aracode-login__modules-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.aracode-login__module-card {
+/* ---------- formulario ---------- */
+.login-form-side {
     display: flex;
+    flex-direction: column;
+    padding: 32px 40px 40px;
+    background: var(--surface);
+}
+.login-back {
+    align-self: flex-start;
+    display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.65rem 0.75rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--login-border);
-    background: rgba(255, 255, 255, 0.35);
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--ink-soft);
 }
+.login-back:hover { color: var(--red); }
+.login-back svg { width: 16px; height: 16px; }
 
-.aracode-login--dark .aracode-login__module-card {
-    background: rgba(2, 6, 23, 0.4);
+.login-form-wrap { width: 100%; max-width: 400px; margin: auto; padding: 24px 0; }
+.login-form-wrap h1 {
+    margin: 0 0 8px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--ink);
 }
+.login-sub { margin: 0 0 28px; font-size: 15px; color: var(--ink-soft); }
 
-.aracode-login__module-icon {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.55rem;
+.login-field { margin-bottom: 18px; }
+.login-field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.login-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.login-label-row a { font-size: 13px; font-weight: 700; color: var(--red); text-decoration: none; }
+.login-label-row a:hover { text-decoration: underline; }
+
+.login-input { position: relative; display: flex; align-items: center; }
+.login-input .login-lead {
+    position: absolute;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    color: var(--ink-soft);
+    pointer-events: none;
+}
+.login-input input {
+    width: 100%;
+    height: 48px;
+    padding: 0 44px 0 42px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.login-input input::placeholder { color: var(--ink-soft); opacity: 0.85; }
+.login-input input:focus {
+    border-color: var(--red);
+    box-shadow: 0 0 0 3px rgba(199, 18, 27, 0.16);
+}
+.login-field.has-error .login-input input { border-color: var(--red); }
+
+.login-eye {
+    position: absolute;
+    right: 6px;
+    width: 34px;
+    height: 34px;
     display: grid;
     place-items: center;
-    font-size: 0.85rem;
-    color: var(--login-accent);
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.25);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--ink-soft);
+    cursor: pointer;
 }
+.login-eye:hover { color: var(--red); background: rgba(199, 18, 27, 0.08); }
+.login-eye svg { width: 18px; height: 18px; }
 
-.aracode-login__module-text strong {
-    display: block;
-    font-size: 0.82rem;
-    line-height: 1.3;
-}
+.login-error p { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--red); }
 
-.aracode-login__module-text small {
-    color: var(--login-muted);
-    font-size: 0.72rem;
-}
-
-.aracode-login__form-top {
+.login-remember {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1rem;
+    gap: 10px;
+    margin: 4px 0 22px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+.login-remember input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--red);
+    cursor: pointer;
 }
 
-.aracode-login__form-label {
-    font-size: 0.75rem;
-    font-weight: 700;
+.login-submit {
+    width: 100%;
+    height: 50px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: var(--red);
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.login-submit:hover { background: var(--red-hover); }
+.login-submit:focus-visible { outline: 3px solid rgba(199, 18, 27, 0.35); outline-offset: 2px; }
+.login-submit:disabled { opacity: 0.7; cursor: default; }
+
+.login-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 26px 0 18px;
+    font-size: 12px;
+    font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--login-accent);
+    color: var(--ink-soft);
 }
+.login-divider::before,
+.login-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 
-.aracode-login__theme-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.aracode-login__switch {
-    position: relative;
-    display: inline-flex;
-    cursor: pointer;
-}
-
-.aracode-login__switch-track {
-    width: 2.75rem;
-    height: 1.4rem;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #bae6fd, #c7d2fe);
-    transition: background 0.3s ease;
-    position: relative;
-}
-
-.aracode-login--dark .aracode-login__switch-track {
-    background: linear-gradient(90deg, #334155, #4338ca);
-}
-
-.aracode-login__switch-track::after {
-    content: '';
-    position: absolute;
-    top: 0.15rem;
-    left: 0.15rem;
-    width: 1.1rem;
-    height: 1.1rem;
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    transition: transform 0.3s ease;
-}
-
-.aracode-login__switch input:checked + .aracode-login__switch-track::after {
-    transform: translateX(1.35rem);
-}
-
-.aracode-login__form-title {
-    font-size: 1.65rem;
-    font-weight: 800;
-    margin-bottom: 0.35rem;
-}
-
-.aracode-login__form-desc {
-    color: var(--login-muted);
-    margin-bottom: 1.25rem;
-}
-
-.aracode-login__status {
-    margin-bottom: 1rem;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.65rem;
-    font-size: 0.85rem;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.35);
-    color: #047857;
-}
-
-.aracode-login--dark .aracode-login__status {
-    color: #6ee7b7;
-}
-
-.aracode-login__form {
-    display: grid;
-    gap: 1rem;
-}
-
-.aracode-login__field label {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 600;
-    margin-bottom: 0.35rem;
-}
-
-.aracode-login__field-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.35rem;
-}
-
-.aracode-login__input-wrap {
-    position: relative;
-}
-
-.aracode-login__input-icon {
-    position: absolute;
-    left: 0.85rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1.1rem;
-    height: 1.1rem;
-    color: var(--login-muted);
-    pointer-events: none;
-}
-
-.aracode-login__input-wrap input {
-    width: 100%;
-    border-radius: 0.75rem;
-    border: 1px solid var(--login-border);
-    background: rgba(255, 255, 255, 0.65);
-    color: var(--login-text);
-    padding: 0.7rem 0.85rem 0.7rem 2.5rem;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.aracode-login--dark .aracode-login__input-wrap input {
-    background: rgba(2, 6, 23, 0.45);
-}
-
-.aracode-login__input-wrap input:focus {
-    outline: none;
-    border-color: var(--login-accent);
-    box-shadow: 0 0 0 3px var(--login-glow);
-}
-
-.aracode-login__link {
-    font-size: 0.8rem;
-    color: var(--login-accent-2);
-}
-
-.aracode-login__remember {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    color: var(--login-muted);
-}
-
-.aracode-login__submit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    border: none;
-    border-radius: 0.85rem;
-    padding: 0.85rem 1rem;
-    font-weight: 700;
-    color: white;
-    cursor: pointer;
-    background: linear-gradient(90deg, var(--login-accent), var(--login-accent-2));
-    box-shadow: 0 12px 30px var(--login-glow);
-    transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.aracode-login__submit-loading {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    line-height: 1;
-}
-
-.aracode-login__submit-spinner {
-    width: 1rem;
-    height: 1rem;
-    margin: 0 !important;
-    flex-shrink: 0;
-    display: block;
-}
-
-.aracode-login__submit:hover:not(:disabled) {
-    transform: translateY(-1px);
-}
-
-.aracode-login__submit:disabled {
-    opacity: 0.75;
-    cursor: wait;
-}
-
-.aracode-login__social {
-    margin-top: 1.25rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--login-border);
-}
-
-.aracode-login__social p {
-    font-size: 0.78rem;
-    color: var(--login-muted);
-    margin-bottom: 0.5rem;
-}
-
-.aracode-login__social ul {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.aracode-login__social a {
-    width: 2.25rem;
-    height: 2.25rem;
+.login-social { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.login-social a {
+    width: 40px;
+    height: 40px;
     border-radius: 999px;
     display: grid;
     place-items: center;
-    border: 1px solid var(--login-border);
-    color: var(--login-muted);
-    transition: all 0.2s ease;
+    border: 1px solid var(--line);
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: border-color 0.15s, color 0.15s;
 }
+.login-social a:hover { border-color: var(--red); color: var(--red); }
+.login-social svg { width: 18px; height: 18px; }
 
-.aracode-login__social a:hover {
-    color: var(--login-accent);
-    border-color: var(--login-accent);
-}
+.login-register { margin: 24px 0 0; font-size: 14px; color: var(--ink-soft); text-align: center; }
+.login-register a { color: var(--red); font-weight: 800; text-decoration: none; }
+.login-register a:hover { text-decoration: underline; }
 
-.aracode-login__footer {
-    margin-top: auto;
-    padding-top: 1.25rem;
-    font-size: 0.78rem;
-    color: var(--login-muted);
+.login-credit {
+    margin: 26px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.55;
     text-align: center;
+    color: var(--ink-soft);
 }
-</style>
-
-<style>
-.aracode-login-orb {
-    position: absolute;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(34, 211, 238, 0.9), transparent 70%);
-    pointer-events: none;
+.login-credit a {
+    color: var(--red);
+    font-weight: 800;
+    text-decoration: none;
 }
+.login-credit a:hover { text-decoration: underline; }
 
-.aracode-login-ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(99, 102, 241, 0.25);
-    pointer-events: none;
-}
-
-.aracode-login--dark .aracode-login-ring {
-    border-color: rgba(34, 211, 238, 0.2);
+@media (max-width: 960px) {
+    /* Una columna: banda roja arriba (alto automático) y formulario debajo. */
+    .login-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
+    .login-brand {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 24px;
+    }
+    .login-brand-body { display: none; }
+    .login-brand-logo { width: 148px; }
+    .login-form-side { padding: 24px 20px 40px; }
+    .login-form-wrap { margin: 0; padding: 8px 0 0; }
 }
 </style>
