@@ -251,6 +251,25 @@ class EmailTemplateCatalog
     }
 
     /**
+     * Todas las variables del módulo, sin importar el correo.
+     *
+     * Sirve para distinguir un nombre mal escrito (error) de una variable que
+     * existe pero no tiene datos en el correo elegido (aviso).
+     *
+     * @return array<int, string>
+     */
+    public static function allTokens(): array
+    {
+        $tokens = [];
+
+        foreach (self::all() as $definition) {
+            $tokens = array_merge($tokens, $definition['tokens'] ?? []);
+        }
+
+        return array_values(array_unique($tokens));
+    }
+
+    /**
      * Nombres relativos permitidos dentro de los bloques repetibles.
      *
      * @return array<int, string>

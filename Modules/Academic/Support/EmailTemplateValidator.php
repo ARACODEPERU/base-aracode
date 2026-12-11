@@ -72,7 +72,9 @@ class EmailTemplateValidator
 
         $errors = array_merge($errors, $this->tokenSyntaxErrors($html));
         $errors = array_merge($errors, $this->engine->blockErrors($html));
-        $errors = array_merge($errors, $this->unknownTokenErrors($key, $html));
+        [$tokenErrors, $tokenWarnings] = $this->tokenScopeIssues($key, $html);
+        $errors = array_merge($errors, $tokenErrors);
+        $warnings = array_merge($warnings, $tokenWarnings);
         $errors = array_merge($errors, $this->leftoverErrors($key, $html));
 
         if (preg_match('/<html[\s>]/i', $html) && ! preg_match('/<\/html>/i', $html)) {
@@ -180,12 +182,24 @@ class EmailTemplateValidator
         return $errors;
     }
 
-    /** @return array<int, array{line: int, message: string}> */
-    private function unknownTokenErrors(string $key, string $html): array
+    /**
+     * Separa los nombres de variable mal escritos (error) de los que existen en
+     * el módulo pero no traen datos en este correo (aviso).
+     *
+     * @return array{0: array<int, array{line: int, message: string}>, 1: array<int, array{line: int, message: string}>}
+     */
+    private function tokenScopeIssues(string $key, string $html): array
     {
         $allowed = EmailTemplateCatalog::tokens($key);
         $relativeAllowed = EmailTemplateCatalog::loopFields($key);
+        $globalTokens = EmailTemplateCatalog::allTokens();
+        $globalLoopFields = [];
         $errors = [];
+        $warnings = [];
+
+        foreach (EmailTemplateCatalog::keys() as $otherKey) {
+            $globalLoopFields = array_merge($globalLoopFields, EmailTemplateCatalog::loopFields($otherKey));
+        }
 
         foreach ($this->engine->tokens($html) as $token) {
             if (in_array($token, $allowed, true)) {
@@ -196,21 +210,63 @@ class EmailTemplateValidator
                 continue;
             }
 
+            $line = $this->engine->lineOf($html, (int) strpos($html, $token));
+
             // Un bloque puede abrirse con el nombre del grupo: {{#comprobante}}
             // se muestra cuando hay datos de ese grupo.
+            $isGroupOfAllowed = false;
+
             foreach ($allowed as $allowedToken) {
                 if (str_starts_with($allowedToken, $token . '.')) {
-                    continue 2;
+                    $isGroupOfAllowed = true;
+
+                    break;
                 }
             }
 
+            if ($isGroupOfAllowed) {
+                continue;
+            }
+
+            if ($this->existsInModule($token, $globalTokens, $globalLoopFields)) {
+                $warnings[] = [
+                    'line' => $line,
+                    'message' => 'La variable {{' . $token . '}} existe, pero este correo no la usa: saldrá vacía al enviarse. Si la necesitas, agrega ese dato al correo.',
+                ];
+
+                continue;
+            }
+
             $errors[] = [
-                'line' => $this->engine->lineOf($html, (int) strpos($html, $token)),
-                'message' => "La variable {{$token}} no existe para este correo. Elige una del panel de variables.",
+                'line' => $line,
+                'message' => 'La variable {{' . $token . '}} no existe. Elige una del panel de variables.',
             ];
         }
 
-        return $errors;
+        return [$errors, $warnings];
+    }
+
+    /**
+     * @param  array<int, string>  $globalTokens
+     * @param  array<int, string>  $globalLoopFields
+     */
+    private function existsInModule(string $token, array $globalTokens, array $globalLoopFields): bool
+    {
+        if (in_array($token, $globalTokens, true)) {
+            return true;
+        }
+
+        if (! str_contains($token, '.') && in_array($token, $globalLoopFields, true)) {
+            return true;
+        }
+
+        foreach ($globalTokens as $globalToken) {
+            if (str_starts_with($globalToken, $token . '.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array<int, array{line: int, message: string}> */

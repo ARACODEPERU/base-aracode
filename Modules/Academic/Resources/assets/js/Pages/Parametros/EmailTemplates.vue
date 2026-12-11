@@ -235,7 +235,41 @@ const copyImageUrl = async () => {
 
 const insertImage = () => {
     if (image.url) {
-        insertAtCursor(`<img src="${image.url}" alt="" style="max-width: 100%; height: auto;">`);
+        // Imagen pequena en el correo. El enlace deja verla a tamano completo
+        // en el cliente de correo con un clic.
+        insertAtCursor(
+            `<a href="${image.url}" target="_blank" rel="noopener">`
+            + `<img src="${image.url}" alt="" width="320" style="display: block; width: 320px; max-width: 100%; height: auto; border: 0;">`
+            + '</a>',
+        );
+    }
+};
+
+/* ------------------- Imagen a tamano de pantalla ------------------------ */
+
+// La vista previa muestra las imagenes pequenas. Al hacer clic se abren en un
+// recuadro que cubre la pantalla.
+const viewer = reactive({ open: false, src: '', alt: '' });
+
+const openViewer = (src, alt = '') => {
+    if (!src) {
+        return;
+    }
+
+    viewer.src = src;
+    viewer.alt = alt;
+    viewer.open = true;
+};
+
+const closeViewer = () => {
+    viewer.open = false;
+    viewer.src = '';
+    viewer.alt = '';
+};
+
+const onKeydown = (event) => {
+    if (event.key === 'Escape' && viewer.open) {
+        closeViewer();
     }
 };
 
@@ -588,8 +622,14 @@ const onWheel = (event) => {
     event.preventDefault();
 };
 
-onMounted(() => window.addEventListener('wheel', onWheel, { passive: false }));
-onBeforeUnmount(() => window.removeEventListener('wheel', onWheel));
+onMounted(() => {
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeydown);
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('wheel', onWheel);
+    window.removeEventListener('keydown', onKeydown);
+});
 
 refreshPreview();
 </script>
@@ -708,7 +748,20 @@ refreshPreview();
                             </div>
                             <p v-if="image.error" class="mt-2 text-xs text-danger">{{ image.error }}</p>
                             <div v-if="image.url" class="mt-3">
-                                <label class="text-xs font-semibold">Ruta de la imagen</label>
+                                <label class="text-xs font-semibold">Vista de la imagen</label>
+                                <button
+                                    type="button"
+                                    class="mt-1 block cursor-zoom-in rounded-md border border-slate-200 bg-slate-50 p-1 hover:border-primary hover:shadow dark:border-slate-600 dark:bg-slate-800"
+                                    title="Clic para verla a tamaño de pantalla"
+                                    @click="openViewer(image.url, 'Imagen del correo')"
+                                >
+                                    <img :src="image.url" alt="Imagen subida" class="block max-h-[120px] w-auto max-w-full object-contain" />
+                                </button>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    Pasa el mouse y haz clic en la imagen pequeña para verla a tamaño de pantalla.
+                                </p>
+
+                                <label class="mt-2 block text-xs font-semibold">Ruta de la imagen</label>
                                 <div class="mt-1 flex flex-col gap-2 sm:flex-row">
                                     <input
                                         :value="image.url"
@@ -882,6 +935,27 @@ refreshPreview();
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Imagen a tamano de pantalla -->
+        <div
+            v-if="viewer.open"
+            class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 p-4"
+            @click.self="closeViewer"
+        >
+            <button
+                type="button"
+                class="absolute right-4 top-4 rounded-md bg-white/90 px-3 py-1 text-sm font-semibold text-slate-800 hover:bg-white"
+                @click="closeViewer"
+            >
+                Cerrar
+            </button>
+            <img
+                :src="viewer.src"
+                :alt="viewer.alt"
+                class="max-h-full max-w-full object-contain"
+                @click.self="closeViewer"
+            />
         </div>
     </AppLayout>
 </template>
