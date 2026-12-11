@@ -41,7 +41,13 @@ class MercadopagoController extends Controller
         $client = new PreferenceClient();
         $items = [];
 
-        $subscription = AcaSubscriptionType::find($id);
+        $subscription = AcaSubscriptionType::findOrFail($id);
+
+        // Un plan oculto no se compra desde el sitio público.
+        if (! $subscription->isPubliclyVisible()
+            && ! AcaSubscriptionType::viewerCanSeeHidden(Auth::user())) {
+            abort(404);
+        }
 
         $amount = 0;
         if ($subscription->prices) {
@@ -94,6 +100,12 @@ class MercadopagoController extends Controller
         $payment_server = null;
 
         $sus = AcaSubscriptionType::find($id);
+
+        // Un plan oculto no se compra desde el sitio público.
+        if ($sus && ! $sus->isPubliclyVisible()
+            && ! AcaSubscriptionType::viewerCanSeeHidden(Auth::user())) {
+            return response()->json(['error' => 'Este plan no está disponible.'], 404);
+        }
         //dd($request->all());
         try {
             if ($request->get('payment_method_id') !== 'yape' && ! $request->filled('token')) {

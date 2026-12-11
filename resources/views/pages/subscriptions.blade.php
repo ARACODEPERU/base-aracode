@@ -700,7 +700,11 @@
 
 @php
     $subscriptions = $subscriptions ?? collect();
-    $periods = collect($subscriptions)->pluck('period')->filter()->unique()->values();
+    // Los planes anuales van primero: la pestaña activa al abrir la pagina es la
+    // primera, y solo se muestran los planes de esa pestaña.
+    $periods = collect($subscriptions)->pluck('period')->filter()->unique()
+        ->sortBy(fn ($period) => mb_stripos((string) $period, 'anual') !== false ? 0 : 1)
+        ->values();
 
     // Formato de montos: sin decimales cuando el monto es entero (1,250) y con
     // dos decimales cuando trae centavos.
@@ -1047,8 +1051,9 @@
                             @if ($periods->count() > 1)
                                 <div class="subsx-tabs" role="tablist" aria-label="Filtrar planes por periodo">
                                     @foreach ($periods as $period)
-                                        <button type="button" class="subsx-tab" data-subsx-tab="{{ $period }}"
-                                            role="tab" aria-selected="false">{{ $period }}</button>
+                                        <button type="button" class="subsx-tab{{ $loop->first ? ' is-active' : '' }}"
+                                            data-subsx-tab="{{ $period }}" role="tab"
+                                            aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $period }}</button>
                                     @endforeach
                                 </div>
                             @endif
@@ -1088,7 +1093,8 @@
                                                 && ($subscription->show_dollar_price ?? true)
                                                 && (filled($usdAmount) || filled($usdDetail));
                                         @endphp
-                                        <article class="subsx-plan" data-subsx-period="{{ $subscription->period }}">
+                                        <article class="subsx-plan" data-subsx-period="{{ $subscription->period }}"
+                                            @if ($periods->isNotEmpty() && $subscription->period !== $periods->first()) hidden @endif>
                                             <span class="subsx-flag">{{ $subscription->period }}</span>
                                             <h3>{{ $subscription->title }}</h3>
                                             <p class="subsx-for">{!! $descriptionMarkup !!}</p>
@@ -1232,6 +1238,10 @@
                 applyTab(tab);
             });
         });
+
+        // Al abrir la pagina se muestra solo la primera pestaña (los anuales),
+        // no todos los planes juntos.
+        applyTab(tabs[0]);
     });
 </script>
 

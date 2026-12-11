@@ -63,7 +63,13 @@ class AcaCapRegistrationController extends Controller
         $subscriptionStudent = AcaStudentSubscription::with('subscription')
             ->where('student_id', $student->id)->get();
 
-        $subscriptions = AcaSubscriptionType::where('status', true)->get();
+        // Aquí se listan todos los planes activos, incluidos los que tienen
+        // "Mostrar al público" desactivado: el personal de matrícula sí puede
+        // asignarlos al alumno.
+        $subscriptions = AcaSubscriptionType::where('status', true)
+            ->orderBy('order_number')
+            ->orderBy('title')
+            ->get();
 
         return Inertia::render('Academic::Registrations/Create', [
             'student' => $student,
@@ -178,12 +184,21 @@ class AcaCapRegistrationController extends Controller
 
     public function subscriptionStore(Request $request)
     {
+        $this->validate(
+            $request,
+            [
+                'student_id' => 'required|exists:aca_students,id',
+                // El plan puede estar oculto al público; el personal sí lo matricula.
+                'subscription_id' => 'required|exists:aca_subscription_types,id',
+            ]
+        );
+
         $student = AcaStudent::find($request->get('student_id'));
         $subscription_id = $request->get('subscription_id');
         $stsubscription = AcaStudentSubscription::where('student_id', $student->id)
             ->where('subscription_id', $subscription_id)
             ->first();
-        $subscription = AcaSubscriptionType::find($subscription_id);
+        $subscription = AcaSubscriptionType::findOrFail($subscription_id);
         $dateStart = Carbon::today(); // Solo fecha sin hora
         $dateEnd = null;
 
@@ -240,7 +255,7 @@ class AcaCapRegistrationController extends Controller
                     'student_id' => $student->id,
                     'subscription_id' => $subscription_id,
                     'date_start' => $dateStart->format('Y-m-d'),
-                    'date_end' => $dateEnd->format('Y-m-d'),
+                    'date_end' => $dateEnd ? $dateEnd->format('Y-m-d') : null,
                     'status' => false,
                     'notes' => null,
                     'renewals' => true,
@@ -253,7 +268,7 @@ class AcaCapRegistrationController extends Controller
                 'student_id' => $student->id,
                 'subscription_id' => $subscription_id,
                 'date_start' => $dateStart->format('Y-m-d'),
-                'date_end' => $dateEnd->format('Y-m-d'),
+                'date_end' => $dateEnd ? $dateEnd->format('Y-m-d') : null,
                 'status' => true,
                 'notes' => null,
                 'renewals' => false,

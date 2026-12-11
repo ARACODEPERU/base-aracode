@@ -4,6 +4,7 @@ namespace Modules\Academic\Emails;
 
 use App\Support\MailAttachmentResolver;
 use App\Support\MailSender;
+use Modules\Academic\Support\UsesEmailTemplate;
 use Modules\Onlineshop\Entities\OnliSale;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,9 +20,14 @@ use App\Models\SaleDocument;
 class StudentElectronicTicket extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     /** @var array<string, mixed> */
     public array $data;
+
+    private ?SaleDocument $saleCache = null;
+
+    private bool $saleLoaded = false;
 
     public int $tries = 3;
 
@@ -40,16 +46,18 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
         return new Envelope(
             from: new Address(MailSender::address(), MailSender::name()),
             replyTo: MailSender::replyTo($this->data['for_mail'] ?? null, $this->data['for_name'] ?? null),
-            subject: (string) ($this->data['title'] ?? 'Comprobante de pago'),
+            subject: $this->emailTemplateResult()['subject'] ?? (string) ($this->data['title'] ?? 'Comprobante de pago'),
         );
     }
 
     public function content(): Content
     {
-        $sale = null;
+        $sale = $this->sale();
 
-        if (! empty($this->data['document_id'])) {
-            $sale = SaleDocument::with('items')->find($this->data['document_id']);
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
         }
 
         return new Content(
@@ -83,6 +91,50 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
         }
 
         return $attachments;
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'comprobante_electronico';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        $sale = $this->sale();
+        $cursos = [];
+
+        if ($sale) {
+            foreach ($sale->items as $item) {
+                $cursos[] = [
+                    'titulo' => (string) ($item->decription_product ?? ''),
+                    'monto' => (string) ($item->mto_total ?? ''),
+                ];
+            }
+        }
+
+        return [
+            'alumno' => ['nombre' => (string) ($this->data['for_name'] ?? '')],
+            'empresa' => ['nombre' => (string) config('app.name')],
+            'comprobante' => [
+                'titulo' => (string) ($this->data['title'] ?? ''),
+                'total' => (string) ($sale?->overall_total ?? ''),
+                'cursos' => $cursos,
+            ],
+            'enlaces' => ['plataforma' => url('/login')],
+        ];
+    }
+
+    private function sale(): ?SaleDocument
+    {
+        if (! $this->saleLoaded) {
+            $this->saleLoaded = true;
+            $this->saleCache = ! empty($this->data['document_id'])
+                ? SaleDocument::with('items')->find($this->data['document_id'])
+                : null;
+        }
+
+        return $this->saleCache;
     }
 
     public function failed(\Throwable $exception): void

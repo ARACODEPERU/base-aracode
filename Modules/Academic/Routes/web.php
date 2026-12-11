@@ -1128,6 +1128,33 @@ Route::middleware(['auth', 'verified', 'invalid_updated_information', 'user_acti
     });
 
     /*
+     * Correos del modulo Academico: ver los 13 correos, editar asunto y HTML,
+     * revisar la sintaxis, ver la vista previa con datos de prueba y enviar una
+     * prueba con adjuntos de relleno. Solo entra el rol admin con el permiso
+     * aca_email_templates (migracion 2026_12_11_000002).
+     */
+    Route::middleware(['permission:aca_email_templates', 'role:admin'])
+        ->prefix('email-templates')
+        ->group(function () {
+            Route::get('/', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'index'])
+                ->name('aca_email_templates');
+            Route::post('update', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'update'])
+                ->name('aca_email_templates_update');
+            Route::post('preview', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'preview'])
+                ->name('aca_email_templates_preview');
+            Route::post('test', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'test'])
+                ->name('aca_email_templates_test');
+            Route::post('restore', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'restore'])
+                ->name('aca_email_templates_restore');
+            Route::get('versions', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'versions'])
+                ->name('aca_email_templates_versions');
+            Route::post('versions/restore', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'restoreVersion'])
+                ->name('aca_email_templates_version_restore');
+            Route::post('images', [\Modules\Academic\Http\Controllers\AcaEmailTemplatesController::class, 'uploadImage'])
+                ->name('aca_email_templates_image_upload');
+        });
+
+    /*
      * Parametros / Telegram del colegio: canal de avisos de asistencia
      * (entrada y salida) por bot de Telegram, con registro conversacional de
      * apoderado y uno o mas hijos. Exclusivo del rol admin (permiso

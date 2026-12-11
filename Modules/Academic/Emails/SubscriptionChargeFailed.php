@@ -11,6 +11,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Modules\Academic\Entities\AcaSubscriptionPreapproval;
+use Modules\Academic\Support\UsesEmailTemplate;
 
 /**
  * Aviso del primer intento de cobro mensual rechazado.
@@ -21,6 +22,7 @@ use Modules\Academic\Entities\AcaSubscriptionPreapproval;
 class SubscriptionChargeFailed extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     public int $tries = 3;
 
@@ -37,12 +39,18 @@ class SubscriptionChargeFailed extends Mailable implements ShouldQueue
     {
         return new Envelope(
             from: new Address(MailSender::address(), MailSender::name()),
-            subject: '⚠️ No pudimos cobrar tu suscripción académica',
+            subject: $this->emailTemplateResult()['subject'] ?? '⚠️ No pudimos cobrar tu suscripción académica',
         );
     }
 
     public function content(): Content
     {
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
         return new Content(
             view: 'academic::emails.subscription-charge-failed',
             with: [
@@ -56,5 +64,26 @@ class SubscriptionChargeFailed extends Mailable implements ShouldQueue
     public function attachments(): array
     {
         return [];
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'suscripcion_cobro_fallido';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        return [
+            'alumno' => ['nombre' => $this->studentName],
+            'empresa' => ['nombre' => (string) config('app.name')],
+            'suscripcion' => [
+                'plan' => (string) ($this->preapproval->subscription?->title ?? 'mensual'),
+                'monto' => number_format((float) $this->preapproval->amount, 2),
+                'moneda' => (string) $this->preapproval->currency_id,
+                'dias_gracia' => (string) $this->graceDays,
+            ],
+            'enlaces' => ['plataforma' => (string) config('app.url')],
+        ];
     }
 }

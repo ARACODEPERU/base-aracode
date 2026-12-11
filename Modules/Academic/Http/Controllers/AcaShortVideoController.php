@@ -9,6 +9,7 @@ use Illuminate\Http\Response;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Modules\Academic\Entities\AcaShortVideo;
 
@@ -56,8 +57,16 @@ class AcaShortVideoController extends Controller
         $this->validate($request, [
             'title'         => 'required|max:255',
             'video'         => 'required',
-            'duration'      => 'required|regex:/^\d{1,3}:[0-5][0-9](?::[0-5][0-9])?$/'
+            'duration'      => 'required'
         ]);
+
+        $duration = $this->normalizeDuration($request->get('duration'));
+
+        if ($duration === null) {
+            throw ValidationException::withMessages([
+                'duration' => 'La duración no es válida. Escribe segundos (34), minutos:segundos (1:34) u horas:minutos:segundos (1:02:03).',
+            ]);
+        }
 
         $listId = $request->get('list_id');
 
@@ -79,7 +88,7 @@ class AcaShortVideoController extends Controller
                 'title' => $request->get('title'),
                 'video' => $request->get('video'),
                 'link' => $link,
-                'duration' => $request->get('duration'),
+                'duration' => $duration,
                 'author_id' => Auth::user()->person_id,
                 'user_id' => Auth::id(),
                 'keywords' => json_encode($request->get('keywords')),
@@ -91,7 +100,7 @@ class AcaShortVideoController extends Controller
                 'title' => $request->get('title'),
                 'video' => $request->get('video'),
                 'link' => $link,
-                'duration' => $request->get('duration'),
+                'duration' => $duration,
                 'author_id' => Auth::user()->person_id,
                 'user_id' => Auth::id(),
                 'keywords' => json_encode($request->get('keywords')),
@@ -101,6 +110,35 @@ class AcaShortVideoController extends Controller
 
 
         return response()->json(['video' => $video]);
+    }
+
+    /**
+     * Convierte la duración que escribe el usuario a HH:MM:SS, que es el
+     * formato de la columna `duration` (tipo time).
+     * Acepta: "34" (segundos), "1:34" (minutos:segundos) y "1:02:03".
+     */
+    private function normalizeDuration($value): ?string
+    {
+        $value = trim((string) $value);
+
+        if ($value === '' || ! preg_match('/^\d{1,3}(:[0-5]?\d){0,2}$/', $value)) {
+            return null;
+        }
+
+        $parts = array_map('intval', explode(':', $value));
+
+        $seconds = match (count($parts)) {
+            1 => $parts[0],
+            2 => $parts[0] * 60 + $parts[1],
+            3 => $parts[0] * 3600 + $parts[1] * 60 + $parts[2],
+        };
+
+        return sprintf(
+            '%02d:%02d:%02d',
+            intdiv($seconds, 3600),
+            intdiv($seconds % 3600, 60),
+            $seconds % 60
+        );
     }
 
     /**

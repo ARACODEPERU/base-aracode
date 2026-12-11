@@ -5,6 +5,7 @@ namespace Modules\Commercial\Emails;
 use App\Models\SaleDocument;
 use App\Support\MailAttachmentResolver;
 use App\Support\MailSender;
+use Modules\Academic\Support\UsesEmailTemplate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -19,6 +20,7 @@ use Modules\Commercial\Entities\CommercialNegotiation;
 class CommercialNegotiationDocumentMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     public CommercialNegotiation $negotiation;
     /** Una negociacion gratuita no emite comprobante: en ese caso llega null. */
@@ -53,12 +55,18 @@ class CommercialNegotiationDocumentMail extends Mailable implements ShouldQueue
                 $this->negotiation->client?->email,
                 $this->negotiation->client?->full_name,
             ),
-            subject: '¡Tu inscripción ha sido confirmada! 🎉',
+            subject: $this->emailTemplateResult()['subject'] ?? '¡Tu inscripción ha sido confirmada! 🎉',
         );
     }
 
     public function content(): Content
     {
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
         return new Content(
             view: 'commercial::emails.commercial-negotiation-document',
             with: [
@@ -105,6 +113,68 @@ class CommercialNegotiationDocumentMail extends Mailable implements ShouldQueue
         }
 
         return $attachments;
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'inscripcion_confirmada';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        $negotiation = $this->negotiation;
+        $document = $this->document;
+        $credentials = $this->credentials;
+        $clientData = is_array($negotiation->client_data ?? null) ? $negotiation->client_data : [];
+        $cursos = [];
+
+        foreach ($negotiation->items ?? [] as $item) {
+            $cursos[] = ['titulo' => (string) ($item->title ?? '')];
+        }
+
+        $schedule = is_array($negotiation->schedule ?? null) ? $negotiation->schedule : [];
+        $firstDueDate = ! empty($schedule[0]['due_date'])
+            ? \Illuminate\Support\Carbon::parse($schedule[0]['due_date'])->format('d/m/Y')
+            : '';
+
+        return [
+            'alumno' => [
+                'nombre' => (string) ($clientData['full_name'] ?? $negotiation->client?->full_name ?? 'estudiante'),
+            ],
+            'empresa' => ['nombre' => (string) config('app.name')],
+            'comprobante' => $document ? [
+                'tipo' => ($document->invoice_type_doc ?? null) == '01' ? 'FACTURA' : 'BOLETA',
+                'serie' => (string) ($document->invoice_serie ?? ''),
+                'numero' => (string) ($document->invoice_correlative ?? ''),
+                'titulo' => 'Comprobante de tu inscripción',
+            ] : [],
+            'credenciales' => ! empty($credentials['username']) ? [
+                'usuario' => (string) $credentials['username'],
+                'clave' => (string) ($credentials['password'] ?? ''),
+            ] : [],
+            'acuerdo' => [
+                'titulo' => (string) ($negotiation->title ?? ''),
+                'cursos' => $cursos,
+                'total' => (float) $negotiation->total_price === 0.0
+                    ? 'GRATIS'
+                    : trim((string) $negotiation->currency . ' ' . number_format((float) $negotiation->total_price, 2)),
+                'fecha' => ($negotiation->verified_at ?? now())->format('d/m/Y H:i'),
+            ],
+            'pago' => [
+                'tipo' => $negotiation->payment_type === 'installments' ? 'Pago en cuotas' : 'Pago único',
+                'cuotas' => (string) count($schedule),
+                'primera_cuota' => $firstDueDate,
+                'plazo_dias' => (string) ($negotiation->single_payment_days ?? '--'),
+                'medio' => (string) \Modules\Commercial\Entities\CommercialNegotiation::paymentMethodLabel($negotiation->payment_method),
+            ],
+            'empresa_factura' => (($negotiation->invoice->invoice_type ?? null) === 'factura') ? [
+                'ruc' => (string) ($negotiation->invoice->ruc ?? 'No registrado'),
+                'razon_social' => (string) ($negotiation->invoice->razon_social ?? 'No registrado'),
+                'direccion' => (string) ($negotiation->invoice->direccion ?? 'No registrado'),
+            ] : [],
+            'enlaces' => ['plataforma' => url('/login')],
+        ];
     }
 
     public function failed(\Throwable $exception): void

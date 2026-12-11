@@ -28,7 +28,8 @@
         }
     }
 
-    const newHeight = ref(210);
+    // Alto del reproductor: 210 px + 20%.
+    const newHeight = ref(252);
 
     const modifiedContent = (content) => {
         if (!content) return ''
@@ -64,21 +65,26 @@
         });
     }
 
+    // Elegir un video de la lista: guarda la elección y lo carga.
+    const selectVideo = (index) => {
+        if (index < 0 || index >= videos.value.length) return
+
+        currentIndex.value = index
+        localStorage.setItem('aca_short_video', currentIndex.value)
+        updateVideo(currentIndex.value)
+    }
+
     // Método para avanzar al siguiente video
     function nextVideo() {
         if (currentIndex.value < videos.value.length - 1) {
-            currentIndex.value++
-            localStorage.setItem('aca_short_video', currentIndex.value)
-            updateVideo(currentIndex.value)
+            selectVideo(currentIndex.value + 1)
         }
     }
 
     // Método para retroceder al video anterior
     function previousVideo() {
         if (currentIndex.value > 0) {
-            currentIndex.value--
-            localStorage.setItem('aca_short_video', currentIndex.value)
-            updateVideo(currentIndex.value)
+            selectVideo(currentIndex.value - 1)
         }
     }
 
@@ -124,6 +130,24 @@
             <img  class="vc-image" alt="" src="https://uiverse.io/astronaut.png" />
             <div class="vc-heading">Pronto Clips Educativo</div>
         </template>
+
+        <!-- Lista de videos disponibles: debajo del reproductor. -->
+        <div v-if="videos.length > 0" class="vc-list mt-3">
+            <p class="vc-list-title">Videos disponibles ({{ videos.length }})</p>
+            <ul class="vc-list-items">
+                <li v-for="(item, index) in videos" :key="item.id || index">
+                    <button
+                        type="button"
+                        class="vc-list-item"
+                        :class="{ 'vc-list-item-active': index === currentIndex }"
+                        @click="selectVideo(index)"
+                    >
+                        <span class="vc-list-number">{{ index + 1 }}</span>
+                        <span class="vc-list-text">{{ item.title }}</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
 
         <div v-if="videos.length > 0" class="vc-icons mt-2">
             <button @click="previousVideo"  class="vc-button" type="button">
@@ -271,6 +295,71 @@
     .vc-card .vc-icons {
         display: flex;
         gap: var(--unit);
+    }
+
+    .vc-card .vc-list {
+        background-color: var(--dark);
+        border-radius: var(--unit);
+        padding: var(--unit);
+    }
+
+    .vc-card .vc-list-title {
+        color: var(--lightgray);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: calc(var(--unit) / 2);
+        opacity: 0.8;
+    }
+
+    .vc-card .vc-list-items {
+        max-height: 175px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .vc-card .vc-list-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        padding: 6px 8px;
+        border-radius: calc(var(--unit) / 2);
+        color: var(--lightgray);
+        background-color: transparent;
+        transition: 0.2s;
+    }
+
+    .vc-card .vc-list-item:hover {
+        background-color: var(--semidark);
+    }
+
+    .vc-card .vc-list-item-active {
+        background-color: var(--semidark);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    .vc-card .vc-list-number {
+        flex: 0 0 auto;
+        width: 18px;
+        height: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        border-radius: 9999px;
+        background-color: var(--semidark);
+    }
+
+    .vc-card .vc-list-text {
+        font-size: 12px;
+        line-height: 1.3;
+        word-break: break-word;
     }
 
     .vc-card .vc-icons .vc-link, .vc-button {

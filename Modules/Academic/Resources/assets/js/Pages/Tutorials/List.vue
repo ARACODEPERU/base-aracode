@@ -585,7 +585,7 @@
                     </div>
                     <div class="mb-5">
                         <InputLabel for="video-duration" value="Duración" />
-                        <TextInput v-model="formVideo.duration" v-mask="'##:##:##'" id="video-duration" />
+                        <TextInput v-model="formVideo.duration" id="video-duration" placeholder="Ej: 34 o 1:34" />
                         <InputError :message="formVideo.errors.duration" class="mt-2" />
                     </div>
                     <div class="mb-5">

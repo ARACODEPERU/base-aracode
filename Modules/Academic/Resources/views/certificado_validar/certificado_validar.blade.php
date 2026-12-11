@@ -189,7 +189,7 @@
                     </div>
                 @else
                     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden">
-                        <div class="bg-gradient-to-r from-blue-500 to-indigo-500 px-6 py-4">
+                        <div class="px-6 py-4" style="background: #c7121b;">
                             <h3 class="text-white font-bold text-lg">Certificado de Módulo - Verificación</h3>
                         </div>
                         <div class="p-6">
@@ -222,7 +222,7 @@
                                         @foreach($moduleThemes as $index => $theme)
                                             <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
                                                 <h5 class="font-medium text-gray-900 dark:text-white mb-2">
-                                                    <span class="text-blue-500">{{ $index + 1 }}.</span> {{ $theme['description'] }}
+                                                    <span style="color: #c7121b;">{{ $index + 1 }}.</span> {{ $theme['description'] }}
                                                 </h5>
                                                 @if($theme['contents']->count() > 0)
                                                     <ul class="ml-6 space-y-1">

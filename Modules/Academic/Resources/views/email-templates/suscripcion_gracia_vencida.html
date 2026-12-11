@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Suscripción suspendida</title>
+</head>
+<body style="font-family: Arial, Helvetica, sans-serif; color: #1f2937; line-height: 1.6;">
+    <p>¡Hola {{alumno.nombre}}!</p>
+
+    <p>Pasaron los <strong>{{suscripcion.dias_gracia}} días</strong> de reintento y no pudimos completar el cobro de tu suscripción académica <strong>{{suscripcion.plan}}</strong> por {{suscripcion.moneda}} {{suscripcion.monto}}.</p>
+
+    <p>Por ese motivo tu suscripción quedó <strong>suspendida</strong>: ya no podrás acceder a los contenidos de tu plan hasta que la renueves manualmente.</p>
+
+    <p>Puedes reactivarla cuando quieras desde <a href="{{enlaces.plataforma}}">{{enlaces.plataforma}}</a>. Si el problema fue la tarjeta, revisa que tenga el uso por internet activado o registra una nueva.</p>
+
+    <p>Tu historial de pagos y comprobantes se mantiene intacto.</p>
+
+    <p>Saludos cordiales,</p>
+    <p>El Equipo Académico.</p>
+</body>
+</html>

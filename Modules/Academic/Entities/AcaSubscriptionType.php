@@ -36,6 +36,32 @@ class AcaSubscriptionType extends Model
     }
 
     /**
+     * Plan visible en las páginas públicas de suscripciones.
+     */
+    public function isPubliclyVisible(): bool
+    {
+        return (bool) $this->show_public;
+    }
+
+    /**
+     * Planes que se pueden ofrecer y comprar desde las páginas públicas.
+     */
+    public function scopePubliclyVisible($query)
+    {
+        return $query->where('show_public', true);
+    }
+
+    /**
+     * El personal de ventas puede ver y ofrecer planes ocultos al público.
+     */
+    public static function viewerCanSeeHidden($user = null): bool
+    {
+        return $user
+            && method_exists($user, 'hasAnyRole')
+            && $user->hasAnyRole(['admin', 'Administrador', 'webAdmin', 'Vendedor', 'Ventas']);
+    }
+
+    /**
      * The attributes that are mass assignable.
      */
     protected $fillable = [
@@ -49,6 +75,7 @@ class AcaSubscriptionType extends Model
         'price_note_below',
         'show_dollar_price',
         'status',
+        'show_public',
         'period',
         'order_number',
         'access_all_courses',
@@ -66,6 +93,7 @@ class AcaSubscriptionType extends Model
         'details' => 'array',
         'prices' => 'array',
         'show_dollar_price' => 'boolean',
+        'show_public' => 'boolean',
         'access_all_courses' => 'boolean',
         'access_specialization_programs' => 'boolean',
         'access_all_webinars' => 'boolean',

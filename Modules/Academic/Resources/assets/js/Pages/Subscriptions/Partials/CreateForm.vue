@@ -41,6 +41,7 @@ const form = useForm({
     }],
     show_dollar_price: true,
     status: true,
+    show_public: true,
     period: null,
     order_number: 1,
     access_all_courses: false,
@@ -171,6 +172,20 @@ const removePrice = (indexToRemove) => {
                     <input v-model="form.status" type="checkbox" class="form-checkbox rounded-full" />
                     <span>Activo</span>
                 </label>
+            </div>
+            <div class="col-span-6">
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input v-model="form.show_public" type="checkbox" class="form-checkbox mt-0.5" />
+                    <span>
+                        <span class="block font-medium">Mostrar al público</span>
+                        <span class="block text-xs text-gray-500">
+                            Si lo desactivas, el plan no aparece en las páginas públicas y nadie puede comprarlo.
+                            Los administradores y vendedores sí pueden ofrecerlo en las negociaciones o matricular
+                            alumnos en él desde Estudiantes.
+                        </span>
+                    </span>
+                </label>
+                <InputError :message="form.errors.show_public" class="mt-2" />
             </div>
             <div class="col-span-6">
                 <div class="p-4 border border-[#888ea8] dark:border-[#1b2e4b] rounded">

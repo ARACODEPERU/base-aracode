@@ -68,8 +68,13 @@
             ? `${title} (${period})`
             : title;
         const price = money((obj.prices || [])[0]);
+        // Marca los planes ocultos al público: aquí sí se pueden matricular.
+        const hidden = obj.show_public === false || obj.show_public === 0
+            ? ' (oculto al público)'
+            : '';
+        const base = `${conPeriodo}${hidden}`;
 
-        return price ? `${conPeriodo} / precio: ${price}` : conPeriodo;
+        return price ? `${base} / precio: ${price}` : base;
     };
 
     onMounted(() => {

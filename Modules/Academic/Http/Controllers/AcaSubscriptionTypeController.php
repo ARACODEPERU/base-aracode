@@ -49,6 +49,7 @@ class AcaSubscriptionTypeController extends Controller
     public function landing()
     {
         $plans = AcaSubscriptionType::where('status', '1')
+            ->publiclyVisible()
             ->orderBy('order_number')
             ->orderBy('id')
             ->get()
@@ -508,6 +509,7 @@ class AcaSubscriptionTypeController extends Controller
                 'period' => 'required',
                 'recurring_enabled' => 'nullable|boolean',
                 'test_mode' => 'nullable|boolean',
+                'show_public' => 'nullable|boolean',
                 'can_use_specialized_agents' => 'nullable|boolean',
             ],
             [
@@ -564,6 +566,11 @@ class AcaSubscriptionTypeController extends Controller
             'price_note' => $request->get('price_note'),
             'price_note_below' => $request->get('price_note_below'),
             'status' => $request->get('status') ?? false,
+            // Visibilidad pública. Si el formulario no envía la casilla, el plan se
+            // mantiene visible para no ocultarlo por accidente.
+            'show_public' => $request->has('show_public')
+                ? $request->boolean('show_public')
+                : true,
             // Si el formulario no envía la casilla, el precio en dólares se muestra.
             'show_dollar_price' => $request->has('show_dollar_price')
                 ? $request->boolean('show_dollar_price')

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPA Academy - Business School</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; }
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; background-color: white; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); border-radius: 8px; }
+        h1 { text-align: center; color: #333; }
+        p { line-height: 22px; text-align: justify; }
+        .card-container { display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 20px; }
+        .boton-degradado-campus { width: 100%; padding: 10px 20px; border: none; border-radius: 10px; background: linear-gradient(45deg, #ee0000, #ee6030); color: white; font-size: 16px; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); }
+        footer { padding: 2px 15px; text-align: center; background: #000; color: #fff; }
+        footer a { text-decoration: none; color: yellow; }
+    </style>
+</head>
+<body>
+    <br>
+    <div class="container">
+        <img style="width: 100%;" src="https://academy.globalcpaperu.com/img/banner-email.jpg" alt="Encabezado">
+        <br>
+        <h1>
+            <img style="width: 25px;" alt="🎉" src="https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/32.png">
+            &nbsp; ¡Gracias por tu preferencia! &nbsp;
+            <img style="width: 25px;" alt="🎉" src="https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/32.png">
+        </h1>
+        <p>Estimado(a) {{alumno.nombre}},<br>
+            Te agradecemos por confiar en nosotros. Es una excelente elección que estamos seguros marcará la diferencia en tu camino profesional.
+        </p>
+
+        <br>
+        <div>
+            <b>Tu acceso ya está habilitado.</b> <br>
+            Puedes ingresar ahora y comenzar a vivir la experiencia.<br><br>
+            <div class="card-container">
+                <p>
+                    👤 Usuario: {{alumno.correo}}
+                    <br>
+                    🔑 Tu contraseña de acceso o tu N° de DNI.
+                </p>
+                <a href="{{enlaces.plataforma}}" style="margin-top: 20px;">
+                    <button class="boton-degradado-campus">Ingresar a la plataforma</button>
+                </a>
+            </div>
+
+            <b>Dentro de la plataforma podrás:</b><br>
+            – Acceder y descargar los materiales de trabajo<br>
+            – Revisar las grabaciones sin fecha de caducidad<br>
+            – Tu Certificado <br><br>
+
+            <b>Confianza y respaldo técnico</b><br>
+            Formarás parte de una escuela respaldada por profesionales con experiencia en <b>firmas líderes</b>, y reconocida como <b>Approved Learning Partner (ALP) de ACCA</b>. Este estándar garantiza rigurosidad técnica y aplicabilidad práctica desde el primer día.
+            <br><br>
+            <b>Soporte inmediato</b><br>
+            Si necesitas asistencia, puedes escribirnos en todo momento al WhatsApp: <b>+51 967 052 506</b>.<br><br><br>
+            Gracias por confiar en <b>CPA Academy</b>. Estamos comprometidos en acompañarte en cada etapa de tu avance profesional.<br><br>
+
+            Atentamente,<br><br><br>
+
+            Equipo de CPA Academy<br>
+            academy.globalcpaperu.com<br>
+        </div>
+        <p style="text-align: center; font-size: 14px;">
+            CPA Academy, Jirón Pedro Conde Nro. 514, Oficina 204., Distrito de Lince, Provincia de Lima, Perú, +51 967052506
+        </p>
+        <br>
+        <footer>
+            <p style="text-align: center; font-size: 15px;">
+                &copy; Derechos Reservados {{empresa.nombre}} | Desarrollado por
+                <a href="https://aracodeperu.com/">Aracode Smart Solutions</a>
+            </p>
+        </footer>
+    </div>
+</body>
+</html>

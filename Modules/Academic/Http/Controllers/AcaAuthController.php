@@ -178,10 +178,18 @@ class AcaAuthController extends Controller
 
     public function userVerification($id)
     {
+        // Un plan oculto no se compra desde el sitio público; el personal sí lo ve.
+        $subscription = AcaSubscriptionType::findOrFail($id);
+
+        if (! $subscription->isPubliclyVisible()
+            && ! AcaSubscriptionType::viewerCanSeeHidden(Auth::user())) {
+            abort(404);
+        }
+
         $personInvoice = Person::find(Auth::user()->person_id);
 
         return Inertia::render('Landing/Academic/StepsPayVerification', [
-            'subscription' => AcaSubscriptionType::find($id),
+            'subscription' => $subscription,
             'personInvoice' => $personInvoice
         ]);
     }

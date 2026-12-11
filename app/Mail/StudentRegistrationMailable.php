@@ -10,15 +10,14 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use App\Support\MailSender;
+use Modules\Academic\Support\UsesEmailTemplate;
 
 class StudentRegistrationMailable extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
-    /** @var int Intentos, compatibles con el worker general. */
     public int $tries = 3;
-
-    /** @var array<int, int> Demoras entre reintentos, en segundos. */
     public array $backoff = [60, 300];
 
     /**
@@ -38,16 +37,56 @@ class StudentRegistrationMailable extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address(MailSender::address(), MailSender::name()),
-            subject: 'Student Registration Mailable',
+            from: new Address(MailSender::address('capacitacion@globalcpaperu.com'), MailSender::name()),
+            subject: $this->emailTemplateResult()['subject'] ?? 'Bienvenido a CPA Academy',
         );
     }
 
-    public function build()
+    public function content(): Content
     {
-        return $this->view('emails.grattitude_landing', [
-            'data' => $this->data
-        ]);
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
+        return new Content(
+            view: 'emails.grattitude_landing',
+            with: ['data' => $this->data],
+        );
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'bienvenida_web';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        $cursos = [];
+
+        foreach ((array) data_get($this->data, 'courses', []) as $course) {
+            $cursos[] = [
+                'titulo' => (string) data_get($course, 'name', ''),
+                'descripcion' => (string) data_get($course, 'description', ''),
+                'imagen' => (string) data_get($course, 'image', ''),
+            ];
+        }
+
+        return [
+            'alumno' => [
+                'nombre' => (string) data_get($this->data, 'names', ''),
+                'correo' => (string) data_get($this->data, 'email', ''),
+            ],
+            'empresa' => ['nombre' => (string) config('app.name')],
+            'credenciales' => [
+                'usuario' => (string) data_get($this->data, 'user', ''),
+                'clave' => (string) data_get($this->data, 'password', ''),
+            ],
+            'acuerdo' => ['cursos' => $cursos],
+            'enlaces' => ['plataforma' => url('/login')],
+        ];
     }
     /**
      * Get the attachments for the message.
