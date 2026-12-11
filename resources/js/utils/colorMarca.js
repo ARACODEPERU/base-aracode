@@ -62,6 +62,13 @@ export const GRUPOS_PALETA = [
         ],
     },
     {
+        titulo: 'Banner del campus',
+        roles: [
+            { key: 'bannerFrom', label: 'Banner de inicio (color inicial)', claro: '#4f46e5', oscuro: '#4f46e5' },
+            { key: 'bannerTo', label: 'Banner de inicio (color final)', claro: '#7c3aed', oscuro: '#7c3aed' },
+        ],
+    },
+    {
         titulo: 'Encabezado y pie',
         roles: [
             { key: 'headerBg', label: 'Fondo del encabezado', claro: '#ffffff', oscuro: '#0e1726' },
@@ -94,6 +101,8 @@ export const VARIABLE_POR_ROL = {
     sidebarActiveText: '--brand-sidebar-active-text',
     sidebarModuleActiveBg: '--brand-sidebar-module-active-bg',
     sidebarModuleActiveText: '--brand-sidebar-module-active-text',
+    bannerFrom: '--brand-banner-from',
+    bannerTo: '--brand-banner-to',
     headerBg: '--brand-header-bg',
     headerText: '--brand-header-text',
     footerBg: '--brand-footer-bg',

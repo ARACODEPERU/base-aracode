@@ -358,6 +358,7 @@ const guardar = () => {
                     <p class="mb-2 text-sm text-white-dark">
                         Así se verá {{ pestana === "alumno" ? "el campus del alumno" : "el panel" }}
                         en modo {{ modo }}. Cambia un color y la muestra se actualiza al instante.
+                        El banner es el encabezado de color de pantallas como Testimonios.
                     </p>
                     <p class="mb-4 text-xs font-semibold text-primary">
                         Toca una zona de la muestra para encontrar su color, o toca un
@@ -393,6 +394,32 @@ const guardar = () => {
                                 CPA Academy
                             </span>
                             <span>{{ pestana === "alumno" ? "Campus" : "Panel" }}</span>
+                        </div>
+
+                        <div
+                            class="px-3 pt-3"
+                            title="Banner del campus"
+                            @click.self="enfocarCampo('bannerFrom')"
+                        >
+                            <div
+                                class="rounded-md px-3 py-3 text-[11px] font-bold"
+                                title="Banner de inicio (color inicial)"
+                                :class="{ 'muestra-destacada': muestraResaltada === 'bannerFrom' }"
+                                :style="{
+                                    backgroundImage:
+                                        'linear-gradient(to right, var(--brand-banner-from), var(--brand-banner-to))',
+                                    color: 'var(--brand-button-text)',
+                                }"
+                                @click.stop="enfocarCampo('bannerFrom')"
+                            >
+                                <span
+                                    title="Banner de inicio (color final)"
+                                    :class="{ 'muestra-destacada': muestraResaltada === 'bannerTo' }"
+                                    @click.stop="enfocarCampo('bannerTo')"
+                                >
+                                    Banner del campus: Testimonios, Cursos y más
+                                </span>
+                            </div>
                         </div>
 
                         <div class="flex gap-2 p-2" title="Fondo del contenido" @click.self="enfocarCampo('bg')">

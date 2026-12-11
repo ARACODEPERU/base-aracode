@@ -203,6 +203,19 @@
 }
 
 /* --------------------------------------------------------------------------
+ * Banner de inicio del campus (Testimonios y pantallas con encabezado)
+ * ------------------------------------------------------------------------ */
+
+.student-campus .main-content .brand-banner {
+    background-color: rgb(var(--brand-banner-from));
+    background-image: linear-gradient(
+        to right,
+        rgb(var(--brand-banner-from)),
+        rgb(var(--brand-banner-to))
+    );
+}
+
+/* --------------------------------------------------------------------------
  * Campos y pestañas del campus
  * ------------------------------------------------------------------------ */
 

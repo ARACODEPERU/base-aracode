@@ -30,6 +30,8 @@ class BrandingController extends Controller
         'sidebarActiveText',
         'sidebarModuleActiveBg',
         'sidebarModuleActiveText',
+        'bannerFrom',
+        'bannerTo',
         'headerBg',
         'headerText',
         'footerBg',

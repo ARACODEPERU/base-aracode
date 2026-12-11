@@ -297,7 +297,7 @@
     <AppLayout title="Testimonios">
         <div class="max-w-screen-2xl mx-auto p-4 md:p-6 2xl:p-10">
             <!-- Encabezado -->
-            <div class="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-6 md:p-8 mb-6 shadow-lg">
+            <div class="rounded-2xl brand-banner text-white p-6 md:p-8 mb-6 shadow-lg">
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>
                         <h1 class="text-2xl md:text-3xl font-bold mb-2">Testimonios</h1>

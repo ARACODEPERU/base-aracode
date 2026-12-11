@@ -10,6 +10,9 @@
     --brand-primary-light: 234 241 255; /* #eaf1ff */
     --brand-secondary: 128 93 202; /* #805dca */
     --brand-secondary-light: 235 228 247; /* #ebe4f7 */
+    /* Banner de las pantallas del alumno: degradado de dos colores. */
+    --brand-banner-from: 79 70 229; /* #4f46e5 */
+    --brand-banner-to: 124 58 237; /* #7c3aed */
 
     /* Paleta del panel (Configuraciones → Branding). Solo la usan las reglas
        de branding-panel.css, dentro del layout con sesión iniciada. */
@@ -63,6 +66,8 @@ body.dark {
     --brand-input-text: 224 230 237;
     --brand-table-bg: 14 23 38;
     --brand-table-header-bg: 25 30 58;
+    --brand-banner-from: 79 70 229;
+    --brand-banner-to: 124 58 237;
 }
 
 /* Mantiene el encabezado principal por encima de las barras pegajosas del contenido. */
