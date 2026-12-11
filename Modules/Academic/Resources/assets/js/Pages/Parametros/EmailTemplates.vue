@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import axios from 'axios';
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import Swal from 'sweetalert2';
@@ -180,12 +180,57 @@ const uploadImage = async () => {
     }
 };
 
-const copyImageUrl = async () => {
-    try {
-        await navigator.clipboard.writeText(image.url);
-    } catch (error) {
-        // Si el navegador bloquea el portapapeles, el campo permite copiar a mano.
+// El portapapeles moderno solo funciona en https o localhost. En el resto de
+// casos se copia con un campo temporal (execCommand).
+const copyText = async (text) => {
+    if (!text) {
+        return false;
     }
+
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+
+            return true;
+        } catch (error) {
+            // Se intenta con el método antiguo.
+        }
+    }
+
+    try {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.top = '-1000px';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, text.length);
+
+        const copied = document.execCommand('copy');
+        document.body.removeChild(field);
+
+        return copied;
+    } catch (error) {
+        return false;
+    }
+};
+
+const imageCopied = ref(false);
+const imageCopyFailed = ref(false);
+
+const copyImageUrl = async () => {
+    const copied = await copyText(image.url);
+
+    imageCopied.value = copied;
+    imageCopyFailed.value = !copied;
+
+    setTimeout(() => {
+        imageCopied.value = false;
+        imageCopyFailed.value = false;
+    }, 2500);
 };
 
 const insertImage = () => {
@@ -406,6 +451,146 @@ const restoreVersion = async (version) => {
     }
 };
 
+/* ----------------- Clic en la vista previa: ir al código ----------------- */
+
+const previewFrame = ref(null);
+
+// Lista de clases ordenada, para comparar el elemento de la vista previa con
+// la etiqueta del código.
+const classKey = (value) => (value || '').trim().split(/\s+/).filter(Boolean).sort().join(' ');
+
+// Lleva el cursor del editor a la línea indicada (desde 1).
+const goToLine = (line) => {
+    const field = bodyField.value;
+
+    if (!field || line < 1) {
+        return;
+    }
+
+    const lines = (current.value.body || '').split('\n');
+    const index = Math.min(line, lines.length);
+    let position = 0;
+
+    for (let i = 0; i < index - 1; i += 1) {
+        position += lines[i].length + 1;
+    }
+
+    field.focus();
+    field.selectionStart = position;
+    field.selectionEnd = position + (lines[index - 1]?.length || 0);
+    // Si el editor quedó fuera del panel visible, primero se acerca.
+    field.scrollIntoView({ block: 'nearest' });
+    field.scrollTop = Math.max(0, (index - 1) * 20 - 80);
+    field.dispatchEvent(new Event('scroll'));
+};
+
+const lineOfOffset = (text, offset) => (text.slice(0, offset).match(/\n/g) || []).length + 1;
+
+// Busca en el código la etiqueta que corresponde al elemento pulsado:
+// mismo nombre, mismas clases y misma posición entre sus parecidos.
+const sourceLineForElement = (element) => {
+    const body = current.value.body || '';
+    const tag = element.tagName.toLowerCase();
+    const signature = classKey(element.getAttribute('class'));
+
+    const sameTag = [...body.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'gi'))];
+    const sameSignature = sameTag.filter((match) => {
+        const attribute = /class\s*=\s*"([^"]*)"/i.exec(match[0]);
+
+        return classKey(attribute?.[1]) === signature;
+    });
+
+    let position = -1;
+
+    if (signature !== '') {
+        const candidates = sameSignature.length ? sameSignature : sameTag;
+
+        // Posición del elemento entre los de su misma firma en la vista previa.
+        const frame = previewFrame.value?.contentDocument;
+        const all = frame
+            ? [...frame.querySelectorAll(tag)].filter((item) => classKey(item.getAttribute('class')) === signature)
+            : [];
+        const order = Math.max(0, all.indexOf(element));
+        const target = candidates[order] || candidates[candidates.length - 1];
+        position = target ? target.index : -1;
+    } else {
+        // Sin clases: se usa el texto visible.
+        const text = (element.innerText || '').trim();
+
+        if (text !== '' && text.length < 80) {
+            position = body.indexOf(text);
+        }
+
+        if (position < 0) {
+            const tagMatches = sameTag;
+            const frame = previewFrame.value?.contentDocument;
+            const all = frame ? [...frame.querySelectorAll(tag)] : [];
+            const order = Math.max(0, all.indexOf(element));
+            const target = tagMatches[order] || tagMatches[tagMatches.length - 1];
+            position = target ? target.index : -1;
+        }
+    }
+
+    if (position < 0) {
+        return null;
+    }
+
+    return lineOfOffset(body, position);
+};
+
+const bindPreviewClicks = () => {
+    const frame = previewFrame.value?.contentDocument;
+
+    if (!frame || frame.body?.dataset.clicksBound === '1') {
+        return;
+    }
+
+    frame.body.dataset.clicksBound = '1';
+
+    const style = frame.createElement('style');
+    style.textContent = 'a, h1, h2, h3, h4, h5, h6, p, img, td, li, span, strong, div { cursor: pointer; } '
+        + 'a:hover, h1:hover, h2:hover, h3:hover, h4:hover, p:hover, img:hover, td:hover, li:hover { outline: 2px solid #4361ee; outline-offset: 2px; }';
+    frame.head.appendChild(style);
+
+    frame.addEventListener('click', (event) => {
+        event.preventDefault();
+
+        const element = event.target.closest('h1, h2, h3, h4, h5, h6, p, img, a, td, li, strong, span, div');
+
+        if (!element) {
+            return;
+        }
+
+        const line = sourceLineForElement(element);
+
+        if (line) {
+            goToLine(line);
+        }
+    });
+};
+
+/* --------------------- Rueda del mouse por zonas ------------------------- */
+
+// Con el mouse fuera de los tres paneles, la rueda mueve solo el código.
+const onWheel = (event) => {
+    if (event.target.closest('[data-mail-zone]')) {
+        return;
+    }
+
+    const field = bodyField.value;
+
+    if (!field || field.scrollHeight <= field.clientHeight) {
+        return;
+    }
+
+    field.scrollTop += event.deltaY;
+    field.dispatchEvent(new Event('scroll'));
+    event.preventDefault();
+};
+
+onMounted(() => window.addEventListener('wheel', onWheel, { passive: false }));
+onBeforeUnmount(() => window.removeEventListener('wheel', onWheel));
+
 refreshPreview();
 </script>
 
@@ -419,13 +604,13 @@ refreshPreview();
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div class="grid grid-cols-1 gap-6 xl:h-[calc(100vh_-_150px)] xl:grid-cols-12">
                 <!-- Lista de correos -->
-                <div class="xl:col-span-3">
-                    <div class="panel">
+                <div class="xl:col-span-3 xl:h-full xl:min-h-0">
+                    <div class="panel flex h-full min-h-0 flex-col" data-mail-zone>
                         <input v-model="search" type="search" class="form-input w-full" placeholder="Buscar correo..." />
 
-                        <div class="mt-4 max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+                        <div class="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
                             <div v-for="group in grouped" :key="group.group">
                                 <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">{{ group.group }}</p>
                                 <button
@@ -447,8 +632,8 @@ refreshPreview();
                 </div>
 
                 <!-- Editor -->
-                <div class="xl:col-span-5">
-                    <div v-if="current" class="panel">
+                <div class="xl:col-span-5 xl:h-full xl:min-h-0">
+                    <div v-if="current" class="panel h-full min-h-0 overflow-y-auto" data-mail-zone>
                         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ meta.group }}</p>
                         <h3 class="mt-1 text-lg font-bold text-slate-800 dark:text-white">{{ meta.name }}</h3>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ meta.description }}</p>
@@ -532,11 +717,21 @@ refreshPreview();
                                         class="form-input w-full text-xs"
                                         @focus="$event.target.select()"
                                     />
-                                    <button type="button" class="btn btn-sm btn-outline-primary shrink-0" @click="copyImageUrl">Copiar</button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm shrink-0"
+                                        :class="imageCopied ? 'btn-success' : 'btn-outline-primary'"
+                                        @click="copyImageUrl"
+                                    >
+                                        {{ imageCopied ? 'Copiado' : 'Copiar' }}
+                                    </button>
                                     <button type="button" class="btn btn-sm btn-primary shrink-0" @click="insertImage">Insertar</button>
                                 </div>
                                 <p class="mt-1 text-xs text-slate-500">
                                     «Insertar» agrega la etiqueta &lt;img&gt; en el cursor del editor.
+                                </p>
+                                <p v-if="imageCopyFailed" class="mt-1 text-xs text-danger">
+                                    El navegador no dejó copiar. Selecciona la ruta y cópiala con Ctrl+C.
                                 </p>
                             </div>
                         </div>
@@ -656,8 +851,8 @@ refreshPreview();
                 </div>
 
                 <!-- Vista previa -->
-                <div class="xl:col-span-4">
-                    <div class="panel">
+                <div class="xl:col-span-4 xl:h-full xl:min-h-0">
+                    <div class="panel h-full min-h-0 overflow-y-auto" data-mail-zone>
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Vista previa con datos de prueba</p>
@@ -669,13 +864,19 @@ refreshPreview();
                             </div>
                         </div>
 
-                        <div class="mt-4 overflow-auto rounded-md border border-slate-200 bg-slate-50 p-2 dark:border-slate-700">
+                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                            Haz clic en un elemento de la vista previa para ir a su código en el editor.
+                        </p>
+
+                        <div class="mt-2 overflow-auto rounded-md border border-slate-200 bg-slate-50 p-2 dark:border-slate-700">
                             <iframe
+                                ref="previewFrame"
                                 :srcdoc="preview.html"
-                                sandbox=""
+                                sandbox="allow-same-origin"
                                 class="mx-auto block h-[640px] bg-white"
                                 :style="{ width: preview.device === 'mobile' ? '380px' : '100%' }"
                                 title="Vista previa del correo"
+                                @load="bindPreviewClicks"
                             ></iframe>
                         </div>
                     </div>
