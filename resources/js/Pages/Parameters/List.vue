@@ -5,7 +5,7 @@
     import Keypad from '@/Components/Keypad.vue';
     import { Link, router, useForm } from '@inertiajs/vue3';
     import { Dropdown, Menu, MenuItem, Input, Select, Textarea, message } from 'ant-design-vue';
-    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, ref } from 'vue';
     import Navigation from '@/Components/vristo/layout/Navigation.vue';
     // Ayuda de las credenciales de Google Calendar (boton "?" + guia).
     import GoogleCalendarCredentialHelp from 'Modules/Health/Resources/assets/js/Components/GoogleCalendarCredentialHelp.vue';
@@ -91,45 +91,14 @@
             : filas;
     });
 
-    const alternarOrden = () => {
-        criterio.value = criterio.value === 'prefijo' ? 'codigo' : 'prefijo';
-    };
+    // Al elegir pestañas se abre la primera para que nunca queden vacías.
+    const verPestanas = () => {
+        vista.value = 'pestanas';
 
-    const alternarVista = () => {
-        vista.value = vista.value === 'lista' ? 'pestanas' : 'lista';
-
-        // Al abrir las pestañas se muestra la primera para que nunca queden
-        // vacías; al volver a la lista se conserva cuál estaba abierta.
-        if (vista.value === 'pestanas' && prefijoActivo.value === null) {
+        if (prefijoActivo.value === null) {
             prefijoActivo.value = prefijos.value[0]?.prefijo ?? '';
         }
     };
-
-    /*
-     * Barra inferior: aparece solo cuando el mouse se acerca al borde de abajo y
-     * se va al alejarlo. Se escucha el movimiento en toda la ventana (y no en un
-     * recuadro invisible) para no bloquear ningún clic de la tabla.
-     */
-    const DISTANCIA_AL_BORDE = 140; // píxeles desde el fondo
-    const barraVisible = ref(false);
-
-    const alMoverRaton = (evento) => {
-        barraVisible.value = evento.clientY >= window.innerHeight - DISTANCIA_AL_BORDE;
-    };
-
-    onMounted(() => {
-        // Sin mouse (tabletas y teléfonos) no hay hover posible: la barra se
-        // muestra siempre en vez de quedar inalcanzable.
-        if (window.matchMedia?.('(hover: none)')?.matches) {
-            barraVisible.value = true;
-
-            return;
-        }
-
-        window.addEventListener('mousemove', alMoverRaton);
-    });
-
-    onBeforeUnmount(() => window.removeEventListener('mousemove', alMoverRaton));
 </script>
 
 <template>
@@ -169,8 +138,53 @@
                             </div>
                         </div>
                     </div>
-                    <!-- Pestañas por prefijo: una por cómo empiezan los códigos -->
+                    <!-- Orden y vista: por prefijo (IA, SC, PO...) o por código completo -->
+                    <div class="flex flex-wrap items-center gap-2 px-4 pb-4">
+                        <span class="text-sm text-gray-500 dark:text-gray-400">Ordenar:</span>
+                        <button
+                            type="button"
+                            class="btn"
+                            :class="criterio === 'prefijo' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="criterio = 'prefijo'"
+                        >
+                            Por prefijo
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            :class="criterio === 'codigo' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="criterio = 'codigo'"
+                        >
+                            Por código
+                        </button>
+                        <span class="mx-2 h-5 w-px bg-gray-300 dark:bg-gray-600"></span>
+                        <button
+                            type="button"
+                            class="btn"
+                            :class="vista === 'lista' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="vista = 'lista'"
+                        >
+                            Lista
+                        </button>
+                        <button
+                            type="button"
+                            class="btn"
+                            :class="vista === 'pestanas' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="verPestanas"
+                        >
+                            Pestañas
+                        </button>
+                    </div>
+                    <!-- Pestañas por prefijo: una por cómo empiezan los códigos de ese momento -->
                     <div v-if="vista === 'pestanas'" class="flex flex-wrap gap-2 px-4 pb-4">
+                        <button
+                            type="button"
+                            class="btn"
+                            :class="prefijoActivo === null ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="prefijoActivo = null"
+                        >
+                            Todos
+                        </button>
                         <button
                             v-for="grupo in prefijos"
                             :key="grupo.prefijo"
@@ -198,9 +212,6 @@
                                     </th>
                                     <th>
                                         Valor
-                                    </th>
-                                    <th class="text-center">
-                                        Estado
                                     </th>
                                 </tr>
                             </thead>
@@ -283,12 +294,11 @@
                                                 v-model:value="parameter.value_default"
                                                 style="width: 100%"
                                                 show-count
-                                                :maxlength="['P000022', 'P000026', 'P000027', 'P000034', 'P000035', 'P000036', 'P000037'].includes(parameter.parameter_code) ? 100000 : 5000"
+                                                :maxlength="['P000022', 'P000034', 'P000035', 'P000036', 'P000037'].includes(parameter.parameter_code) ? 100000 : 5000"
                                                 :autoSize="{ minRows: 3, maxRows: 20 }"
                                                 @blur="updateDefaultValue(parameter.id, parameter.value_default)"
                                                 >
                                             </Textarea>
-                                            <small v-if="parameter.parameter_code === 'P000026' || parameter.parameter_code === 'P000027'">El contenido se sincroniza al perder el foco</small>
                                             <small v-if="parameter.parameter_code === 'P000022'" class="block text-blue-700 dark:text-blue-300">
                                                 Pega aquí el código completo de GTM, GA4 o píxeles, o solo el ID GTM-XXXXXXX.
                                                 No pegues el mismo contenedor dos veces ni dejes el ID GA4 fijo en el layout.
@@ -345,52 +355,11 @@
                                             </label>
                                         </template>
                                     </td>
-                                    <td class="text-center">
-                                        <template v-if="parameter.sync_status === 'Actualizado'">
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                                </svg>
-                                                Actualizado
-                                            </span>
-                                        </template>
-                                        <template v-else-if="parameter.sync_status === 'Pendiente'">
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                                                <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
-                                                </svg>
-                                                Pendiente
-                                            </span>
-                                        </template>
-                                    </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Barra inferior: se muestra al acercar el mouse al borde de abajo y desaparece al alejarlo -->
-        <div
-            class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center pb-5 transition-all duration-300"
-            :class="barraVisible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'"
-        >
-            <!--
-                Solo la pastilla recibe clics (la franja queda transparente al
-                mouse) y solo cuando está a la vista: oculta no debe atrapar un
-                clic, aunque su opacidad sea cero.
-            -->
-            <div
-                class="flex items-center gap-2 rounded-full border border-gray-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-800/95"
-                :class="barraVisible ? 'pointer-events-auto' : 'pointer-events-none'"
-            >
-                <button type="button" class="btn btn-primary" @click="alternarOrden">
-                    Ordenar: {{ criterio === 'prefijo' ? 'por prefijo' : 'por código' }}
-                </button>
-                <button type="button" class="btn btn-outline-primary" @click="alternarVista">
-                    {{ vista === 'lista' ? 'Pestañas' : 'Lista' }}
-                </button>
             </div>
         </div>
 

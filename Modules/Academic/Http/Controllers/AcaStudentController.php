@@ -646,6 +646,7 @@ class AcaStudentController extends Controller
 
         $coursesRegistered = AcaCapRegistration::query()
             ->join('aca_courses', 'aca_cap_registrations.course_id', '=', 'aca_courses.id')
+            ->where('aca_courses.status', true)
             ->where('aca_cap_registrations.student_id', $student_id)
             ->where(function ($query) use ($today) {
                 $query->where('aca_cap_registrations.unlimited', true)
@@ -767,7 +768,9 @@ class AcaStudentController extends Controller
         // 4. Obtener todos los cursos disponibles
         // Sin teacher.person: el catalogo del alumno solo necesita los datos
         // del curso, no la informacion personal del docente.
+        // Solo cursos activos: un curso con Active en falso no se ofrece al alumno.
         $allCourses = AcaCourse::with('modules.themes.contents')
+                ->where('status', true)
                 ->with('modality')
                 ->with('landing:id,course_id,url_slug,is_published')
                 ->orderBy('id', 'DESC')

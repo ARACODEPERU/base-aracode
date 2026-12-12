@@ -33,7 +33,9 @@ class OneFreeCourseController extends Controller
 
     public function index($id)
     {
-        $courses = AcaCourse::where('type_description','<>','Programas de Especialización')->get();
+        $courses = AcaCourse::where('type_description','<>','Programas de Especialización')
+            ->where('status', true)
+            ->get();
 
         $landingPage = CmsLanding::where('menu_id', $id)->first();
 

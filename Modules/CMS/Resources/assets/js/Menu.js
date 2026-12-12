@@ -10,6 +10,7 @@ import {
     faFaceGrinStars,
     faSitemap,
     faFileContract,
+    faFileLines,
     faEnvelope,
     faUsers
 } from "@fortawesome/free-solid-svg-icons";
@@ -121,6 +122,13 @@ const menuCMS = {
             text: "Sitemap",
             permissions: "cms_dashboard",
             icom: faSitemap,
+        },
+        {
+            route: menuRoute("cms_robots_llms"),
+            status: false,
+            text: "LLMs / Robots",
+            permissions: "cms_llms_robots",
+            icom: faFileLines,
         },
         {
             route: menuRoute("cms_legal_documents_list"),

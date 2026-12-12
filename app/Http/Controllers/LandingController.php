@@ -78,7 +78,14 @@ class LandingController extends Controller
     public function computerStore()
     {
         $categories = OnliItem::select('category_description')->groupBy('category_description')->get();
-        $products = OnliItem::where('status', true)->inRandomOrder()->get();
+        // Los productos de cursos inactivos no se muestran en la tienda.
+        $products = OnliItem::where('status', true)
+            ->where(function ($query) {
+                $query->whereNotIn('entitie', [\Modules\Onlineshop\Entities\OnliItem::COURSE_ENTITIE, \Modules\Academic\Entities\AcaCourse::class])
+                    ->orWhereHas('course', fn ($course) => $course->where('status', true));
+            })
+            ->inRandomOrder()
+            ->get();
 
         $promotions = CmsSection::where('component_id', 'carrusel_productos_2')
             ->with('items.item.items')
@@ -110,7 +117,9 @@ class LandingController extends Controller
 
     public function academicPrices()
     {
-        $subscriptions  = AcaSubscriptionType::orderBy('order_number')->get();
+        $subscriptions  = AcaSubscriptionType::publiclyVisible()
+            ->orderBy('order_number')
+            ->get();
         //dd($subscriptions);
         return Inertia::render('Landing/Academic/CoursesSubscriptions', [
             'subscriptions' => $subscriptions
@@ -119,6 +128,15 @@ class LandingController extends Controller
 
     public function academiCreatePayment($id)
     {
+        $subscription = AcaSubscriptionType::findOrFail($id);
+
+        // Un plan oculto no se compra desde el sitio público. El personal de
+        // ventas sí puede abrirlo para ofrecerlo o matricular al alumno.
+        if (! $subscription->isPubliclyVisible()
+            && ! AcaSubscriptionType::viewerCanSeeHidden(Auth::user())) {
+            abort(404);
+        }
+
         if (Auth::check()) {
             // Si el usuario está autenticado, lo redirige a la ruta `academic_step_verification`
             return redirect()->route('academic_step_verification', $id);
@@ -126,7 +144,7 @@ class LandingController extends Controller
 
         // Si no está autenticado, muestra la vista actual con la suscripción
         return Inertia::render('Landing/Academic/StepsPayLogin', [
-            'subscription' => AcaSubscriptionType::find($id)
+            'subscription' => $subscription
         ]);
     }
 }

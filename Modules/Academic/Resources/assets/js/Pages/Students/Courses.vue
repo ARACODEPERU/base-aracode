@@ -106,7 +106,7 @@
 
     // Curso no disponible: en vez de no hacer nada, ofrece ver la informacion
     // publica del curso y redirige a la landing (/curso/{slug}) o, si el curso
-    // no tiene landing publicada, a la descripcion (/curso-descripcion/{id}).
+    // no tiene landing publicada, al listado de cursos (/cursos).
     const viewCourseInfo = (course) => {
         Swal2.fire({
             title: '¿Ver información del curso?',
@@ -124,7 +124,7 @@
             const hasLanding = course.url_slug && (course.landing_published === true || course.landing_published === 1);
             const url = hasLanding
                 ? route('course_url_slug', course.url_slug)
-                : route('web_curso_descripcion', course.slug ?? course.id);
+                : route('web_courses');
 
             window.open(url, '_blank');
         });

@@ -189,6 +189,7 @@ class OneFreeCoursePublicController extends Controller
         }
 
         return AcaCourse::whereIn('id', $ids->all())
+            ->where('status', true)
             ->get(['id', 'description'])
             ->sortBy(fn ($curso) => $ids->search((int) $curso->id))
             ->values();

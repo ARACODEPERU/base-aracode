@@ -122,10 +122,10 @@ const updateParameter = () => {
                     class="mt-1 block p-2.5 w-full text-sm text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
                     id="value_default"
                     v-model="form.value_default"
-                    :rows="['P000022', 'P000026', 'P000027', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 15 : 5"
-                    :maxlength="['P000022', 'P000026', 'P000027', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 100000 : 5000"
+                    :rows="['P000022', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 15 : 5"
+                    :maxlength="['P000022', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 100000 : 5000"
                 ></textarea>
-                <small class="text-gray-500">{{ form.value_default?.length || 0 }} / {{ ['P000022', 'P000026', 'P000027', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 100000 : 5000 }} caracteres</small>
+                <small class="text-gray-500">{{ form.value_default?.length || 0 }} / {{ ['P000022', 'P000034', 'P000035', 'P000036', 'P000037'].includes(form.parameter_code) ? 100000 : 5000 }} caracteres</small>
                 <InputError :message="form.errors.value_default" class="mt-2" />
                 <!-- Guía del parámetro de etiquetas: qué pegar, qué evitar y cómo comprobarlo -->
                 <div v-if="form.parameter_code === 'P000022'" class="mt-2 p-3 text-sm rounded-lg bg-blue-50 text-blue-900 dark:bg-gray-800 dark:text-blue-200">

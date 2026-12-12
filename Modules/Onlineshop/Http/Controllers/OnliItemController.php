@@ -39,6 +39,13 @@ class OnliItemController extends Controller
         if (request()->has('search')) {
             $items->where('name', 'like', '%' . request()->input('search') . '%');
         }
+        // Un producto de un curso inactivo no se muestra: el curso manda el
+        // estado y el producto queda oculto hasta que el curso se active.
+        $items->where(function ($query) {
+            $query->whereNotIn('entitie', [OnliItem::COURSE_ENTITIE, AcaCourse::class])
+                ->orWhereHas('course', fn ($course) => $course->where('status', true));
+        });
+
         if (request()->query('sort')) {
             $attribute = request()->query('sort');
             $sort_order = 'ASC';
@@ -141,6 +148,13 @@ class OnliItemController extends Controller
         $image_url = $request->get('image_view');
         $path = str_replace(asset('storage/'), "", $image_url);
 
+        // El producto nace con el estado del curso elegido, para que no se
+        // muestre un curso inactivo en la web.
+        $status = true;
+        if (in_array((string) $request->get('entitie'), [OnliItem::COURSE_ENTITIE, AcaCourse::class], true)) {
+            $status = (bool) AcaCourse::whereKey($request->get('item_id'))->value('status');
+        }
+
         $onliItem =  OnliItem::create([
             'item_id'                   => $request->get('item_id'),
             'entitie'                   => $request->get('entitie'),
@@ -151,7 +165,7 @@ class OnliItemController extends Controller
             'price'                     => $request->get('price'),
             'discount'                  => $request->get('discount') ?? 0,
             'image'                     => $path,
-            'status'                    => true,
+            'status'                    => $status,
             'additional'                => $request->get('additional'),
             'additional1'                => $request->get('additional1'),
         ]);

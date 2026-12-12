@@ -74,6 +74,9 @@ class SeedPermissionsUsersTableSeeder extends Seeder
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_editar']));
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_publicar']));
         array_push($permissions, Permission::firstOrCreate(['name' => 'cms_documentos_legales_eliminar']));
+        // Pantalla LLMs / Robots: edita public/llms.txt y public/robots.txt.
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_llms_robots']));
+        array_push($permissions, Permission::firstOrCreate(['name' => 'cms_llms_robots_editar']));
 
         foreach ($permissions as $permission) {
             foreach ($roles as $role) {

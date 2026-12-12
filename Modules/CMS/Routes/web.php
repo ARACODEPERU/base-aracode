@@ -26,6 +26,7 @@ use Modules\CMS\Http\Controllers\OneFreeCoursePublicController;
 use Modules\CMS\Http\Controllers\CmsContactMessageController;
 use Modules\CMS\Http\Controllers\CmsLegalDocumentController;
 use Modules\CMS\Http\Controllers\CmsBlogSubscribersController;
+use Modules\CMS\Http\Controllers\CmsRobotsLlmsController;
 
 Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('cms')->group(function () {
     Route::get('dashboard', [CMSController::class, 'dashboard'])->name('cms_dashboard');
@@ -171,6 +172,12 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('cms')->gro
         ->delete('blog-subscribers-admin/{id}', [CmsBlogSubscribersController::class, 'destroy'])->name('cms_blog_subscribers_destroy');
     Route::middleware(['permission:cms_blog_suscriptores_exportar'])
         ->get('blog-subscribers-admin/export', [CmsBlogSubscribersController::class, 'export'])->name('cms_blog_subscribers_export');
+
+    // LLMs / Robots: edita public/llms.txt y public/robots.txt como texto plano.
+    Route::middleware(['permission:cms_llms_robots'])
+        ->get('robots-llms', [CmsRobotsLlmsController::class, 'index'])->name('cms_robots_llms');
+    Route::middleware(['permission:cms_llms_robots_editar'])
+        ->put('robots-llms/{file}', [CmsRobotsLlmsController::class, 'update'])->name('cms_robots_llms_update');
 
     Route::get('sitemap', [CMSController::class, 'sitemap'])->name('cms_sitemap');
     Route::post('sitemap/generate', [CMSController::class, 'sitemapGenerate'])->name('cms_sitemap_generate');

@@ -13,6 +13,9 @@ class OnliItem extends Model
 {
     use HasFactory;
 
+    /** Valor de entitie que guarda Productos Web para los cursos. */
+    public const COURSE_ENTITIE = 'Modules-Academic-Entities-AcaCourse';
+
     protected $fillable = [
         'item_id',
         'entitie',
@@ -41,6 +44,40 @@ class OnliItem extends Model
     {
         return ($value ? asset('storage/' . $value) : asset($value));
     }
+    /**
+     * Un curso y su producto web comparten visibilidad. Si se activa o
+     * desactiva el producto, el curso cambia igual.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (OnliItem $item) {
+            if ($item->wasChanged('status')) {
+                $item->syncCourseStatus();
+            }
+        });
+    }
+
+    /** Si el producto web representa un curso del modulo Academico. */
+    public function isCourseItem(): bool
+    {
+        return in_array(trim((string) $this->entitie), [self::COURSE_ENTITIE, AcaCourse::class], true);
+    }
+
+    /**
+     * Copia el estado del producto web a su curso. Usa el query builder
+     * para no disparar eventos de AcaCourse y evitar un ciclo entre modelos.
+     */
+    public function syncCourseStatus(): void
+    {
+        if (! $this->isCourseItem()) {
+            return;
+        }
+
+        AcaCourse::query()
+            ->whereKey($this->item_id)
+            ->update(['status' => (bool) $this->status]);
+    }
+
     public function images(): HasMany
     {
         return $this->hasMany(OnliItemImage::class, 'item_id');

@@ -130,7 +130,7 @@ class CMSController extends Controller
 
         // Dynamic: Add published course landings
         try {
-            $courses = \Modules\Onlineshop\Entities\OnliItem::whereHas('course')
+            $courses = \Modules\Onlineshop\Entities\OnliItem::whereHas('course', fn ($query) => $query->where('status', true))
                 ->with(['course' => function ($q) {
                     $q->with('landing');
                 }])

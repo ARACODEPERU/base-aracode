@@ -2,6 +2,7 @@
 
 namespace Modules\Academic\Entities;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -51,6 +52,45 @@ class AcaCourse extends Model
         'sessions_count' => 'integer',
         'is_async' => 'boolean',
     ];
+
+    /**
+     * Solo cursos activos: en el panel el campo Active es la columna status.
+     * Un curso inactivo no se muestra en la web ni en el catalogo del alumno.
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where($query->getModel()->getTable() . '.status', true);
+    }
+
+    public function isActive(): bool
+    {
+        return (bool) $this->status;
+    }
+
+    /**
+     * El producto web del curso (Productos Web) sigue el mismo estado.
+     * Al activar o desactivar el curso se activa o desactiva su producto.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (AcaCourse $course) {
+            if ($course->wasChanged('status')) {
+                $course->syncWebProductStatus();
+            }
+        });
+    }
+
+    /**
+     * Copia el estado del curso a su producto web. Usa el query builder
+     * para no disparar eventos de OnliItem y evitar un ciclo entre modelos.
+     */
+    public function syncWebProductStatus(): void
+    {
+        OnliItem::query()
+            ->where('item_id', $this->getKey())
+            ->whereIn('entitie', [OnliItem::COURSE_ENTITIE, self::class])
+            ->update(['status' => (bool) $this->status]);
+    }
 
     /** Curso asincrono: se dicta con clases grabadas, sin sesiones en vivo ni fecha de fin. */
     public function isAsync(): bool

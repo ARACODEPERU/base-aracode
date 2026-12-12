@@ -296,26 +296,43 @@ watch(() => form.is_async, (isAsync) => {
                 </textarea>
                 <InputError :message="form.errors.certificate_description" class="mt-2" />
             </div>
-            <div v-if="P000018 == 1 || P000018 == true || P000018 == 'true'" class="col-span-6 sm:col-span-4">
-                <InputLabel for="discount" value="Descuento (Opcional)" />
-                <div>
-                    <input type="range" id="discount" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700" min="0" max="100" v-model="form.discount" />
-                    <div class="font-bold ltr:text-right rtl:text-left">
-                        <input type="text" class="form-input text-xs form-input-sm w-10 text-right px-2" :value="form.discount"> <span>%</span>
+            <div v-if="P000018 == 1 || P000018 == true || P000018 == 'true'" class="col-span-6">
+                <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                    <InputLabel for="discount" value="Descuento (Opcional)" />
+                    <div class="mt-2 flex items-center gap-3">
+                        <input
+                            type="range"
+                            id="discount"
+                            class="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-gray-200 dark:bg-gray-700"
+                            min="0"
+                            max="100"
+                            v-model="form.discount"
+                        />
+                        <div class="flex shrink-0 items-center gap-1">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                class="form-input w-20 text-right"
+                                v-model="form.discount"
+                            />
+                            <span class="text-sm font-semibold">%</span>
+                        </div>
                     </div>
-                </div>
-            </div>
-            <div v-if="P000018 == 1 || P000018 == true || P000018 == 'true'" class="col-span-6 sm:col-span-2">
-                <InputLabel value="¿A que alumnos les aplica el descuento?" />
-                <div class="flex items-center space-x-2">
-                    <label class="inline-flex">
-                        <input v-model="form.discount_applies" value="01" type="radio" name="square_radio" class="form-radio rounded-none" />
-                        <span>Todos</span>
-                    </label>
-                    <label class="inline-flex">
-                        <input v-model="form.discount_applies" value="02" type="radio" name="square_radio" class="form-radio rounded-none" />
-                        <span>Suscripción</span>
-                    </label>
+                    <InputError :message="form.errors.discount" class="mt-2" />
+                    <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-700">
+                        <InputLabel value="¿A qué alumnos les aplica el descuento?" />
+                        <div class="mt-2 flex flex-wrap items-center gap-6">
+                            <label class="inline-flex items-center gap-2 text-sm">
+                                <input v-model="form.discount_applies" value="01" type="radio" name="square_radio" class="form-radio" />
+                                <span>Todos</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-sm">
+                                <input v-model="form.discount_applies" value="02" type="radio" name="square_radio" class="form-radio" />
+                                <span>Suscripción</span>
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="col-span-6 sm:col-span-3">
@@ -323,6 +340,17 @@ watch(() => form.is_async, (isAsync) => {
                     <input v-model="form.status" id="link-checkbox" type="checkbox" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                     <label for="link-checkbox" class="ml-2 text-sm font-medium text-gray-900 dark:text-gray-300">Activo</label>
                 </div>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span class="font-semibold text-green-600 dark:text-green-400">Activo marcado:</span>
+                    el curso se muestra en la web (/cursos), en el menú y en el catálogo del alumno, y su landing /curso/{slug} abre normal.
+                </p>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <span class="font-semibold text-red-600 dark:text-red-400">Activo sin marcar:</span>
+                    el curso se oculta al público y a los alumnos, su landing responde 404 y los enlaces llevan a /cursos. Las matrículas y notas ya registradas no se borran.
+                </p>
+                <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                    Este check también activa o desactiva el producto del curso en Comercio Online → Productos Web.
+                </p>
             </div>
             <div class="col-span-6 sm:col-span-3">
                 <div class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
