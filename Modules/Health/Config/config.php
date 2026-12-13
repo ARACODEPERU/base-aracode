@@ -52,6 +52,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Dictado por voz de la atención (OpenAI)
+    |--------------------------------------------------------------------------
+    | El doctor graba su dictado en el formulario de Atención y el sistema lo
+    | transcribe y lo reparte en los campos (relato, hallazgos, diagnóstico,
+    | tratamiento, signos vitales y odontograma). La API Key es la del módulo
+    | de IA (parámetro IA-00001) y el modelo de texto el del parámetro
+    | IA-00005. La transcripción usa su propio modelo porque es más barato.
+    */
+    'voice' => [
+        'transcription_model' => env('HEALTH_VOICE_TRANSCRIPTION_MODEL', 'gpt-4o-mini-transcribe'),
+        'transcription_prompt' => env(
+            'HEALTH_VOICE_TRANSCRIPTION_PROMPT',
+            'Consulta médica y odontológica en español. Nombres de piezas dentales, hallazgos, diagnóstico, tratamiento e indicaciones.'
+        ),
+        // Segundos de espera para transcribir y para ordenar el dictado.
+        'timeout' => (int) env('HEALTH_VOICE_TIMEOUT', 120),
+        // Duración máxima del audio que el navegador puede enviar (KB).
+        'max_kilobytes' => (int) env('HEALTH_VOICE_MAX_KILOBYTES', 25600),
+        // Segundos que el formulario graba como máximo antes de cortar solo.
+        'max_seconds' => (int) env('HEALTH_VOICE_MAX_SECONDS', 180),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Avisos de citas (recordatorios a pacientes)
     |--------------------------------------------------------------------------
     | El modulo Salud envia recordatorios por SMS antes de cada cita de la

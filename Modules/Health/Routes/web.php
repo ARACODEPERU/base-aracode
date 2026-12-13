@@ -19,6 +19,7 @@ use Modules\Health\Http\Controllers\HealActivityController;
 use Modules\Health\Http\Controllers\HealSettingController;
 use Modules\Health\Http\Controllers\HealTestDataController;
 use Modules\Health\Http\Controllers\HealAttentionPdfController;
+use Modules\Health\Http\Controllers\HealAttentionVoiceController;
 use Modules\Health\Http\Controllers\HealAppointmentNoticeController;
 use Modules\Health\Http\Controllers\HealGoogleCalendarController;
 use Modules\Health\Http\Controllers\HealDoctorGoogleCalendarController;
@@ -142,6 +143,11 @@ Route::middleware(['auth', 'verified'])->prefix('health')->group(function () {
         Route::get('attentions/create', [HealAttentionController::class, 'create'])->name('heal_attentions_create');
         Route::post('attentions/store', [HealAttentionController::class, 'store'])->name('heal_attentions_store');
     });
+
+    // Dictado por voz: solo quien puede crear o editar una atención.
+    Route::post('attentions/voice/fill', [HealAttentionVoiceController::class, 'fill'])
+        ->middleware('permission:heal_atenciones_nuevo|heal_atenciones_editar')
+        ->name('heal_attentions_voice_fill');
 
     Route::middleware(['permission:heal_atenciones_editar'])->group(function () {
         Route::post('attentions/{id}/sign', [HealAttentionController::class, 'sign'])->name('heal_attentions_sign');

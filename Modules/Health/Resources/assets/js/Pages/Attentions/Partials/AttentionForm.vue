@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Multiselect from '@suadelabs/vue3-multiselect';
 
@@ -378,6 +378,292 @@ const restoreTouchMode = () => {
     } catch (error) {
         touchMode.value = false;
     }
+};
+
+// Dictado por voz: graba el audio y lo envía a OpenAI para llenar los campos.
+const voice = reactive({
+    recording: false,
+    processing: false,
+    seconds: 0,
+    transcript: '',
+    filled: [],
+    showTranscript: false,
+});
+const MAX_VOICE_SECONDS = 180;
+let voiceRecorder = null;
+let voiceStream = null;
+let voiceChunks = [];
+let voiceTimer = null;
+
+const formatVoiceTime = (total = 0) => (
+    `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+);
+
+const stopVoiceTracks = () => {
+    voiceStream?.getTracks?.().forEach((track) => track.stop());
+    voiceStream = null;
+};
+
+const bestVoiceMimeType = () => {
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+        return '';
+    }
+
+    return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
+        .find((type) => MediaRecorder.isTypeSupported(type)) || '';
+};
+
+// La grabación del micrófono exige HTTPS o localhost. En una URL http normal
+// el navegador oculta navigator.mediaDevices y no hay forma de pedir el audio.
+const voiceRequiresSecureContext = computed(() => (
+    typeof window !== 'undefined' && !window.isSecureContext
+));
+
+const voiceUnavailableReason = () => {
+    if (voiceRequiresSecureContext.value) {
+        return 'El dictado necesita una conexión segura. Entra al sistema con https:// o con http://localhost; en http:// Chrome y Firefox bloquean el micrófono.';
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+        return 'Este navegador no permite usar el micrófono. Usa Chrome, Edge o Firefox actualizados.';
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+        return 'Este navegador no permite grabar audio. Usa Chrome, Edge o Firefox actualizados.';
+    }
+
+    return '';
+};
+
+// Mensajes por nombre de error que devuelve getUserMedia.
+const voiceMicrophoneErrors = {
+    NotAllowedError: 'El navegador bloqueó el micrófono. Pulsa el candado de la barra de direcciones y permite el micrófono para este sitio.',
+    SecurityError: 'El navegador bloqueó el micrófono por la conexión. Entra con https:// o con http://localhost.',
+    NotFoundError: 'No se encontró ningún micrófono conectado a este equipo.',
+    NotReadableError: 'El micrófono está siendo usado por otro programa. Ciérralo y vuelve a intentar.',
+    OverconstrainedError: 'El micrófono no admite la configuración pedida. Prueba con otro micrófono.',
+};
+
+// Pasa la página actual a https; el navegador solo habilita el micrófono ahí.
+const switchVoiceToHttps = () => {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    window.location.href = window.location.href.replace(/^http:/, 'https:');
+};
+
+const voiceFieldLabels = {
+    patient_story: 'Relato del paciente',
+    doctor_observation: 'Hallazgos por observación',
+    clinical_findings: 'Hallazgos clínicos',
+    diagnosis: 'Diagnóstico',
+    treatment_plan: 'Plan de tratamiento',
+    observations: 'Observaciones',
+    non_pharmacological_indications: 'Indicaciones no farmacológicas',
+};
+
+/**
+ * Aplica a la atención los campos que devolvió la IA.
+ * Solo reemplaza lo que la IA entendió; el doctor revisa antes de guardar.
+ */
+const applyVoiceFields = (fields = {}) => {
+    const filled = [];
+
+    Object.entries(voiceFieldLabels).forEach(([key, label]) => {
+        const value = fields[key];
+
+        if (value === null || value === undefined || value === '') {
+            return;
+        }
+
+        form[key] = value;
+        filled.push(label);
+    });
+
+    const vitalKeys = ['blood_pressure_systolic', 'blood_pressure_diastolic', 'heart_rate', 'respiratory_rate', 'height', 'weight'];
+    const vitalFilled = vitalKeys.some((key) => fields[key] !== null && fields[key] !== undefined);
+
+    if (vitalFilled) {
+        vitalKeys.forEach((key) => {
+            if (fields[key] !== null && fields[key] !== undefined) {
+                form[key] = fields[key];
+            }
+        });
+        showVitalSigns.value = true;
+        filled.push('Signos vitales');
+        updateBodyMassIndex();
+    }
+
+    const teeth = fields.odontogram?.teeth || {};
+
+    if (Object.keys(teeth).length) {
+        form.odontogram = {
+            ...(form.odontogram || {}),
+            teeth: {
+                ...(form.odontogram?.teeth || {}),
+                ...teeth,
+            },
+            condition: form.odontogram?.condition || 'caries',
+        };
+        filled.push(`Odontograma (${Object.keys(teeth).length} piezas)`);
+    }
+
+    if (fields.odontogram?.notes) {
+        form.odontogram = {
+            ...(form.odontogram || {}),
+            notes: fields.odontogram.notes,
+        };
+        filled.push('Notas del odontograma');
+    }
+
+    voice.filled = filled;
+
+    if (fields.cie10_search) {
+        applyVoiceCie10(fields.cie10_search);
+    }
+};
+
+/**
+ * Busca el código CIE10 del diagnóstico dictado y lo selecciona.
+ */
+const applyVoiceCie10 = (search) => {
+    axios.get(route('heal_attentions_cie10_search'), {
+        params: { search, mode: 'description' },
+    }).then((response) => {
+        const options = (response.data || []).map(cie10Option).filter(Boolean);
+
+        if (options.length) {
+            cie10DescriptionOptions.value = options;
+            selectedCie10.value = options[0];
+        }
+    }).catch(() => {
+        // Si la búsqueda falla, el diagnóstico escrito queda igual y el doctor elige el código.
+    });
+};
+
+const uploadVoiceRecording = (blob) => {
+    if (!blob || !blob.size) {
+        window.alertaSistema('Audio vacío', 'No se grabó sonido. Revisa el micrófono e intenta de nuevo.', 'error');
+        return;
+    }
+
+    const extension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+    const payload = new FormData();
+    payload.append('audio', blob, `dictado.${extension}`);
+    payload.append('service_type', form.service_type || 'general');
+
+    if (seeker.patient?.person?.full_name) {
+        payload.append('patient_name', seeker.patient.person.full_name);
+    }
+
+    voice.processing = true;
+
+    axios.post(route('heal_attentions_voice_fill'), payload, {
+        headers: { Accept: 'application/json' },
+    })
+        .then((response) => {
+            if (!response.data?.success) {
+                throw new Error(response.data?.message || 'No se pudo procesar el dictado.');
+            }
+
+            voice.transcript = response.data.transcript || '';
+            applyVoiceFields(response.data.fields || {});
+
+            if (voice.filled.length) {
+                window.alertaSistema(
+                    'Atención llenada por voz',
+                    `Se llenaron: ${voice.filled.join(', ')}. Revisa y corrige antes de guardar.`,
+                    'success'
+                );
+            } else {
+                window.alertaSistema(
+                    'No se detectaron campos',
+                    'La IA entendió el audio, pero no encontró datos clínicos para llenar. Dicta de nuevo con más detalle.',
+                    'warning'
+                );
+            }
+        })
+        .catch((error) => {
+            window.alertaSistema(
+                'No se pudo usar el dictado',
+                error.response?.data?.message || error.message || 'Revisa la conexión y la API Key de OpenAI.',
+                'error'
+            );
+        })
+        .finally(() => {
+            voice.processing = false;
+        });
+};
+
+const startVoiceRecording = async () => {
+    if (!canEdit.value || voice.recording || voice.processing) {
+        return;
+    }
+
+    const unavailableReason = voiceUnavailableReason();
+
+    if (unavailableReason) {
+        window.alertaSistema('Micrófono no disponible', unavailableReason, 'error');
+        return;
+    }
+
+    try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true },
+        });
+    } catch (error) {
+        const reason = voiceMicrophoneErrors[error?.name]
+            || 'Da permiso al navegador para grabar y revisa que el micrófono funcione.';
+        window.alertaSistema('No se pudo usar el micrófono', reason, 'error');
+        return;
+    }
+
+    const mimeType = bestVoiceMimeType();
+    voiceRecorder = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+    voiceChunks = [];
+
+    voiceRecorder.ondataavailable = (event) => {
+        if (event.data?.size) {
+            voiceChunks.push(event.data);
+        }
+    };
+
+    voiceRecorder.onstop = () => {
+        const blob = new Blob(voiceChunks, { type: voiceRecorder?.mimeType || 'audio/webm' });
+        voiceChunks = [];
+        uploadVoiceRecording(blob);
+    };
+
+    voiceRecorder.start();
+    voice.recording = true;
+    voice.seconds = 0;
+    voice.filled = [];
+    clearInterval(voiceTimer);
+    voiceTimer = setInterval(() => {
+        voice.seconds += 1;
+
+        if (voice.seconds >= MAX_VOICE_SECONDS) {
+            stopVoiceRecording();
+        }
+    }, 1000);
+};
+
+const stopVoiceRecording = () => {
+    if (!voice.recording) {
+        return;
+    }
+
+    clearInterval(voiceTimer);
+    voice.recording = false;
+
+    try {
+        voiceRecorder?.stop();
+    } catch (error) {
+        // Si el grabador ya se detuvo, no hay audio nuevo que enviar.
+    }
+
+    stopVoiceTracks();
 };
 
 const treatmentTypes = [
@@ -1452,6 +1738,21 @@ const saveAttention = () => {
     submitAttention();
 };
 
+onBeforeUnmount(() => {
+    clearInterval(voiceTimer);
+
+    if (voice.recording) {
+        try {
+            voiceRecorder?.stop();
+        } catch (error) {
+            // El componente se está cerrando: no hace falta enviar el audio.
+        }
+    }
+
+    voiceRecorder = null;
+    stopVoiceTracks();
+});
+
 onMounted(() => {
     restoreTouchMode();
 
@@ -1517,6 +1818,67 @@ watch(selectedCie10, (value) => {
                 <HealthFormIcon :name="touchMode ? 'eye-off' : 'clipboard'" class="h-6 w-6" />
                 {{ touchMode ? 'Desactivar modo tablet' : 'Activar modo tablet' }}
             </button>
+        </div>
+
+        <div v-if="canEdit" class="panel health-voice-panel" :class="{ 'is-recording': voice.recording }">
+            <div class="health-voice-head">
+                <span class="health-voice-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                        <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+                        <path d="M12 17.5V21" />
+                        <path d="M8.5 21h7" />
+                    </svg>
+                </span>
+                <div class="health-voice-copy">
+                    <strong>Dictado con OpenAI</strong>
+                    <small>Habla y la IA llena el relato, los hallazgos, el diagnóstico, el tratamiento, los signos vitales y el odontograma.</small>
+                </div>
+                <span v-if="voice.recording" class="health-voice-time">
+                    <span class="health-voice-dot"></span>
+                    {{ formatVoiceTime(voice.seconds) }}
+                </span>
+            </div>
+
+            <div class="health-voice-actions">
+                <button
+                    type="button"
+                    class="btn health-voice-btn"
+                    :class="voice.recording ? 'btn-danger' : 'btn-primary'"
+                    :disabled="voice.processing"
+                    @click="voice.recording ? stopVoiceRecording() : startVoiceRecording()"
+                >
+                    <svg v-if="voice.processing" class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-linecap="round" />
+                    </svg>
+                    <HealthFormIcon v-else :name="voice.recording ? 'save' : 'chat'" class="h-5 w-5" />
+                    {{ voice.processing ? 'Procesando dictado...' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención' }}
+                </button>
+                <button
+                    v-if="voice.transcript"
+                    type="button"
+                    class="btn btn-outline-primary"
+                    @click="voice.showTranscript = !voice.showTranscript"
+                >
+                    {{ voice.showTranscript ? 'Ocultar lo dictado' : 'Ver lo que se entendió' }}
+                </button>
+            </div>
+
+            <div v-if="voiceRequiresSecureContext" class="health-voice-warning">
+                <p class="health-voice-note is-warning">
+                    Esta página se abrió con http, y ahí el navegador no permite el micrófono. Abre el sistema con https:// o con http://localhost.
+                </p>
+                <button type="button" class="btn btn-sm btn-outline-primary" @click="switchVoiceToHttps">
+                    Abrir con HTTPS
+                </button>
+            </div>
+            <p v-if="voice.processing" class="health-voice-note">La IA está ordenando el audio. Puede tardar unos segundos.</p>
+            <p v-else-if="voice.recording" class="health-voice-note">Grabando... habla claro y dicta el relato, los hallazgos, el diagnóstico y las piezas dentales. Se detiene solo a los 3 minutos.</p>
+            <p v-else-if="voice.filled.length" class="health-voice-note">Se llenaron: {{ voice.filled.join(', ') }}. Revisa y corrige antes de guardar.</p>
+
+            <div v-if="voice.showTranscript && voice.transcript" class="health-voice-transcript">
+                {{ voice.transcript }}
+            </div>
         </div>
 
         <div v-if="isSigned" class="panel health-alert border-danger/40 bg-danger/10 text-danger">
@@ -3241,6 +3603,207 @@ watch(selectedCie10, (value) => {
     width: 100%;
     min-height: 60px;
     font-size: 0.95rem;
+}
+
+/* Dictado por voz */
+.health-voice-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    border: 1px solid rgba(67, 97, 238, 0.28);
+    background: linear-gradient(135deg, rgba(238, 242, 255, 0.95), rgba(255, 255, 255, 0.95));
+}
+
+.health-voice-panel.is-recording {
+    border-color: rgba(231, 81, 90, 0.55);
+    background: linear-gradient(135deg, rgba(255, 241, 242, 0.95), rgba(255, 255, 255, 0.95));
+}
+
+.health-voice-head {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.health-voice-icon {
+    display: inline-flex;
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    color: #4361ee;
+    background: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(67, 97, 238, 0.25);
+}
+
+.health-voice-icon svg {
+    width: 24px;
+    height: 24px;
+}
+
+.health-voice-panel.is-recording .health-voice-icon {
+    color: #e7515a;
+    box-shadow: inset 0 0 0 1px rgba(231, 81, 90, 0.4);
+    animation: health-voice-pulse 1.4s ease-in-out infinite;
+}
+
+.health-voice-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.health-voice-copy strong {
+    font-size: 0.98rem;
+    color: #101a44;
+}
+
+.health-voice-copy small {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+
+.health-voice-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #e7515a;
+    background: rgba(231, 81, 90, 0.12);
+}
+
+.health-voice-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #e7515a;
+    animation: health-voice-pulse 1s ease-in-out infinite;
+}
+
+.health-voice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.health-voice-btn {
+    display: inline-flex;
+    min-height: 56px;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0 1.35rem;
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+.health-voice-warning {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    background: rgba(254, 243, 199, 0.55);
+}
+
+.health-voice-note.is-warning {
+    flex: 1 1 240px;
+    color: #b45309;
+}
+
+.health-voice-note {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #64748b;
+}
+
+.health-voice-transcript {
+    max-height: 220px;
+    overflow: auto;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1px dashed rgba(67, 97, 238, 0.35);
+    background: rgba(255, 255, 255, 0.85);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #334155;
+    white-space: pre-wrap;
+}
+
+@keyframes health-voice-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.dark .health-voice-panel {
+    border-color: rgba(129, 140, 248, 0.4);
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(30, 27, 75, 0.92));
+}
+
+.dark .health-voice-panel.is-recording {
+    border-color: rgba(248, 113, 113, 0.5);
+    background: linear-gradient(135deg, rgba(59, 30, 38, 0.92), rgba(30, 27, 75, 0.92));
+}
+
+.dark .health-voice-warning {
+    border-color: rgba(251, 191, 36, 0.4);
+    background: rgba(253, 230, 138, 0.12);
+}
+
+.dark .health-voice-note.is-warning {
+    color: #fbbf24;
+}
+
+.dark .health-voice-icon {
+    color: #a5b4fc;
+    background: rgba(15, 23, 42, 0.85);
+    box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.3);
+}
+
+.dark .health-voice-copy strong {
+    color: #eef4ff;
+}
+
+.dark .health-voice-copy small,
+.dark .health-voice-note {
+    color: #b6c2d6;
+}
+
+.dark .health-voice-transcript {
+    border-color: rgba(129, 140, 248, 0.4);
+    background: rgba(15, 23, 42, 0.7);
+    color: #dbe4f3;
+}
+
+/* En modo táctil los botones del dictado ocupan todo el ancho */
+.health-attention-touch .health-voice-actions > * {
+    flex: 1 1 100%;
+    width: 100%;
+}
+
+@media (max-width: 767px) {
+    .health-voice-head {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .health-voice-time {
+        margin-left: 0;
+    }
+
+    .health-voice-actions > * {
+        width: 100%;
+    }
 }
 
 .dark .health-touch-bar {
