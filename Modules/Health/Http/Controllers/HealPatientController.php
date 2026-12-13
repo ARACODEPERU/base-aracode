@@ -103,6 +103,9 @@ class HealPatientController extends Controller
     {
         $update_id = null;
 
+        // Alta rapida: solo el documento, el nombre completo, el sexo y la
+        // fecha de nacimiento son obligatorios. El resto queda opcional y se
+        // puede completar despues desde la edicion del paciente.
         $this->validate(
 
             $request,
@@ -116,19 +119,20 @@ class HealPatientController extends Controller
                     Rule::unique('people', 'number')
                         ->where(fn ($query) => $query->where('document_type_id', $request->get('document_type_id'))),
                 ],
-                'telephone'         => ['required', new PeruMobile()],
+                'names'             => 'required|max:255',
+                'father_lastname'   => 'required|max:255',
+                'mother_lastname'   => 'required|max:255',
+                'gender'            => 'required|in:M,F',
+                'birthdate'         => 'required|date|before_or_equal:today',
+                'telephone'         => ['nullable', new PeruMobile()],
                 'email'             => [
-                    'required',
+                    'nullable',
                     'max:255',
                     Rule::unique('people', 'email'),
                     Rule::unique('users', 'email'),
                 ],
-                'address'           => 'required|max:255',
-                'ubigeo'            => 'required|max:255',
-                'birthdate'         => 'required|',
-                'names'             => 'required|max:255',
-                'father_lastname'   => 'required|max:255',
-                'mother_lastname'   => 'required|max:255',
+                'address'           => 'nullable|max:255',
+                'ubigeo'            => 'nullable|max:255',
             ]
         );
 
@@ -142,7 +146,12 @@ class HealPatientController extends Controller
         $per = Person::create([
             'document_type_id'      => $request->get('document_type_id'),
             'short_name'            => $request->get('names'),
-            'full_name'             => $request->get('father_lastname') . ' ' .  $request->get('mother_lastname') . ' ' . $request->get('names'),
+            // array_filter evita espacios dobles cuando falta algun apellido.
+            'full_name'             => implode(' ', array_filter([
+                $request->get('father_lastname'),
+                $request->get('mother_lastname'),
+                $request->get('names'),
+            ])),
             'description'           => 'Paciente',
             'number'                => $request->get('number'),
             'telephone'             => $request->get('telephone'),
@@ -172,7 +181,7 @@ class HealPatientController extends Controller
         }
 
         return redirect()->route('heal_patients_create')
-            ->with('message', __('Producto creado con éxito'));
+            ->with('message', __('Paciente creado con éxito'));
     }
 
     /**
@@ -243,11 +252,13 @@ class HealPatientController extends Controller
                         ->where(fn ($query) => $query->where('document_type_id', $request->get('document_type_id')))
                         ->ignore($update_id),
                 ],
-                'telephone'         => ['required', new PeruMobile()],
-                'email'             => 'required|max:255',
-                'address'           => 'required|max:255',
-                'ubigeo'            => 'required|max:255',
-                'birthdate'         => 'required|',
+                // Los mismos opcionales del alta: un paciente registrado sin
+                // telefono ni direccion se tiene que poder editar.
+                'telephone'         => ['nullable', new PeruMobile()],
+                'email'             => 'nullable|max:255',
+                'address'           => 'nullable|max:255',
+                'ubigeo'            => 'nullable|max:255',
+                'birthdate'         => 'required|date',
                 'names'             => 'required|max:255',
                 'father_lastname'   => 'required|max:255',
                 'mother_lastname'   => 'required|max:255',

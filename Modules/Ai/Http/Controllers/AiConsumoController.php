@@ -125,7 +125,7 @@ class AiConsumoController extends Controller
                     $fila['prompt_tokens'],
                     $fila['completion_tokens'],
                     $fila['total_tokens'],
-                    number_format($fila['costo'], 6, '.', ''),
+                    number_format($fila['costo'], 10, '.', ''),
                     $fila['estado'],
                 ], ';');
             }
@@ -210,7 +210,7 @@ class AiConsumoController extends Controller
             'prompt_tokens' => (int) $query->prompt_tokens,
             'completion_tokens' => (int) $query->completion_tokens,
             'total_tokens' => (int) $query->total_tokens,
-            'costo' => round((float) $query->cost_usd, 6),
+            'costo' => round((float) $query->cost_usd, 10),
             'estado' => $query->status,
             'error' => $query->error,
         ];
@@ -250,7 +250,7 @@ class AiConsumoController extends Controller
         return [
             'requests' => (clone $query)->count(),
             'tokens' => (int) (clone $query)->sum('total_tokens'),
-            'cost' => round((float) (clone $query)->sum('cost_usd'), 6),
+            'cost' => round((float) (clone $query)->sum('cost_usd'), 10),
         ];
     }
 
@@ -269,7 +269,7 @@ class AiConsumoController extends Controller
             'prompt_tokens' => (int) $usage->prompt_tokens,
             'completion_tokens' => (int) $usage->completion_tokens,
             'total_tokens' => (int) $usage->total_tokens,
-            'costo' => round((float) $usage->cost_usd, 6),
+            'costo' => round((float) $usage->cost_usd, 10),
             'estado' => $usage->status,
         ];
     }

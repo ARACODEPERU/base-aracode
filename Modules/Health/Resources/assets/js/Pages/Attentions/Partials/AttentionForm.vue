@@ -354,6 +354,32 @@ const showVitalSigns = ref(Boolean(
     || props.attention?.body_mass_index
 ));
 
+// Modo táctil: agranda campos y botones para usar la atención en celulares y tablets.
+const TOUCH_MODE_STORAGE_KEY = 'health.attention.touch-mode';
+const touchMode = ref(false);
+
+const setTouchMode = (enabled) => {
+    touchMode.value = enabled;
+
+    try {
+        window.localStorage.setItem(TOUCH_MODE_STORAGE_KEY, enabled ? '1' : '0');
+    } catch (error) {
+        // Si el navegador bloquea el almacenamiento, el modo sigue activo en esta sesión.
+    }
+};
+
+const toggleTouchMode = () => {
+    setTouchMode(!touchMode.value);
+};
+
+const restoreTouchMode = () => {
+    try {
+        touchMode.value = window.localStorage.getItem(TOUCH_MODE_STORAGE_KEY) === '1';
+    } catch (error) {
+        touchMode.value = false;
+    }
+};
+
 const treatmentTypes = [
     { value: 'farmacologica', label: 'Terapia farmacológica' },
     { value: 'endodontico', label: 'Tratamiento endodóntico' },
@@ -388,7 +414,7 @@ const ubigeoOptions = computed(() => (
         : Object.values(props.ubigeo || {})
 ));
 const createPatientForm = reactive({
-    document_type_id: 1,
+    document_type_id: '',
     number: null,
     telephone: null,
     email: null,
@@ -497,7 +523,9 @@ const selectPatient = (patient) => {
 
 const resetCreatePatientForm = () => {
     Object.assign(createPatientForm, {
-        document_type_id: identityDocumentTypeOptions.value[0]?.id || 1,
+        // El tipo de documento es obligatorio: arranca vacio para que el
+        // usuario lo elija antes de registrar.
+        document_type_id: '',
         number: null,
         telephone: null,
         email: null,
@@ -546,25 +574,17 @@ const createPatientFromAttention = () => {
 
             selectPatient(patient);
             showCreatePatientModal.value = false;
-            Swal.fire({
-                icon: 'success',
-                title: 'Paciente registrado',
-                text: 'El paciente se cargo en esta atencion.',
-                customClass: 'sweet-alerts',
-                padding: '2em',
-            });
+            window.alertaSistema('Paciente registrado', 'El paciente se cargó en esta atención.', 'success');
         })
         .catch((error) => {
             createPatientErrors.value = error.response?.data?.errors || {};
             const message = Object.values(createPatientErrors.value).flat().filter(Boolean).join(' ');
 
-            Swal.fire({
-                icon: 'error',
-                title: 'No se pudo registrar el paciente',
-                text: message || error.response?.data?.message || error.message || 'Revisa los campos obligatorios.',
-                customClass: 'sweet-alerts',
-                padding: '2em',
-            });
+            window.alertaSistema(
+                'No se pudo registrar el paciente',
+                message || error.response?.data?.message || error.message || 'Revisa los campos obligatorios.',
+                'error'
+            );
         })
         .finally(() => {
             creatingPatient.value = false;
@@ -1433,6 +1453,8 @@ const saveAttention = () => {
 };
 
 onMounted(() => {
+    restoreTouchMode();
+
     if (!form.odontogram?.teeth) {
         form.odontogram = blankOdontogram('caries');
     }
@@ -1471,7 +1493,32 @@ watch(selectedCie10, (value) => {
 </script>
 
 <template>
-    <form @submit.prevent="saveAttention" class="health-attention-shell">
+    <form @submit.prevent="saveAttention" :class="['health-attention-shell', { 'health-attention-touch': touchMode }]">
+        <div class="health-touch-bar">
+            <div class="health-touch-copy">
+                <span class="health-touch-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="2.5" width="16" height="19" rx="2.5" />
+                        <path d="M10 18.5h4" />
+                    </svg>
+                </span>
+                <span class="health-touch-text">
+                    <strong>Modo tablet / celular</strong>
+                    <small>Campos y botones grandes para escribir con el dedo.</small>
+                </span>
+            </div>
+            <button
+                type="button"
+                class="health-touch-toggle"
+                :class="{ 'is-active': touchMode }"
+                :aria-pressed="touchMode ? 'true' : 'false'"
+                @click="toggleTouchMode"
+            >
+                <HealthFormIcon :name="touchMode ? 'eye-off' : 'clipboard'" class="h-6 w-6" />
+                {{ touchMode ? 'Desactivar modo tablet' : 'Activar modo tablet' }}
+            </button>
+        </div>
+
         <div v-if="isSigned" class="panel health-alert border-danger/40 bg-danger/10 text-danger">
             <div class="font-semibold">Atención firmada</div>
             <div class="text-sm">Este documento médico legal fue firmado el {{ formatSummaryDate(props.attention.signed_at) }} y ya no puede modificarse.</div>
@@ -1480,7 +1527,7 @@ watch(selectedCie10, (value) => {
             {{ form.errors.appointment_id }}
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        <div class="health-attention-layout grid grid-cols-1 xl:grid-cols-4 gap-4">
             <div class="space-y-4 xl:order-2">
                 <div class="panel health-side-hero">
                     <div class="flex flex-col items-center">
@@ -1620,7 +1667,7 @@ watch(selectedCie10, (value) => {
             </div>
 
             <div class="xl:col-span-3 xl:order-1 space-y-4">
-                <div class="panel health-card grid grid-cols-1 md:grid-cols-6 gap-4">
+                <div class="panel health-card health-main-grid grid grid-cols-1 md:grid-cols-6 gap-4">
                     <div class="md:col-span-6 health-section-title">
                         <span class="health-title-icon health-title-icon-blue"><HealthFormIcon name="patient" /></span>
                         <h3>Información principal</h3>
@@ -1777,7 +1824,7 @@ watch(selectedCie10, (value) => {
                 </div>
 
                 <div class="panel health-card health-clinical-card">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="health-clinical-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div>
                     <div class="health-field-title health-pink"><HealthFormIcon name="chat" />Relato del paciente</div>
                     <textarea v-model="form.patient_story" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
@@ -1793,7 +1840,7 @@ watch(selectedCie10, (value) => {
                     <textarea v-model="form.clinical_findings" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
                     <InputError :message="form.errors.clinical_findings" class="mt-1" />
                 </div>
-                <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="health-cie10-grid lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <div class="health-field-title health-green"><HealthFormIcon name="tag" />Código CIE10</div>
                         <multiselect
@@ -1999,7 +2046,7 @@ watch(selectedCie10, (value) => {
 
             <div class="space-y-4">
                 <div v-for="(treatment, index) in form.treatments" :key="index" :class="[
-                    'grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
+                    'health-repeat-row grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
                     index % 2 === 0
                         ? 'border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-900/15'
                         : 'border-yellow-200 bg-yellow-50/40 dark:border-yellow-800 dark:bg-yellow-900/15'
@@ -2095,7 +2142,7 @@ watch(selectedCie10, (value) => {
 
             <div class="space-y-4">
                 <div v-for="(exam, index) in form.exams" :key="index" :class="[
-                    'grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
+                    'health-repeat-row grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
                     index % 2 === 0
                         ? 'border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-900/15'
                         : 'border-yellow-200 bg-yellow-50/40 dark:border-yellow-800 dark:bg-yellow-900/15'
@@ -2211,7 +2258,7 @@ watch(selectedCie10, (value) => {
                             <InputError :message="createPatientErrors.mother_lastname?.[0]" class="mt-1" />
                         </div>
                         <div class="md:col-span-3">
-                            <InputLabel value="Direccion *" />
+                            <InputLabel value="Direccion" />
                             <TextInput v-model="createPatientForm.address" type="text" class="form-input" />
                             <InputError :message="createPatientErrors.address?.[0]" class="mt-1" />
                         </div>
@@ -2221,26 +2268,26 @@ watch(selectedCie10, (value) => {
                                 v-model:description="createPatientForm.ubigeo_description"
                                 :options="ubigeoOptions"
                                 label="Ciudad"
-                                required
                                 :error="createPatientErrors.ubigeo?.[0]"
                             />
                         </div>
                         <div class="md:col-span-2">
-                            <InputLabel value="Telefono *" />
+                            <InputLabel value="Telefono" />
                             <TextInput v-model="createPatientForm.telephone" type="text" class="form-input" />
                             <InputError :message="createPatientErrors.telephone?.[0]" class="mt-1" />
                         </div>
                         <div class="md:col-span-3">
-                            <InputLabel value="Email *" />
+                            <InputLabel value="Email" />
                             <TextInput v-model="createPatientForm.email" type="email" class="form-input" />
                             <InputError :message="createPatientErrors.email?.[0]" class="mt-1" />
                         </div>
                         <div class="md:col-span-1">
-                            <InputLabel value="Sexo" />
+                            <InputLabel value="Sexo *" />
                             <select v-model="createPatientForm.gender" class="form-select">
                                 <option value="M">M</option>
                                 <option value="F">F</option>
                             </select>
+                            <InputError :message="createPatientErrors.gender?.[0]" class="mt-1" />
                         </div>
                     </div>
                 </div>
@@ -2994,6 +3041,259 @@ watch(selectedCie10, (value) => {
 @media (min-width: 768px) and (max-width: 1199px) {
     .health-vitals-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Modo tablet / celular: barra de activación y campos grandes para pantallas táctiles */
+.health-touch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid rgba(186, 202, 245, 0.72);
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f4f7ff, #ecebff);
+    box-shadow: 0 12px 32px rgba(31, 45, 108, 0.08);
+}
+
+.health-touch-copy {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.health-touch-icon {
+    display: inline-flex;
+    height: 46px;
+    width: 46px;
+    flex: 0 0 46px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    color: var(--health-blue, #4f63f6);
+    background: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(79, 99, 246, 0.18);
+}
+
+.health-touch-icon svg {
+    height: 26px;
+    width: 26px;
+}
+
+.health-touch-text strong {
+    display: block;
+    color: #101a44;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.health-touch-text small {
+    display: block;
+    margin-top: 0.2rem;
+    color: #516083;
+    font-size: 0.8rem;
+}
+
+.health-touch-toggle {
+    display: inline-flex;
+    min-height: 62px;
+    min-width: 280px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0 1.4rem;
+    border: 2px solid #4f63f6;
+    border-radius: 12px;
+    color: #2935d8;
+    background: #ffffff;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 12px 26px rgba(79, 99, 246, 0.18);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.health-touch-toggle:hover {
+    background: #eef2ff;
+}
+
+.health-touch-toggle:active {
+    transform: scale(0.98);
+}
+
+.health-touch-toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(79, 99, 246, 0.3);
+}
+
+.health-touch-toggle.is-active {
+    border-color: transparent;
+    color: #ffffff;
+    background: linear-gradient(135deg, #5968ff, #2935d8);
+}
+
+.health-touch-toggle.is-active:hover {
+    filter: brightness(1.06);
+}
+
+.health-touch-toggle svg {
+    height: 24px;
+    width: 24px;
+}
+
+.health-attention-touch .health-touch-bar {
+    border-color: rgba(79, 99, 246, 0.55);
+}
+
+/* Campos y botones más grandes con el modo táctil activo */
+.health-attention-touch :deep(.form-input),
+.health-attention-touch :deep(.form-select),
+.health-attention-touch :deep(.multiselect__tags) {
+    min-height: 60px;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    font-size: 1.05rem;
+}
+
+.health-attention-touch :deep(.form-textarea) {
+    min-height: 130px;
+    padding: 0.85rem 1rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+}
+
+.health-attention-touch :deep(label),
+.health-attention-touch :deep(.form-label) {
+    font-size: 0.95rem;
+}
+
+.health-attention-touch :deep(.btn) {
+    min-height: 54px;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+    font-size: 0.95rem;
+}
+
+.health-attention-touch :deep(.multiselect__option) {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    font-size: 1rem;
+}
+
+.health-attention-touch :deep(.multiselect__input),
+.health-attention-touch :deep(.multiselect__single) {
+    font-size: 1rem;
+}
+
+.health-attention-touch .health-unit-input :deep(.form-input) {
+    height: 60px;
+    min-height: 60px;
+    font-size: 1.15rem;
+}
+
+/* Una sola columna para que cada campo ocupe todo el ancho */
+.health-attention-touch .health-attention-layout,
+.health-attention-touch .health-main-grid,
+.health-attention-touch .health-clinical-grid,
+.health-attention-touch .health-cie10-grid,
+.health-attention-touch .health-vitals-grid,
+.health-attention-touch .health-repeat-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.health-attention-touch .health-main-grid > *,
+.health-attention-touch .health-clinical-grid > *,
+.health-attention-touch .health-cie10-grid > *,
+.health-attention-touch .health-repeat-row > * {
+    grid-column: 1 / -1 !important;
+}
+
+.health-attention-touch .health-pressure-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.health-attention-touch .health-pressure-grid > b {
+    display: none;
+}
+
+.health-attention-touch .health-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    margin: 0 -1.25rem;
+    padding: 1rem 1.25rem;
+    background: rgba(248, 250, 255, 0.96);
+    backdrop-filter: blur(10px);
+}
+
+.health-attention-touch .health-action-buttons {
+    width: 100%;
+    gap: 0.65rem;
+}
+
+.health-attention-touch .health-action-buttons > * {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 60px;
+    font-size: 0.95rem;
+}
+
+.dark .health-touch-bar {
+    border-color: rgba(71, 85, 105, 0.78);
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(30, 27, 75, 0.92));
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+}
+
+.dark .health-touch-icon {
+    color: #a5b4fc;
+    background: rgba(30, 41, 59, 0.86);
+    box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.28);
+}
+
+.dark .health-touch-text strong {
+    color: #eef4ff;
+}
+
+.dark .health-touch-text small {
+    color: #b6c2d6;
+}
+
+.dark .health-touch-toggle {
+    border-color: rgba(129, 140, 248, 0.7);
+    color: #a5b4fc;
+    background: rgba(15, 23, 42, 0.86);
+}
+
+.dark .health-touch-toggle:hover {
+    background: rgba(30, 41, 59, 0.96);
+}
+
+.dark .health-touch-toggle.is-active {
+    border-color: transparent;
+    color: #ffffff;
+    background: linear-gradient(135deg, #5968ff, #2935d8);
+}
+
+.dark .health-attention-touch .health-action-bar {
+    background: rgba(15, 23, 42, 0.96);
+}
+
+@media (max-width: 767px) {
+    .health-touch-bar {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 0.85rem;
+    }
+
+    .health-touch-toggle {
+        width: 100%;
+        min-width: 0;
+        min-height: 64px;
     }
 }
 </style>

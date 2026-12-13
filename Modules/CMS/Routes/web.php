@@ -186,3 +186,10 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('cms')->gro
 
 
 Route::post('subscriber', 'CmsSubscriberController@store')->name('subscriber_public');
+
+// Archivos publicos que se editan en el CMS. Se sirven desde storage/app, asi
+// que no dependen del permiso de escritura de public/.
+Route::get('robots.txt', [CmsRobotsLlmsController::class, 'show'])
+    ->defaults('file', 'robots')->name('robots_txt_public');
+Route::get('llms.txt', [CmsRobotsLlmsController::class, 'show'])
+    ->defaults('file', 'llms')->name('llms_txt_public');

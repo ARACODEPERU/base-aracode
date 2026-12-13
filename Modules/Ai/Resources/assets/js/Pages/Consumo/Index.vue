@@ -25,11 +25,9 @@ const form = reactive({
 
 const número = (valor) => new Intl.NumberFormat('es-PE').format(Number(valor || 0));
 
-const usd = (valor) => {
-    const numero = Number(valor || 0);
-
-    return `US$ ${numero.toFixed(numero > 0 && numero < 0.01 ? 6 : 2)}`;
-};
+// 8 decimales: las consultas cortas cuestan menos de 0.000001 USD y con
+// menos dígitos el costo se veía como cero.
+const usd = (valor) => `US$ ${Number(valor || 0).toFixed(10)}`;
 
 const filtrar = () => {
     router.get(route('ai_consumo'), { ...form }, { preserveState: true, replace: true });

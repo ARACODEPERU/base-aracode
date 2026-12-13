@@ -74,6 +74,53 @@ class HealPatientManagementTest extends TestCase
         $this->assertSame('87654321', $paciente->patient_code);
     }
 
+    public function test_se_puede_registrar_un_paciente_solo_con_los_campos_obligatorios(): void
+    {
+        $response = $this->post(route('heal_patients_store'), [
+            'document_type_id' => '1',
+            'number' => '70001111',
+            'names' => 'Ana',
+            'father_lastname' => 'Torres',
+            'mother_lastname' => 'Díaz',
+            'gender' => 'F',
+            'birthdate' => '2001-03-15',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $persona = Person::where('number', '70001111')->firstOrFail();
+
+        // Los datos opcionales se guardan vacios, sin texto de relleno.
+        $this->assertNull($persona->telephone);
+        $this->assertNull($persona->email);
+        $this->assertNull($persona->address);
+        $this->assertNull($persona->ubigeo);
+        $this->assertNull($persona->image);
+        $this->assertSame('Torres Díaz Ana', $persona->full_name);
+        $this->assertSame('F', $persona->gender);
+
+        $paciente = HealPatient::where('person_id', $persona->id)->firstOrFail();
+        $this->assertSame('70001111', $paciente->patient_code);
+    }
+
+    public function test_los_campos_obligatorios_del_alta_son_requeridos(): void
+    {
+        $response = $this->from(route('heal_patients_create'))->post(route('heal_patients_store'), [
+            'document_type_id' => '1',
+            'number' => '70002222',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'names',
+            'father_lastname',
+            'mother_lastname',
+            'gender',
+            'birthdate',
+        ]);
+
+        $this->assertSame(0, Person::where('number', '70002222')->count());
+    }
+
     public function test_no_se_puede_registrar_un_documento_repetido(): void
     {
         $this->crearPaciente(['number' => '12345678']);

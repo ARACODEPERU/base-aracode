@@ -6,6 +6,7 @@ use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Inertia\Inertia;
 use Modules\CMS\Entities\CmsPage;
@@ -45,7 +46,8 @@ class CMSController extends Controller
      */
     public function sitemap()
     {
-        $sitemapPath = public_path('sitemap.xml');
+        // Se lee el archivo generado en storage y, si no existe, el de public.
+        $sitemapPath = $this->sitemapSourcePath();
         $sitemapContent = '';
         $exists = false;
 
@@ -66,7 +68,9 @@ class CMSController extends Controller
      */
     public function sitemapGenerate()
     {
-        $appUrl = config('app.url');
+        // Base de las URLs: el dominio desde el que se genera el sitemap.
+        // Asi no salen URLs "localhost" si APP_URL quedo sin configurar en el servidor.
+        $appUrl = rtrim(request()->getSchemeAndHttpHost() ?: config('app.url'), '/');
         $dateNow = now()->format('Y-m-d');
 
         // Public routes to include in sitemap
@@ -75,7 +79,6 @@ class CMSController extends Controller
             ['path' => '/home', 'priority' => '1.0', 'changefreq' => 'daily'],
             ['path' => '/nosotros', 'priority' => '0.8', 'changefreq' => 'monthly'],
             ['path' => '/docentes', 'priority' => '0.8', 'changefreq' => 'monthly'],
-            ['path' => '/academy', 'priority' => '0.9', 'changefreq' => 'weekly'],
             ['path' => '/el-amauta-de-las-niif', 'priority' => '0.8', 'changefreq' => 'monthly'],
             ['path' => '/planes-de-suscripcion', 'priority' => '0.8', 'changefreq' => 'monthly'],
             ['path' => '/politicas-de-devolucion', 'priority' => '0.7', 'changefreq' => 'monthly'],
@@ -184,23 +187,29 @@ class CMSController extends Controller
             @unlink($publicPath);
         }
 
-        $warning = null;
+        // Sin advertencia: la ruta /sitemap.xml sirve siempre el archivo de storage,
+        // asi que no depende de permisos de escritura en public/.
         $message = 'Sitemap generado correctamente con ' . count($sitemapRoutes) . ' URLs.';
-        if (!$wroteToPublic) {
-            $warning = 'El servidor no tiene permisos de escritura sobre public/sitemap.xml. ' .
-                'El sitemap se guardó en storage y se sirve desde la ruta /sitemap.xml. ' .
-                'Para que se genere directamente en public, asigna permisos de escritura al archivo o carpeta public/.';
-            $message = 'Sitemap generado con ' . count($sitemapRoutes) . ' URLs (guardado en storage, no en public).';
-        }
 
         return response()->json([
             'success' => true,
             'message' => $message,
-            'warning' => $warning,
+            'warning' => null,
             'content' => $xml,
             'total_urls' => count($sitemapRoutes),
             'wrote_to_public' => $wroteToPublic,
         ]);
+    }
+
+    /**
+     * Archivo del que se muestra el sitemap en el panel: storage y, si no
+     * existe, public.
+     */
+    private function sitemapSourcePath(): string
+    {
+        $storagePath = storage_path('app/sitemap.xml');
+
+        return File::exists($storagePath) ? $storagePath : public_path('sitemap.xml');
     }
 
     /**
@@ -229,6 +238,13 @@ class CMSController extends Controller
                 File::put($path, $content);
                 return true;
             } catch (\Throwable $e2) {
+                // Deja el motivo en el log para saber qué carpeta o permiso ajustar.
+                Log::warning('No se pudo escribir el sitemap en public', [
+                    'path' => $path,
+                    'error' => $e2->getMessage(),
+                    'public_writable' => is_writable(public_path()),
+                ]);
+
                 return false;
             }
         }
@@ -240,16 +256,17 @@ class CMSController extends Controller
      */
     public function publicSitemap()
     {
+        // Primero storage: es el archivo recien generado. public/ puede tener una
+        // copia vieja cuando el servidor no deja escribir ahi.
+        $storagePath = storage_path('app/sitemap.xml');
         $publicPath = public_path('sitemap.xml');
 
-        if (File::exists($publicPath)) {
+        if (File::exists($storagePath)) {
+            $content = File::get($storagePath);
+        } elseif (File::exists($publicPath)) {
             $content = File::get($publicPath);
         } else {
-            $storagePath = storage_path('app/sitemap.xml');
-            if (!File::exists($storagePath)) {
-                abort(404);
-            }
-            $content = File::get($storagePath);
+            abort(404);
         }
 
         return response($content, 200, [

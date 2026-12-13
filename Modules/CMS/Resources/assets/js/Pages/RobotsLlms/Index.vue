@@ -2,7 +2,7 @@
 /**
  * CMS > LLMs / Robots.
  *
- * Edita public/robots.txt y public/llms.txt como texto plano. Cada pestana
+ * Edita robots.txt y llms.txt como texto plano. Cada pestana
  * guarda su propio archivo. El editor tiene numeracion de lineas a la
  * izquierda, como en Visual Studio Code.
  */
@@ -180,14 +180,10 @@ const save = () => {
                     <span>
                         Archivo:
                         <code class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">{{ current.name }}</code>
-                        en <code class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">public/</code>
                     </span>
                     <span v-if="current.exists">Última modificación: {{ current.updated_at }}</span>
                     <span v-if="!current.exists" class="text-yellow-700 dark:text-yellow-400">
                         El archivo no existe. Al guardar se creará.
-                    </span>
-                    <span v-if="!current.editable" class="text-red-600 dark:text-red-400">
-                        El archivo no tiene permisos de escritura. Asigna permisos a la carpeta public/.
                     </span>
                     <a
                         :href="appUrl.replace(/\/$/, '') + '/' + current.name"

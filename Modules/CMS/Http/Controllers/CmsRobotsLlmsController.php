@@ -12,12 +12,15 @@ use Inertia\Response;
 /**
  * Pantalla CMS > LLMs / Robots.
  *
- * Lee y guarda directamente public/robots.txt y public/llms.txt. No usa la
- * base de datos: el archivo es la unica fuente y se crea si no existe.
+ * Lee y guarda robots.txt y llms.txt. No usa la base de datos: el archivo es
+ * la unica fuente. La copia principal vive en storage/app, que siempre tiene
+ * permiso de escritura, y se sirve desde las rutas /robots.txt y /llms.txt.
+ * Tambien se intenta escribir una copia en public/ por si el servidor sirve
+ * archivos estaticos; si no se puede, no afecta.
  */
 class CmsRobotsLlmsController extends Controller
 {
-    /** Clave de la pestana => nombre del archivo en public/. */
+    /** Clave de la pestana => nombre del archivo. */
     private const FILES = [
         'llms' => 'llms.txt',
         'robots' => 'robots.txt',
@@ -28,8 +31,8 @@ class CmsRobotsLlmsController extends Controller
         $files = [];
 
         foreach (self::FILES as $key => $name) {
-            $path = public_path($name);
-            $exists = File::exists($path);
+            $path = $this->sourcePath($name);
+            $exists = $path !== null;
 
             $files[$key] = [
                 'name' => $name,
@@ -37,13 +40,14 @@ class CmsRobotsLlmsController extends Controller
                 'exists' => $exists,
                 'size' => $exists ? File::size($path) : 0,
                 'updated_at' => $exists ? date('d/m/Y H:i', File::lastModified($path)) : null,
-                'editable' => $exists ? is_writable($path) : is_writable(public_path()),
+                'editable' => true,
             ];
         }
 
         return Inertia::render('CMS::RobotsLlms/Index', [
             'files' => $files,
-            'appUrl' => config('app.url'),
+            // Dominio real desde el que se abre el panel, no APP_URL.
+            'appUrl' => rtrim(request()->getSchemeAndHttpHost() ?: config('app.url'), '/'),
         ]);
     }
 
@@ -59,6 +63,63 @@ class CmsRobotsLlmsController extends Controller
         $content = str_replace(["\r\n", "\r"], "\n", $data['content']);
 
         $name = self::FILES[$file];
+
+        try {
+            File::ensureDirectoryExists(dirname($this->storagePath($name)));
+            File::put($this->storagePath($name), $content);
+
+            // Copia opcional en public/: si el servidor no deja escribir, se ignora.
+            $this->writeToPublic($name, $content);
+
+            return back()->with('success', "Archivo {$name} guardado.");
+        } catch (\Throwable $e) {
+            return back()->withErrors([
+                'content' => "No se pudo guardar {$name}: " . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** Sirve robots.txt o llms.txt al publico. */
+    public function show(string $file)
+    {
+        abort_unless(array_key_exists($file, self::FILES), 404);
+
+        $name = self::FILES[$file];
+        $path = $this->sourcePath($name);
+
+        if ($path === null) {
+            abort(404);
+        }
+
+        return response(File::get($path), 200, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+        ]);
+    }
+
+    private function storagePath(string $name): string
+    {
+        return storage_path('app/' . $name);
+    }
+
+    /**
+     * Archivo que se muestra y se sirve: el de storage (el que se edita) y, si
+     * todavia no se guardo nunca, el de public/.
+     */
+    private function sourcePath(string $name): ?string
+    {
+        $storage = $this->storagePath($name);
+
+        if (File::exists($storage)) {
+            return $storage;
+        }
+
+        $public = public_path($name);
+
+        return File::exists($public) ? $public : null;
+    }
+
+    private function writeToPublic(string $name, string $content): void
+    {
         $path = public_path($name);
 
         try {
@@ -67,12 +128,8 @@ class CmsRobotsLlmsController extends Controller
             }
 
             File::put($path, $content);
-
-            return back()->with('success', "Archivo {$name} guardado.");
         } catch (\Throwable $e) {
-            return back()->withErrors([
-                'content' => "No se pudo guardar {$name}: " . $e->getMessage(),
-            ]);
+            // Sin permisos en public/: la ruta de la aplicacion sirve el archivo.
         }
     }
 }

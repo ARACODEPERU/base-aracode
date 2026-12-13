@@ -98,7 +98,7 @@ const cropImageAndSave = (res) => {
         </template>
 
         <template #description>
-            Crear editar Paciente, Los campos con * son obligatorios
+            Editar Paciente. Solo los campos con * son obligatorios; teléfono, email, dirección y ciudad son opcionales.
         </template>
 
         <template #form>
@@ -174,7 +174,7 @@ const cropImageAndSave = (res) => {
                 <InputError :message="form.errors.mother_lastname" class="mt-2" />
             </div>
             <div class="col-span-6 sm:col-span-3 ">
-                <InputLabel for="address" value="Dirección *" />
+                <InputLabel for="address" value="Dirección" />
                 <TextInput
                     id="address"
                     v-model="form.address"
@@ -190,12 +190,11 @@ const cropImageAndSave = (res) => {
                     v-model:description="form.ubigeo_description"
                     :options="ubigeo"
                     label="Ciudad"
-                    required
                     :error="form.errors.ubigeo"
                 />
             </div>
             <div class="col-span-6 sm:col-span-3 ">
-                <InputLabel for="telephone" value="Teléfono *" />
+                <InputLabel for="telephone" value="Teléfono" />
                 <TextInput
                     id="telephone"
                     v-model="form.telephone"
@@ -209,7 +208,7 @@ const cropImageAndSave = (res) => {
                 <InputError :message="form.errors.telephone" class="mt-2" />
             </div>
             <div class="col-span-6 sm:col-span-3">
-                <InputLabel for="email" value="Email *" />
+                <InputLabel for="email" value="Email" />
                 <TextInput
                     id="email"
                     v-model="form.email"

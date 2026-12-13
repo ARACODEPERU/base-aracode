@@ -8,7 +8,6 @@ import TextInput from '@/Components/TextInput.vue';
 import Keypad from '@/Components/Keypad.vue';
 import CropperImage from '@/Components/CropperImage.vue';
 import SelectCities from '@/Components/SelectCities.vue';
-import Swal2 from 'sweetalert2';
 import { ref, watch } from 'vue';
 
 const props = defineProps({
@@ -24,7 +23,7 @@ const props = defineProps({
 
 
 const form = useForm({
-    document_type_id: 1,
+    document_type_id: '',
     number: null,
     telephone: null,
     email: null,
@@ -46,12 +45,14 @@ const createPatient = () => {
         errorBag: 'createPatient',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire({
-                title: 'Enhorabuena',
-                text: 'Se registró correctamente',
-                icon: 'success',
-            });
-            form.reset()
+            window.alertaSistema('Paciente registrado', 'El paciente se registró correctamente.', 'success');
+            form.reset();
+            // El tipo de documento vuelve a "Seleccionar" para que no se guarde
+            // un documento con el tipo de otro paciente.
+            form.document_type_id = '';
+        },
+        onError: () => {
+            window.alertaSistema('Revisa el formulario', 'Faltan datos obligatorios del paciente.', 'warning');
         },
     });
 }
@@ -88,12 +89,13 @@ const cropImageAndSave = (res) => {
         </template>
 
         <template #description>
-            Crear nuevo Paciente, Los campos con * son obligatorios
+            Crear nuevo Paciente. Solo los campos con * son obligatorios; el resto se puede completar después.
         </template>
 
         <template #form>
+            <!-- Datos obligatorios -->
             <div class="col-span-6 sm:col-span-2 ">
-                <InputLabel for="document_type_id" value="Tipo *" />
+                <InputLabel for="document_type_id" value="Tipo de documento *" />
                 <select v-model="form.document_type_id" id="document_type_id" class="mt-1 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                     <option value="" selected>Seleccionar</option>
                     <option v-for="(identityDocumentType) in identityDocumentTypes" :value="identityDocumentType.id">{{ identityDocumentType.description }}</option>
@@ -121,14 +123,6 @@ const cropImageAndSave = (res) => {
                     
                 />
                 <InputError :message="form.errors.birthdate" class="mt-2" />
-            </div>
-            <div class="col-span-6 sm:col-span-6 ">
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-[auto,1fr]">
-                    <div v-show="form.image_preview" class="shrink-0">
-                        <img id='preview_img' class="h-16 w-16 object-cover rounded-full" :src="form.image_preview" alt="Current profile photo" />
-                    </div>
-                    <CropperImage ref="cropper" :aspect-ratio="1" @onCrop="cropImageAndSave" />
-                </div>
             </div>
             <div class="col-span-6 sm:col-span-3 ">
                 <InputLabel for="names" value="Nombres *" />
@@ -163,29 +157,29 @@ const cropImageAndSave = (res) => {
                 />
                 <InputError :message="form.errors.mother_lastname" class="mt-2" />
             </div>
-            <div class="col-span-6 sm:col-span-3 ">
-                <InputLabel for="address" value="Dirección *" />
-                <TextInput
-                    id="address"
-                    v-model="form.address"
-                    type="text"
-                    class="block w-full mt-1"
-                    
-                />
-                <InputError :message="form.errors.address" class="mt-2" />
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel value="Sexo *" />
+                <div class="mt-2 space-x-2">
+                    <label class="inline-flex">
+                        <input type="radio" v-model="form.gender" value="M" name="square_radio" class="form-radio text-success rounded-none" />
+                        <span>Masculino</span>
+                    </label>
+                    <label class="inline-flex">
+                        <input type="radio" v-model="form.gender" value="F" name="square_radio" class="form-radio rounded-none" />
+                        <span>Femenino</span>
+                    </label>
+                </div>
+                <InputError :message="form.errors.gender" class="mt-2" />
             </div>
-            <div class="col-span-6 sm:col-span-6 ">
-                <SelectCities
-                    v-model="form.ubigeo"
-                    v-model:description="form.ubigeo_description"
-                    :options="ubigeo"
-                    label="Ciudad"
-                    required
-                    :error="form.errors.ubigeo"
-                />
+
+            <!-- Datos opcionales -->
+            <div class="col-span-6">
+                <hr class="border-gray-200 dark:border-gray-700" />
+                <p class="mt-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Datos adicionales (opcional)</p>
+                <p class="text-xs text-gray-500">Puedes registrar estos datos ahora o completarlos luego desde la edición del paciente.</p>
             </div>
-            <div class="col-span-6 sm:col-span-3 ">
-                <InputLabel for="telephone" value="Teléfono *" />
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel for="telephone" value="Teléfono" />
                 <TextInput
                     id="telephone"
                     v-model="form.telephone"
@@ -199,7 +193,7 @@ const cropImageAndSave = (res) => {
                 <InputError :message="form.errors.telephone" class="mt-2" />
             </div>
             <div class="col-span-6 sm:col-span-3">
-                <InputLabel for="email" value="Email *" />
+                <InputLabel for="email" value="Email" />
                 <TextInput
                     id="email"
                     v-model="form.email"
@@ -209,15 +203,34 @@ const cropImageAndSave = (res) => {
                 />
                 <InputError :message="form.errors.email" class="mt-2" />
             </div>
-            <div class="col-span-6 sm:col-span-6 space-x-2">
-                <label class="inline-flex">
-                    <input type="radio" v-model="form.gender" value="M" name="square_radio" class="form-radio text-success rounded-none" />
-                    <span>Masculino</span>
-                </label>
-                <label class="inline-flex">
-                    <input type="radio" v-model="form.gender" value="F" name="square_radio" class="form-radio rounded-none" />
-                    <span>Femenino</span>
-                </label>
+            <div class="col-span-6 sm:col-span-3">
+                <InputLabel for="address" value="Dirección" />
+                <TextInput
+                    id="address"
+                    v-model="form.address"
+                    type="text"
+                    class="block w-full mt-1"
+                    
+                />
+                <InputError :message="form.errors.address" class="mt-2" />
+            </div>
+            <div class="col-span-6 sm:col-span-6">
+                <SelectCities
+                    v-model="form.ubigeo"
+                    v-model:description="form.ubigeo_description"
+                    :options="ubigeo"
+                    label="Ciudad"
+                    :error="form.errors.ubigeo"
+                />
+            </div>
+            <div class="col-span-6 sm:col-span-6 ">
+                <InputLabel value="Foto" />
+                <div class="mt-1 grid grid-cols-1 gap-4 md:grid-cols-[auto,1fr]">
+                    <div v-show="form.image_preview" class="shrink-0">
+                        <img id='preview_img' class="h-16 w-16 object-cover rounded-full" :src="form.image_preview" alt="Current profile photo" />
+                    </div>
+                    <CropperImage ref="cropper" :aspect-ratio="1" @onCrop="cropImageAndSave" />
+                </div>
             </div>
         </template>
 

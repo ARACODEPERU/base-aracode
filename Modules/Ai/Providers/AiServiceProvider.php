@@ -7,6 +7,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Modules\Ai\Console\CheckAiBudget;
+use Modules\Ai\Console\RecalcularCostos;
 use Modules\Ai\Observers\ParameterObserver;
 
 class AiServiceProvider extends ServiceProvider
@@ -48,6 +49,7 @@ class AiServiceProvider extends ServiceProvider
     {
         $this->commands([
             CheckAiBudget::class,
+            RecalcularCostos::class,
         ]);
     }
 

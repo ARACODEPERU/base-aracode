@@ -25,7 +25,9 @@ class AiPricing
         $cost = ($promptTokens / 1_000_000) * $input
             + ($completionTokens / 1_000_000) * $output;
 
-        return round($cost, 6);
+        // 10 decimales: las consultas cortas cuestan fracciones muy pequeñas
+        // de un dólar y con menos decimales el costo queda en cero.
+        return round($cost, 10);
     }
 
     /**

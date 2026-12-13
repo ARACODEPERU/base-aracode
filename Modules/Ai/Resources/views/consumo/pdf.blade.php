@@ -34,7 +34,7 @@
         <tr>
             <td>Consultas: <strong>{{ number_format($totales['requests'], 0, ',', '.') }}</strong></td>
             <td>Tokens: <strong>{{ number_format($totales['tokens'], 0, ',', '.') }}</strong></td>
-            <td>Costo estimado: <strong>US$ {{ number_format($totales['cost'], 6, '.', ',') }}</strong></td>
+            <td>Costo estimado: <strong>US$ {{ number_format($totales['cost'], 10, '.', ',') }}</strong></td>
         </tr>
     </table>
 
@@ -62,7 +62,7 @@
                     <td class="num">{{ number_format($fila['prompt_tokens'], 0, ',', '.') }}</td>
                     <td class="num">{{ number_format($fila['completion_tokens'], 0, ',', '.') }}</td>
                     <td class="num">{{ number_format($fila['total_tokens'], 0, ',', '.') }}</td>
-                    <td class="num">{{ number_format($fila['costo'], 6, '.', ',') }}</td>
+                    <td class="num">{{ number_format($fila['costo'], 10, '.', ',') }}</td>
                     <td class="{{ $fila['estado'] === 'error' ? 'error' : '' }}">
                         {{ $fila['estado'] === 'error' ? 'Error' : 'Correcta' }}
                     </td>
