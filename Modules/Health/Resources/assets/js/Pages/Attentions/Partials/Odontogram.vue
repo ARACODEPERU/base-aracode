@@ -54,7 +54,7 @@ const visualChildLowerLeft = [85, 84, 83, 82, 81];
 const visualChildLowerRight = [71, 72, 73, 74, 75];
 
 const state = computed({
-    get: () => props.modelValue || { teeth: {}, notes: null, condition: 'caries', bridges: [] },
+    get: () => props.modelValue || { teeth: {}, notes: null, condition: 'caries', bridges: [], edentulous: { upper: false, lower: false } },
     set: (value) => emit('update:modelValue', value),
 });
 
@@ -83,6 +83,11 @@ const toothData = (number) => {
 
 const bridgeStartTooth = ref(null);
 const bridgeLines = ref([]);
+const edentulousLines = ref([]);
+const edentulousArchTeeth = {
+    upper: [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28],
+    lower: [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38],
+};
 
 const updateBridgeLines = () => {
     if (!odontogramContent.value) {
@@ -120,6 +125,97 @@ const updateBridgeLines = () => {
     });
 
     bridgeLines.value = list;
+};
+
+// Edéntulo total: una línea azul continua sobre todas las piezas del maxilar.
+const edentulous = computed(() => ({
+    upper: false,
+    lower: false,
+    ...(state.value.edentulous || {}),
+}));
+
+const edentulousLabels = {
+    both: 'Edéntulo total bimaxilar',
+    upper: 'Edéntulo total superior',
+    lower: 'Edéntulo total inferior',
+};
+
+/** Deja en las especificaciones la frase del edéntulo vigente. */
+const notesWithEdentulous = (notes, values) => {
+    const labels = Object.values(edentulousLabels);
+    const lines = String(notes || '')
+        .split(/\r?\n/)
+        .filter((line) => !labels.includes(line.trim()));
+
+    if (values.upper && values.lower) {
+        lines.unshift(edentulousLabels.both);
+    } else if (values.upper) {
+        lines.unshift(edentulousLabels.upper);
+    } else if (values.lower) {
+        lines.unshift(edentulousLabels.lower);
+    }
+
+    return lines.join('\n').trim();
+};
+
+const toggleEdentulous = (arch) => {
+    if (props.disabled) {
+        return;
+    }
+
+    const next = { ...edentulous.value, [arch]: !edentulous.value[arch] };
+
+    state.value = {
+        ...state.value,
+        edentulous: next,
+        notes: notesWithEdentulous(state.value.notes, next),
+    };
+
+    nextTick(() => refreshOverlays());
+};
+
+const updateEdentulousLines = () => {
+    if (!odontogramContent.value) {
+        return;
+    }
+
+    const list = [];
+    const scale = odontogramScale.value || 1;
+    const contentRect = odontogramContent.value.getBoundingClientRect();
+
+    Object.entries(edentulousArchTeeth).forEach(([arch, teeth]) => {
+        if (!edentulous.value[arch]) {
+            return;
+        }
+
+        const firstEl = odontogramContent.value.querySelector(`[data-tooth-number="${teeth[0]}"]`);
+        const lastEl = odontogramContent.value.querySelector(`[data-tooth-number="${teeth[teeth.length - 1]}"]`);
+
+        if (!firstEl || !lastEl) {
+            return;
+        }
+
+        const firstRect = firstEl.getBoundingClientRect();
+        const lastRect = lastEl.getBoundingClientRect();
+
+        // Sin siglas: la línea pasa por el centro de las coronas de la arcada.
+        const y = (firstRect.top - contentRect.top) / scale + 44;
+
+        list.push({
+            arch,
+            x1: (firstRect.left - contentRect.left) / scale + 2,
+            y1: y,
+            x2: (lastRect.right - contentRect.left) / scale - 2,
+            y2: y,
+        });
+    });
+
+    edentulousLines.value = list;
+};
+
+const refreshOverlays = () => {
+    updateBridgeLines();
+    updateEdentulousLines();
 };
 
 /**
@@ -183,7 +279,7 @@ const handleBridgeClick = (number) => {
     bridgeStartTooth.value = null;
 
     nextTick(() => {
-        updateBridgeLines();
+        refreshOverlays();
     });
 };
 
@@ -213,7 +309,7 @@ const updateTooth = (number, value) => {
     };
     
     nextTick(() => {
-        updateBridgeLines();
+        refreshOverlays();
     });
 };
 
@@ -282,17 +378,25 @@ const odontogramViewportStyle = computed(() => ({
 watch(
     () => state.value.bridges,
     () => {
-        nextTick(() => updateBridgeLines());
+        nextTick(() => refreshOverlays());
+    },
+    { deep: true }
+);
+
+watch(
+    () => state.value.edentulous,
+    () => {
+        nextTick(() => updateEdentulousLines());
     },
     { deep: true }
 );
 
 watch(activeView, () => {
-    nextTick(() => updateBridgeLines());
+    nextTick(() => refreshOverlays());
 });
 
 watch(odontogramScale, () => {
-    nextTick(() => updateBridgeLines());
+    nextTick(() => refreshOverlays());
 });
 
 onMounted(() => {
@@ -302,19 +406,19 @@ onMounted(() => {
         if (window.ResizeObserver && odontogramContainer.value) {
             resizeObserver = new ResizeObserver(() => {
                 resizeOdontogram();
-                updateBridgeLines();
+                refreshOverlays();
             });
             resizeObserver.observe(odontogramContainer.value);
         }
 
         window.addEventListener('resize', () => {
             resizeOdontogram();
-            updateBridgeLines();
+            refreshOverlays();
         });
         
         // Timeout para asegurar que el DOM y clases de Tailwind estén renderizados del todo
         setTimeout(() => {
-            updateBridgeLines();
+            refreshOverlays();
         }, 300);
     });
 });
@@ -358,6 +462,27 @@ onBeforeUnmount(() => {
                         @click="activeView = 'child'"
                     >
                         Temporales (Niño)
+                    </button>
+                </div>
+                <!-- Edéntulo total: línea azul continua sobre la arcada -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        class="btn btn-sm"
+                        :class="edentulous.upper ? 'btn-primary text-white border-primary' : 'btn-outline-primary'"
+                        :disabled="disabled"
+                        @click="toggleEdentulous('upper')"
+                    >
+                        Edéntulo total superior
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm"
+                        :class="edentulous.lower ? 'btn-primary text-white border-primary' : 'btn-outline-primary'"
+                        :disabled="disabled"
+                        @click="toggleEdentulous('lower')"
+                    >
+                        Edéntulo total inferior
                     </button>
                 </div>
             </div>
@@ -443,6 +568,12 @@ onBeforeUnmount(() => {
                     <span class="w-3.5 h-3.5 rounded-full border border-[#4361ee] bg-white dark:bg-slate-900"></span>
                 </span>
                 Puente Dental
+            </span>
+            <span class="inline-flex items-center gap-2">
+                <span class="flex h-4 w-6 items-center">
+                    <span class="h-[3px] w-full rounded bg-[#4361ee]"></span>
+                </span>
+                Edéntulo total (línea azul continua)
             </span>
             <span class="inline-flex items-center gap-2">
                 <span class="w-3 h-3 rounded-full bg-[#10b981] animate-ping"></span>
@@ -599,14 +730,30 @@ onBeforeUnmount(() => {
                             stroke-linecap="round"
                         />
                     </g>
+                    <g v-for="(line, index) in edentulousLines" :key="`edentulo-${index}`">
+                        <!-- Línea recta horizontal continua: edéntulo total del maxilar -->
+                        <line
+                            :x1="line.x1"
+                            :y1="line.y1"
+                            :x2="line.x2"
+                            :y2="line.y2"
+                            stroke="#4361ee"
+                            stroke-width="5"
+                            stroke-linecap="round"
+                            opacity="0.9"
+                        />
+                    </g>
                 </svg>
             </div>
             </div>
         </div>
 
         <div class="mt-5">
-            <InputLabel value="Notas del odontograma" />
+            <InputLabel value="Especificaciones del odontograma" />
             <textarea :value="state.notes" class="form-textarea" rows="3" :disabled="disabled" @input="updateNotes"></textarea>
+            <p class="mt-1 text-xs text-white-dark">
+                El edéntulo total se escribe aquí automáticamente: superior, inferior o bimaxilar.
+            </p>
         </div>
 
         <!-- Modal flotante premium para notas específicas por pieza dental -->

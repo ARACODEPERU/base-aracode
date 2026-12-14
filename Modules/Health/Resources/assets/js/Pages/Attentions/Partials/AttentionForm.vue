@@ -1250,6 +1250,7 @@ const loadLatestOdontogram = () => {
     form.odontogram = {
         teeth: cloneOdontogramTeeth(summary.value.latest_odontogram.teeth),
         bridges: cloneOdontogramTeeth(summary.value.latest_odontogram.bridges || []),
+        edentulous: summary.value.latest_odontogram.edentulous || { upper: false, lower: false },
         notes: summary.value.latest_odontogram.notes || null,
         condition: form.odontogram?.condition || 'caries',
     };

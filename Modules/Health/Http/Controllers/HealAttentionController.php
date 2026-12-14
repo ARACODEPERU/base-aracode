@@ -145,6 +145,7 @@ class HealAttentionController extends Controller
                 $attention->odontogram()->create([
                     'teeth' => $request->input('odontogram.teeth', []),
                     'bridges' => $request->input('odontogram.bridges', []),
+                    'edentulous' => $request->input('odontogram.edentulous', []),
                     'notes' => $request->input('odontogram.notes'),
                 ]);
             }
@@ -252,6 +253,7 @@ class HealAttentionController extends Controller
                     [
                         'teeth' => $request->input('odontogram.teeth', []),
                         'bridges' => $request->input('odontogram.bridges', []),
+                        'edentulous' => $request->input('odontogram.edentulous', []),
                         'notes' => $request->input('odontogram.notes'),
                     ]
                 );
