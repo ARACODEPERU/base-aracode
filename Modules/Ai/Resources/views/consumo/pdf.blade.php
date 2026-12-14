@@ -28,6 +28,15 @@
         @if (! empty($filtros['provider']))
             · Proveedor: {{ $filtros['provider'] }}
         @endif
+        @if (! empty($filtros['module']))
+            · Módulo: {{ $filtros['module'] }}
+        @endif
+        @if (! empty($filtros['model']))
+            · Modelo: {{ $filtros['model'] }}
+        @endif
+        @if (! empty($filtros['agent']))
+            · Agente: {{ $filtros['agent'] }}
+        @endif
     </p>
 
     <table class="totales">
@@ -43,7 +52,9 @@
             <tr>
                 <th>Fecha</th>
                 <th>Usuario</th>
+                <th>Módulo</th>
                 <th>Proveedor / modelo</th>
+                <th>Agente</th>
                 <th>Pantalla</th>
                 <th class="num">Entrada</th>
                 <th class="num">Salida</th>
@@ -57,7 +68,9 @@
                 <tr>
                     <td>{{ $fila['fecha'] }}</td>
                     <td>{{ $fila['usuario'] }}</td>
+                    <td>{{ $fila['modulo'] ?: '—' }}</td>
                     <td>{{ $fila['proveedor'] }} / {{ $fila['modelo'] }}</td>
+                    <td>{{ $fila['agente'] ?: '—' }}</td>
                     <td>{{ $fila['pantalla'] ?: '—' }}</td>
                     <td class="num">{{ number_format($fila['prompt_tokens'], 0, ',', '.') }}</td>
                     <td class="num">{{ number_format($fila['completion_tokens'], 0, ',', '.') }}</td>
@@ -69,7 +82,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9">No hay consultas con esos filtros.</td>
+                    <td colspan="11">No hay consultas con esos filtros.</td>
                 </tr>
             @endforelse
         </tbody>

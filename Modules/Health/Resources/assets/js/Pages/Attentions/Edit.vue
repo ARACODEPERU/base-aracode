@@ -44,6 +44,18 @@ defineProps({
         type: [Array, Object],
         default: () => [],
     },
+    voiceProvider: {
+        type: String,
+        default: 'openai',
+    },
+    voiceMaxSeconds: {
+        type: Number,
+        default: 180,
+    },
+    voiceWarningSeconds: {
+        type: Number,
+        default: 10,
+    },
 });
 </script>
 
@@ -92,6 +104,9 @@ defineProps({
                 :can-choose-doctor="canChooseDoctor"
                 :identity-document-types="identityDocumentTypes"
                 :ubigeo="ubigeo"
+                :voice-provider="voiceProvider"
+                :voice-max-seconds="voiceMaxSeconds"
+                :voice-warning-seconds="voiceWarningSeconds"
             />
         </div>
     </AppLayout>

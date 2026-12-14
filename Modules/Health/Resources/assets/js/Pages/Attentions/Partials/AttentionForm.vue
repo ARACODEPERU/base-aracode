@@ -59,6 +59,19 @@ const props = defineProps({
         type: [Array, Object],
         default: () => [],
     },
+    // Proveedor del dictado (IA-00024) y topes de grabación de cada uno.
+    voiceProvider: {
+        type: String,
+        default: 'openai',
+    },
+    voiceMaxSeconds: {
+        type: Number,
+        default: 180,
+    },
+    voiceWarningSeconds: {
+        type: Number,
+        default: 10,
+    },
 });
 
 const isEdit = computed(() => Boolean(props.attention?.id));
@@ -99,15 +112,42 @@ const cie10Option = (item) => {
         return null;
     }
 
+    // En los resultados se muestran el código y la descripción juntos, para
+    // que se elija el diagnóstico correcto.
+    const descripcion = item.description || item.cie10;
+
     return {
         id: item.id,
         cie10x: item.cie10x,
         cie10: item.cie10,
         description: item.description,
         code_label: item.cie10x,
-        description_label: item.description || item.cie10,
+        description_label: descripcion,
+        full_label: [item.cie10x, descripcion].filter(Boolean).join(' - '),
+        key: item.id,
     };
 };
+
+// Diagnósticos CIE10 ya guardados: una atención puede tener varios.
+const initialCie10Diagnoses = (() => {
+    const guardados = Array.isArray(props.attention?.diagnoses) ? props.attention.diagnoses : [];
+
+    if (guardados.length) {
+        return guardados.map((item, index) => ({
+            id: item.cie10_id || null,
+            cie10x: item.code || '',
+            description: item.description || '',
+            code_label: item.code || '',
+            description_label: item.description || '',
+            full_label: [item.code, item.description].filter(Boolean).join(' - '),
+            // Observación: pieza dental, lugar u otra nota del diagnóstico.
+            comment: item.comment || '',
+            key: item.cie10_id || `guardado-${index}`,
+        }));
+    }
+
+    return props.attention?.cie10 ? [cie10Option(props.attention.cie10)] : [];
+})();
 
 const formatDateTime = (value = null) => {
     const date = value ? new Date(value) : new Date();
@@ -309,6 +349,12 @@ const form = useForm({
     doctor_observation: props.attention?.doctor_observation || props.attentionDefaults?.doctor_observation || null,
     clinical_findings: props.attention?.clinical_findings || null,
     cie10_id: props.attention?.cie10_id || null,
+    diagnoses: initialCie10Diagnoses.map((item) => ({
+        cie10_id: item.id || null,
+        code: item.cie10x || null,
+        description: item.description_label || item.description || null,
+        comment: item.comment || null,
+    })),
     diagnosis: props.attention?.diagnosis || null,
     treatment_plan: props.attention?.treatment_plan || null,
     observations: props.attention?.observations || null,
@@ -336,13 +382,27 @@ const form = useForm({
     odontogram: props.attention?.odontogram || { teeth: {}, notes: null, condition: 'caries' },
 });
 
-const selectedCie10 = ref(cie10Option(props.attention?.cie10));
-const cie10CodeOptions = ref(selectedCie10.value ? [selectedCie10.value] : []);
-const cie10DescriptionOptions = ref(selectedCie10.value ? [selectedCie10.value] : []);
+// Diagnósticos CIE10 elegidos. Se pueden agregar varios y se muestran en la
+// lista, en el campo de código y en el diagnóstico clínico.
+const cie10Diagnoses = ref(initialCie10Diagnoses);
+const cie10CodePicker = ref(null);
+const cie10DescriptionPicker = ref(null);
+const cie10CodeOptions = ref([...initialCie10Diagnoses]);
+const cie10DescriptionOptions = ref([...initialCie10Diagnoses]);
 const cie10SearchTerms = reactive({
     code: '',
     description: '',
 });
+// Código, descripción y, si se escribió, la observación entre paréntesis.
+const cie10BlockLine = (item) => {
+    const linea = [item.cie10x, item.description_label || item.description].filter(Boolean).join(' - ');
+    const observacion = String(item.comment || '').trim();
+
+    return observacion ? `${linea} (${observacion})` : linea;
+};
+// Bloque de códigos que se agrega al diagnóstico clínico: evita duplicarlo
+// cuando se edita la atención varias veces.
+const cie10TextBlock = ref(cie10Diagnoses.value.map(cie10BlockLine).join('\n'));
 const signing = ref(false);
 const showVitalSigns = ref(Boolean(
     props.attention?.blood_pressure_systolic
@@ -388,12 +448,27 @@ const voice = reactive({
     transcript: '',
     filled: [],
     showTranscript: false,
+    warning: false,
+    warningSpoken: false,
 });
-const MAX_VOICE_SECONDS = 180;
+
+// DeepSeek exige un audio corto: el tope lo manda el backend por proveedor.
+const voiceProvider = computed(() => (props.voiceProvider === 'deepseek' ? 'deepseek' : 'openai'));
+const voiceMaxSeconds = computed(() => {
+    const fallback = voiceProvider.value === 'deepseek' ? 115 : 180;
+    const configured = Number(props.voiceMaxSeconds) || fallback;
+
+    return Math.max(30, Math.min(180, configured));
+});
+const voiceWarningSeconds = computed(() => Math.max(5, Math.min(30, Number(props.voiceWarningSeconds) || 10)));
+
 let voiceRecorder = null;
 let voiceStream = null;
 let voiceChunks = [];
 let voiceTimer = null;
+// Grabador Ogg Opus (opus-recorder) que usa DeepSeek, y su carga diferida.
+let voiceOpusRecorder = null;
+let opusRecorderCache = null;
 
 const formatVoiceTime = (total = 0) => (
     `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
@@ -428,11 +503,76 @@ const voiceUnavailableReason = () => {
         return 'Este navegador no permite usar el micrófono. Usa Chrome, Edge o Firefox actualizados.';
     }
 
-    if (typeof MediaRecorder === 'undefined') {
-        return 'Este navegador no permite grabar audio. Usa Chrome, Edge o Firefox actualizados.';
+    return '';
+};
+
+// Carga opus-recorder solo cuando se usa DeepSeek: evita pesos y errores
+// en navegadores donde nunca se graba en Ogg Opus.
+const loadOpusRecorder = async () => {
+    if (!opusRecorderCache) {
+        const [recorderModule, encoder] = await Promise.all([
+            import('opus-recorder'),
+            import('opus-recorder/dist/encoderWorker.min.js?url'),
+        ]);
+
+        opusRecorderCache = {
+            Recorder: recorderModule.default || recorderModule,
+            encoderPath: encoder.default || encoder,
+        };
     }
 
-    return '';
+    return opusRecorderCache;
+};
+
+// Aviso de voz con la voz del sistema, segundos antes del tope.
+const speakVoiceWarning = (remaining) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+        return;
+    }
+
+    try {
+        window.speechSynthesis.cancel();
+        const message = new SpeechSynthesisUtterance(
+            `Faltan ${remaining} segundos para el límite. Termina tu dictado.`
+        );
+        message.lang = 'es-ES';
+        message.rate = 1;
+        message.volume = 0.7;
+        window.speechSynthesis.speak(message);
+    } catch (error) {
+        // Sin voz del sistema queda el aviso en pantalla.
+    }
+};
+
+const cancelVoiceWarning = () => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+    }
+};
+
+// Arranca el contador: avisa antes del tope y al llegar corta y envía solo.
+const beginVoiceTimer = () => {
+    voice.recording = true;
+    voice.seconds = 0;
+    voice.filled = [];
+    voice.warning = false;
+    voice.warningSpoken = false;
+    clearInterval(voiceTimer);
+
+    voiceTimer = setInterval(() => {
+        voice.seconds += 1;
+        const remaining = voiceMaxSeconds.value - voice.seconds;
+
+        if (!voice.warningSpoken && remaining <= voiceWarningSeconds.value) {
+            voice.warningSpoken = true;
+            voice.warning = true;
+            speakVoiceWarning(remaining);
+        }
+
+        if (remaining <= 0) {
+            stopVoiceRecording();
+        }
+    }, 1000);
 };
 
 // Mensajes por nombre de error que devuelve getUserMedia.
@@ -461,6 +601,24 @@ const voiceFieldLabels = {
     treatment_plan: 'Plan de tratamiento',
     observations: 'Observaciones',
     non_pharmacological_indications: 'Indicaciones no farmacológicas',
+};
+
+/**
+ * Una fila de tratamiento está vacía si no tiene ningún dato clínico.
+ */
+const isEmptyTreatment = (treatment) => {
+    if (!treatment) {
+        return true;
+    }
+
+    if (treatment.treatment_type === 'farmacologica') {
+        const data = treatment.pharmacological_data || {};
+
+        return !data.active_ingredient && !data.dosage && !data.frequency
+            && !data.brand && !data.administration_indications;
+    }
+
+    return !treatment.name && !treatment.description && !treatment.indications;
 };
 
 /**
@@ -495,18 +653,38 @@ const applyVoiceFields = (fields = {}) => {
         updateBodyMassIndex();
     }
 
-    const teeth = fields.odontogram?.teeth || {};
+    // Tratamientos farmacológicos: reemplazan la fila vacía del formulario.
+    const treatments = fields.treatments || [];
 
-    if (Object.keys(teeth).length) {
+    if (treatments.length) {
+        const incoming = treatments.map((treatment) => normalizeTreatment(treatment));
+
+        form.treatments = [
+            ...(form.treatments || []).filter((treatment) => !isEmptyTreatment(treatment)),
+            ...incoming,
+        ];
+        filled.push(`Tratamientos (${incoming.length})`);
+    }
+
+    const teeth = fields.odontogram?.teeth || {};
+    const bridges = fields.odontogram?.bridges || [];
+
+    if (Object.keys(teeth).length || bridges.length) {
         form.odontogram = {
             ...(form.odontogram || {}),
             teeth: {
                 ...(form.odontogram?.teeth || {}),
                 ...teeth,
             },
+            bridges: [
+                ...(form.odontogram?.bridges || []),
+                ...bridges,
+            ],
             condition: form.odontogram?.condition || 'caries',
         };
-        filled.push(`Odontograma (${Object.keys(teeth).length} piezas)`);
+        filled.push(bridges.length
+            ? `Odontograma (${Object.keys(teeth).length} piezas, ${bridges.length} puente${bridges.length === 1 ? '' : 's'})`
+            : `Odontograma (${Object.keys(teeth).length} piezas)`);
     }
 
     if (fields.odontogram?.notes) {
@@ -519,27 +697,22 @@ const applyVoiceFields = (fields = {}) => {
 
     voice.filled = filled;
 
-    if (fields.cie10_search) {
-        applyVoiceCie10(fields.cie10_search);
+    // Diagnósticos CIE10 que encontró el servidor para el dictado.
+    if (Array.isArray(fields.diagnoses) && fields.diagnoses.length) {
+        const entrantes = fields.diagnoses.map((item, index) => ({
+            id: item.cie10_id || null,
+            cie10x: item.code || '',
+            description: item.description || '',
+            code_label: item.code || '',
+            description_label: item.description || '',
+            full_label: [item.code, item.description].filter(Boolean).join(' - '),
+            comment: '',
+            key: item.cie10_id || `dictado-${index}`,
+        }));
+
+        cie10Diagnoses.value = entrantes;
+        filled.push(`CIE10 (${entrantes.length})`);
     }
-};
-
-/**
- * Busca el código CIE10 del diagnóstico dictado y lo selecciona.
- */
-const applyVoiceCie10 = (search) => {
-    axios.get(route('heal_attentions_cie10_search'), {
-        params: { search, mode: 'description' },
-    }).then((response) => {
-        const options = (response.data || []).map(cie10Option).filter(Boolean);
-
-        if (options.length) {
-            cie10DescriptionOptions.value = options;
-            selectedCie10.value = options[0];
-        }
-    }).catch(() => {
-        // Si la búsqueda falla, el diagnóstico escrito queda igual y el doctor elige el código.
-    });
 };
 
 const uploadVoiceRecording = (blob) => {
@@ -552,6 +725,8 @@ const uploadVoiceRecording = (blob) => {
     const payload = new FormData();
     payload.append('audio', blob, `dictado.${extension}`);
     payload.append('service_type', form.service_type || 'general');
+    // Segundos grabados: el consumo de IA calcula el costo del audio con ellos.
+    payload.append('seconds', String(voice.seconds || 0));
 
     if (seeker.patient?.person?.full_name) {
         payload.append('patient_name', seeker.patient.person.full_name);
@@ -587,13 +762,54 @@ const uploadVoiceRecording = (blob) => {
         .catch((error) => {
             window.alertaSistema(
                 'No se pudo usar el dictado',
-                error.response?.data?.message || error.message || 'Revisa la conexión y la API Key de OpenAI.',
+                error.response?.data?.message || error.message || 'Revisa la conexión y la API Key en Salud → Configuración IA.',
                 'error'
             );
         })
         .finally(() => {
             voice.processing = false;
         });
+};
+
+/**
+ * DeepSeek necesita Ogg Opus: se graba con opus-recorder en el navegador y
+ * se envía tal cual, sin convertir nada en el servidor.
+ */
+const startOpusRecording = async () => {
+    try {
+        const { Recorder, encoderPath } = await loadOpusRecorder();
+        const recorder = new Recorder({
+            encoderPath,
+            encoderSampleRate: 16000,
+            numberOfChannels: 1,
+            encoderBitRate: 24000,
+            streamPages: false,
+        });
+
+        voiceChunks = [];
+        recorder.ondataavailable = (buffer) => {
+            if (buffer?.byteLength) {
+                voiceChunks.push(buffer);
+            }
+        };
+        recorder.onstop = () => {
+            const blob = new Blob(voiceChunks, { type: 'audio/ogg' });
+            voiceChunks = [];
+            uploadVoiceRecording(blob);
+        };
+
+        await recorder.start();
+        voiceOpusRecorder = recorder;
+    } catch (error) {
+        voiceChunks = [];
+        stopVoiceTracks();
+        const reason = voiceMicrophoneErrors[error?.name]
+            || 'No se pudo iniciar la grabación en Ogg Opus. Da permiso al micrófono e intenta de nuevo.';
+        window.alertaSistema('No se pudo usar el micrófono', reason, 'error');
+        return;
+    }
+
+    beginVoiceTimer();
 };
 
 const startVoiceRecording = async () => {
@@ -605,6 +821,16 @@ const startVoiceRecording = async () => {
 
     if (unavailableReason) {
         window.alertaSistema('Micrófono no disponible', unavailableReason, 'error');
+        return;
+    }
+
+    if (voiceProvider.value === 'deepseek') {
+        await startOpusRecording();
+        return;
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+        window.alertaSistema('Micrófono no disponible', 'Este navegador no permite grabar audio. Usa Chrome, Edge o Firefox actualizados.', 'error');
         return;
     }
 
@@ -636,17 +862,7 @@ const startVoiceRecording = async () => {
     };
 
     voiceRecorder.start();
-    voice.recording = true;
-    voice.seconds = 0;
-    voice.filled = [];
-    clearInterval(voiceTimer);
-    voiceTimer = setInterval(() => {
-        voice.seconds += 1;
-
-        if (voice.seconds >= MAX_VOICE_SECONDS) {
-            stopVoiceRecording();
-        }
-    }, 1000);
+    beginVoiceTimer();
 };
 
 const stopVoiceRecording = () => {
@@ -656,6 +872,22 @@ const stopVoiceRecording = () => {
 
     clearInterval(voiceTimer);
     voice.recording = false;
+    voice.warning = false;
+    cancelVoiceWarning();
+
+    // Ogg Opus: el grabador se encarga de cerrar el archivo y avisar en onstop.
+    if (voiceOpusRecorder) {
+        const recorder = voiceOpusRecorder;
+        voiceOpusRecorder = null;
+
+        try {
+            recorder.stop();
+        } catch (error) {
+            // Si el grabador ya se detuvo, no hay audio nuevo que enviar.
+        }
+
+        return;
+    }
 
     try {
         voiceRecorder?.stop();
@@ -721,6 +953,7 @@ const baseUrl = assetUrl;
 
 const blankOdontogram = (condition = form.odontogram?.condition || 'caries') => ({
     teeth: {},
+    bridges: [],
     notes: null,
     condition,
 });
@@ -1016,6 +1249,7 @@ const loadLatestOdontogram = () => {
 
     form.odontogram = {
         teeth: cloneOdontogramTeeth(summary.value.latest_odontogram.teeth),
+        bridges: cloneOdontogramTeeth(summary.value.latest_odontogram.bridges || []),
         notes: summary.value.latest_odontogram.notes || null,
         condition: form.odontogram?.condition || 'caries',
     };
@@ -1740,9 +1974,11 @@ const saveAttention = () => {
 
 onBeforeUnmount(() => {
     clearInterval(voiceTimer);
+    cancelVoiceWarning();
 
     if (voice.recording) {
         try {
+            voiceOpusRecorder?.stop();
             voiceRecorder?.stop();
         } catch (error) {
             // El componente se está cerrando: no hace falta enviar el audio.
@@ -1750,6 +1986,7 @@ onBeforeUnmount(() => {
     }
 
     voiceRecorder = null;
+    voiceOpusRecorder = null;
     stopVoiceTracks();
 });
 
@@ -1777,20 +2014,62 @@ watch(() => form.doctor_id, (doctor) => {
 
 watch(() => [form.height, form.weight], updateBodyMassIndex);
 
-watch(selectedCie10, (value) => {
-    form.cie10_id = value?.id || null;
-    form.diagnosis = value?.description || value?.cie10 || form.diagnosis;
-
-    if (value) {
-        if (!cie10CodeOptions.value.some((item) => item.id === value.id)) {
-            cie10CodeOptions.value = [value, ...cie10CodeOptions.value];
-        }
-
-        if (!cie10DescriptionOptions.value.some((item) => item.id === value.id)) {
-            cie10DescriptionOptions.value = [value, ...cie10DescriptionOptions.value];
-        }
+const addCie10 = (option) => {
+    if (!option?.id || cie10Diagnoses.value.some((item) => item.id === option.id)) {
+        return;
     }
+
+    cie10Diagnoses.value = [...cie10Diagnoses.value, { ...option, comment: '' }];
+};
+
+const removeCie10 = (item) => {
+    cie10Diagnoses.value = cie10Diagnoses.value.filter((actual) => actual.key !== item.key);
+};
+
+/**
+ * Sincroniza los diagnósticos CIE10 con el formulario y con el texto del
+ * diagnóstico clínico: cada código va junto a su descripción.
+ */
+const syncCie10 = () => {
+    form.cie10_id = cie10Diagnoses.value[0]?.id || null;
+    form.diagnoses = cie10Diagnoses.value.map((item) => ({
+        cie10_id: item.id || null,
+        code: item.cie10x || null,
+        description: item.description_label || item.description || null,
+        comment: String(item.comment || '').trim() || null,
+    }));
+
+    const bloque = cie10Diagnoses.value.map(cie10BlockLine).join('\n');
+    let texto = String(form.diagnosis || '');
+
+    if (cie10TextBlock.value && texto.includes(cie10TextBlock.value)) {
+        texto = texto.replace(cie10TextBlock.value, '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    cie10TextBlock.value = bloque;
+    form.diagnosis = bloque ? (texto ? `${texto}\n\n${bloque}` : bloque) : texto;
+};
+
+// Elegir en cualquiera de los dos buscadores agrega el diagnóstico a la lista.
+watch(cie10CodePicker, (value) => {
+    if (!value) {
+        return;
+    }
+
+    addCie10(value);
+    cie10CodePicker.value = null;
 });
+
+watch(cie10DescriptionPicker, (value) => {
+    if (!value) {
+        return;
+    }
+
+    addCie10(value);
+    cie10DescriptionPicker.value = null;
+});
+
+watch(cie10Diagnoses, syncCie10, { deep: true });
 </script>
 
 <template>
@@ -1831,7 +2110,7 @@ watch(selectedCie10, (value) => {
                     </svg>
                 </span>
                 <div class="health-voice-copy">
-                    <strong>Dictado con OpenAI</strong>
+                    <strong>Dictado con {{ voiceProvider === 'deepseek' ? 'DeepSeek' : 'OpenAI' }}</strong>
                     <small>Habla y la IA llena el relato, los hallazgos, el diagnóstico, el tratamiento, los signos vitales y el odontograma.</small>
                 </div>
                 <span v-if="voice.recording" class="health-voice-time">
@@ -1841,19 +2120,6 @@ watch(selectedCie10, (value) => {
             </div>
 
             <div class="health-voice-actions">
-                <button
-                    type="button"
-                    class="btn health-voice-btn"
-                    :class="voice.recording ? 'btn-danger' : 'btn-primary'"
-                    :disabled="voice.processing"
-                    @click="voice.recording ? stopVoiceRecording() : startVoiceRecording()"
-                >
-                    <svg v-if="voice.processing" class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-linecap="round" />
-                    </svg>
-                    <HealthFormIcon v-else :name="voice.recording ? 'save' : 'chat'" class="h-5 w-5" />
-                    {{ voice.processing ? 'Procesando dictado...' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención' }}
-                </button>
                 <button
                     v-if="voice.transcript"
                     type="button"
@@ -1873,13 +2139,42 @@ watch(selectedCie10, (value) => {
                 </button>
             </div>
             <p v-if="voice.processing" class="health-voice-note">La IA está ordenando el audio. Puede tardar unos segundos.</p>
-            <p v-else-if="voice.recording" class="health-voice-note">Grabando... habla claro y dicta el relato, los hallazgos, el diagnóstico y las piezas dentales. Se detiene solo a los 3 minutos.</p>
+            <p v-else-if="voice.recording && voice.warning" class="health-voice-note is-warning">
+                Quedan pocos segundos: termina tu dictado, el audio se enviará solo.
+            </p>
+            <p v-else-if="voice.recording" class="health-voice-note">
+                Grabando en {{ voiceProvider === 'deepseek' ? 'Ogg Opus' : 'WebM' }}... habla claro y dicta el relato,
+                los hallazgos, el diagnóstico y las piezas dentales. Se detiene y envía solo a los {{ voiceMaxSeconds }} segundos.
+            </p>
             <p v-else-if="voice.filled.length" class="health-voice-note">Se llenaron: {{ voice.filled.join(', ') }}. Revisa y corrige antes de guardar.</p>
 
             <div v-if="voice.showTranscript && voice.transcript" class="health-voice-transcript">
                 {{ voice.transcript }}
             </div>
         </div>
+
+        <!-- Dictado: botón redondo flotante, siempre visible al costado derecho. -->
+        <button
+            v-if="canEdit"
+            type="button"
+            class="health-voice-fab"
+            :class="{ 'is-recording': voice.recording, 'is-processing': voice.processing }"
+            :disabled="voice.processing"
+            :aria-label="voice.processing ? 'Procesando dictado' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención'"
+            :title="voice.processing ? 'Procesando dictado...' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención'"
+            @click="voice.recording ? stopVoiceRecording() : startVoiceRecording()"
+        >
+            <svg v-if="voice.processing" class="health-voice-fab-icon animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-linecap="round" />
+            </svg>
+            <svg v-else class="health-voice-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+                <path d="M12 17.5V21" />
+                <path d="M8.5 21h7" />
+            </svg>
+            <span v-if="voice.recording" class="health-voice-fab-time">{{ formatVoiceTime(voice.seconds) }}</span>
+        </button>
 
         <div v-if="isSigned" class="panel health-alert border-danger/40 bg-danger/10 text-danger">
             <div class="font-semibold">Atención firmada</div>
@@ -2206,17 +2501,17 @@ watch(selectedCie10, (value) => {
                     <div>
                         <div class="health-field-title health-green"><HealthFormIcon name="tag" />Código CIE10</div>
                         <multiselect
-                            v-model="selectedCie10"
+                            v-model="cie10CodePicker"
                             :options="cie10CodeOptions"
                             class="custom-multiselect"
                             :searchable="true"
                             :internal-search="false"
                             :disabled="!canEdit"
-                            placeholder="Buscar código"
+                            placeholder="Buscar código y elegir"
                             selected-label="seleccionado"
                             select-label="Elegir"
                             deselect-label="Quitar"
-                            label="code_label"
+                            label="full_label"
                             track-by="id"
                             @search-change="queueCie10Search($event, 'code')"
                             @keydown.enter.stop.prevent="searchCie10('code')"
@@ -2225,23 +2520,61 @@ watch(selectedCie10, (value) => {
                     <div>
                         <div class="health-field-title health-green"><HealthFormIcon name="document" />Descripción CIE10</div>
                         <multiselect
-                            v-model="selectedCie10"
+                            v-model="cie10DescriptionPicker"
                             :options="cie10DescriptionOptions"
                             class="custom-multiselect"
                             :searchable="true"
                             :internal-search="false"
                             :disabled="!canEdit"
-                            placeholder="Buscar descripción"
+                            placeholder="Buscar descripción y elegir"
                             selected-label="seleccionado"
                             select-label="Elegir"
                             deselect-label="Quitar"
-                            label="description_label"
+                            label="full_label"
                             track-by="id"
                             @search-change="queueCie10Search($event, 'description')"
                             @keydown.enter.stop.prevent="searchCie10('description')"
                         />
                     </div>
+                    <div class="md:col-span-2">
+                        <div class="health-field-title health-green"><HealthFormIcon name="clipboard" />Diagnósticos CIE10 agregados</div>
+                        <ul v-if="cie10Diagnoses.length" class="health-cie10-list space-y-2">
+                            <li
+                                v-for="item in cie10Diagnoses"
+                                :key="item.key"
+                                class="health-cie10-item flex items-start justify-between gap-3 rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700"
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm">
+                                        <span class="mr-2 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">{{ item.cie10x }}</span>
+                                        <span>{{ item.description_label || item.description }}</span>
+                                    </div>
+                                    <input
+                                        v-model="item.comment"
+                                        type="text"
+                                        class="form-input mt-2 w-full text-xs"
+                                        maxlength="500"
+                                        :disabled="!canEdit"
+                                        placeholder="Observación: pieza dental, cuadrante, lugar u otra nota (opcional)"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    class="mt-1 text-danger disabled:opacity-50"
+                                    :disabled="!canEdit"
+                                    title="Quitar diagnóstico"
+                                    @click="removeCie10(item)"
+                                >
+                                    <iconTrash class="h-4 w-4" />
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-white-dark">
+                            Sin diagnósticos. Busca por código o por descripción y elige el más adecuado; puedes agregar más de uno.
+                        </p>
+                    </div>
                     <InputError :message="form.errors.cie10_id" class="md:col-span-2 mt-1" />
+                    <InputError :message="form.errors.diagnoses" class="md:col-span-2 mt-1" />
                 </div>
                 <div>
                     <div class="health-field-title health-blue"><HealthFormIcon name="document" />Diagnóstico / comentario clínico</div>
@@ -3617,6 +3950,79 @@ watch(selectedCie10, (value) => {
 .health-voice-panel.is-recording {
     border-color: rgba(231, 81, 90, 0.55);
     background: linear-gradient(135deg, rgba(255, 241, 242, 0.95), rgba(255, 255, 255, 0.95));
+}
+
+/* Botón de dictado: redondo, traslúcido y fijo en el centro del costado derecho. */
+.health-voice-fab {
+    position: fixed;
+    top: 50%;
+    right: 1.25rem;
+    z-index: 99999;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    color: #ffffff;
+    background: rgba(67, 97, 238, 0.55);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transform: translateY(-50%);
+    opacity: 0.65;
+    cursor: pointer;
+    transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.health-voice-fab:hover,
+.health-voice-fab:focus-visible,
+.health-voice-fab.is-recording,
+.health-voice-fab.is-processing {
+    opacity: 1;
+    background: #4361ee;
+    box-shadow: 0 14px 32px rgba(67, 97, 238, 0.45);
+    transform: translateY(-50%) scale(1.05);
+}
+
+.health-voice-fab:disabled {
+    cursor: wait;
+}
+
+.health-voice-fab.is-recording {
+    background: #e7515a;
+    box-shadow: 0 14px 32px rgba(231, 81, 90, 0.45);
+    animation: health-voice-pulse 1.4s ease-in-out infinite;
+}
+
+.health-voice-fab-icon {
+    width: 26px;
+    height: 26px;
+}
+
+.health-voice-fab-time {
+    font-size: 0.65rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+@media (max-width: 767px) {
+    .health-voice-fab {
+        /* La página desborda unos píxeles a 360: más margen para que no se corte. */
+        right: 3rem;
+        width: 56px;
+        height: 56px;
+    }
+
+    .health-voice-fab-icon {
+        width: 22px;
+        height: 22px;
+    }
 }
 
 .health-voice-head {

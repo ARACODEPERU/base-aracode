@@ -13,11 +13,13 @@ class HealOdontogram extends Model
     protected $fillable = [
         'attention_id',
         'teeth',
+        'bridges',
         'notes',
     ];
 
     protected $casts = [
         'teeth' => 'array',
+        'bridges' => 'array',
     ];
 
     public function attention(): BelongsTo

@@ -274,6 +274,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                             <tr class="border-b border-gray-200 text-left dark:border-gray-700">
                                 <th class="p-4 font-semibold">Fecha</th>
                                 <th class="p-4 font-semibold">Usuario</th>
+                                <th class="p-4 font-semibold">Módulo</th>
                                 <th class="p-4 font-semibold">Proveedor / modelo</th>
                                 <th class="p-4 font-semibold">Pantalla</th>
                                 <th class="p-4 text-right font-semibold">Tokens</th>
@@ -285,6 +286,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                             <tr v-for="fila in recent" :key="fila.id" class="border-b border-gray-100 dark:border-gray-800">
                                 <td class="p-4 whitespace-nowrap">{{ fila.fecha }}</td>
                                 <td class="p-4">{{ fila.usuario }}</td>
+                                <td class="p-4 whitespace-nowrap">{{ fila.modulo || '—' }}</td>
                                 <td class="p-4">
                                     <span class="capitalize">{{ fila.proveedor }}</span>
                                     <span class="block text-xs text-gray-500 dark:text-gray-400">{{ fila.modelo }}</span>
@@ -299,7 +301,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                 </td>
                             </tr>
                             <tr v-if="!recent.length">
-                                <td colspan="7" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                <td colspan="8" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     Sin consultas registradas. Puedes probar la conexión desde «Probar IA».
                                 </td>
                             </tr>

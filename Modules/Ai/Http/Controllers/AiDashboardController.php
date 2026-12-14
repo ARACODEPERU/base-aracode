@@ -8,6 +8,7 @@ use Inertia\Inertia;
 use Modules\Ai\Entities\AiUsage;
 use Modules\Ai\Services\AiBudgetService;
 use Modules\Ai\Services\AiUsageRecorder;
+use Modules\Ai\Support\AiModules;
 use Modules\Ai\Support\IaSettings;
 
 /**
@@ -83,6 +84,7 @@ class AiDashboardController extends Controller
             'id' => $usage->id,
             'fecha' => optional($usage->created_at)->format('d/m/Y H:i'),
             'usuario' => $persona?->full_name ?: ($usage->user?->name ?: 'Sistema'),
+            'modulo' => AiModules::etiqueta(AiModules::deRegistro($usage->module, $usage->screen)),
             'proveedor' => $usage->provider,
             'modelo' => $usage->model,
             'pantalla' => $usage->screen,

@@ -12,13 +12,17 @@ const props = defineProps({
     users: { type: Array, default: () => [] },
     agentQueries: { type: Object, default: null },
     agents: { type: Array, default: () => [] },
+    modules: { type: Array, default: () => [] },
+    models: { type: Array, default: () => [] },
     sinTabla: { type: Boolean, default: false },
 });
 
 const form = reactive({
     user_id: props.filters.user_id || '',
+    module: props.filters.module || '',
     provider: props.filters.provider || '',
-    agent_id: props.filters.agent_id || '',
+    model: props.filters.model || '',
+    agent: props.filters.agent || '',
     desde: props.filters.desde || '',
     hasta: props.filters.hasta || '',
 });
@@ -35,8 +39,10 @@ const filtrar = () => {
 
 const limpiar = () => {
     form.user_id = '';
+    form.module = '';
     form.provider = '';
-    form.agent_id = '';
+    form.model = '';
+    form.agent = '';
     form.desde = '';
     form.hasta = '';
     filtrar();
@@ -100,12 +106,14 @@ const etiqueta = (label) =>
                         </a>
                     </div>
                 </div>
-                <form class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5" @submit.prevent="filtrar">
+                <form class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="filtrar">
                     <div>
-                        <label class="mb-1 block text-xs font-medium">Usuario</label>
-                        <select v-model="form.user_id" class="form-select w-full">
+                        <label class="mb-1 block text-xs font-medium">Módulo</label>
+                        <select v-model="form.module" class="form-select w-full">
                             <option value="">Todos</option>
-                            <option v-for="user in users" :key="user.id" :value="user.id">{{ user.nombre }}</option>
+                            <option v-for="modulo in modules" :key="modulo.codigo" :value="modulo.codigo">
+                                {{ modulo.nombre }}
+                            </option>
                         </select>
                     </div>
                     <div>
@@ -114,13 +122,28 @@ const etiqueta = (label) =>
                             <option value="">Todos</option>
                             <option value="openai">OpenAI</option>
                             <option value="gemini">Gemini AI</option>
+                            <option value="deepseek">DeepSeek</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-medium">Modelo</label>
+                        <select v-model="form.model" class="form-select w-full">
+                            <option value="">Todos</option>
+                            <option v-for="modelo in models" :key="modelo" :value="modelo">{{ modelo }}</option>
                         </select>
                     </div>
                     <div>
                         <label class="mb-1 block text-xs font-medium">Agente</label>
-                        <select v-model="form.agent_id" class="form-select w-full">
+                        <select v-model="form.agent" class="form-select w-full">
                             <option value="">Todos</option>
-                            <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.nombre }}</option>
+                            <option v-for="agent in agents" :key="agent" :value="agent">{{ agent }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-medium">Usuario</label>
+                        <select v-model="form.user_id" class="form-select w-full">
+                            <option value="">Todos</option>
+                            <option v-for="user in users" :key="user.id" :value="user.id">{{ user.nombre }}</option>
                         </select>
                     </div>
                     <div>
@@ -149,6 +172,7 @@ const etiqueta = (label) =>
                             <tr class="border-b border-gray-200 text-left dark:border-gray-700">
                                 <th class="p-4 font-semibold">Fecha</th>
                                 <th class="p-4 font-semibold">Usuario</th>
+                                <th class="p-4 font-semibold">Módulo</th>
                                 <th class="p-4 font-semibold">Proveedor / modelo</th>
                                 <th class="p-4 font-semibold">Pantalla</th>
                                 <th class="p-4 text-right font-semibold">Entrada</th>
@@ -162,9 +186,13 @@ const etiqueta = (label) =>
                             <tr v-for="fila in usages.data" :key="fila.id" class="border-b border-gray-100 dark:border-gray-800">
                                 <td class="p-4 whitespace-nowrap">{{ fila.fecha }}</td>
                                 <td class="p-4">{{ fila.usuario }}</td>
+                                <td class="p-4 whitespace-nowrap">{{ fila.modulo || '—' }}</td>
                                 <td class="p-4">
                                     <span class="capitalize">{{ fila.proveedor }}</span>
                                     <span class="block text-xs text-gray-500 dark:text-gray-400">{{ fila.modelo }}</span>
+                                    <span v-if="fila.agente" class="block text-xs text-gray-500 dark:text-gray-400">
+                                        {{ fila.agente }}
+                                    </span>
                                 </td>
                                 <td class="p-4 text-xs text-gray-500 dark:text-gray-400">{{ fila.pantalla || '—' }}</td>
                                 <td class="p-4 text-right">{{ número(fila.prompt_tokens) }}</td>
@@ -181,7 +209,7 @@ const etiqueta = (label) =>
                                 </td>
                             </tr>
                             <tr v-if="!usages.data.length">
-                                <td colspan="9" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                <td colspan="10" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     No hay consultas con esos filtros.
                                 </td>
                             </tr>
@@ -216,6 +244,7 @@ const etiqueta = (label) =>
                     <h2 class="text-lg font-semibold">Historial de agentes</h2>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
                         Preguntas y respuestas de los agentes contable, tributario y laboral, con sus tokens y su costo.
+                        El filtro de agente se aplica también a este historial.
                     </p>
                 </div>
                 <div class="table-responsive">

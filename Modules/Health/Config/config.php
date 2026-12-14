@@ -52,13 +52,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Dictado por voz de la atención (OpenAI)
+    | Dictado por voz de la atención (OpenAI o DeepSeek)
     |--------------------------------------------------------------------------
     | El doctor graba su dictado en el formulario de Atención y el sistema lo
     | transcribe y lo reparte en los campos (relato, hallazgos, diagnóstico,
-    | tratamiento, signos vitales y odontograma). La API Key es la del módulo
-    | de IA (parámetro IA-00001) y el modelo de texto el del parámetro
-    | IA-00005. La transcripción usa su propio modelo porque es más barato.
+    | tratamiento, signos vitales y odontograma).
+    |
+    | El proveedor se elige con el parámetro IA-00024 (1 OpenAI, 2 DeepSeek).
+    | Con OpenAI se usan la API Key IA-00001 y el modelo IA-00005, y la
+    | transcripción tiene su propio modelo porque es más barato. Con DeepSeek
+    | se usan la API Key IA-00021 y el modelo IA-00022.
+    |
+    | DeepSeek acepta como máximo 120 segundos y 8 MiB por audio, así que la
+    | grabación se corta antes de ese tope y se envía sola.
     */
     'voice' => [
         'transcription_model' => env('HEALTH_VOICE_TRANSCRIPTION_MODEL', 'gpt-4o-mini-transcribe'),
@@ -71,7 +77,14 @@ return [
         // Duración máxima del audio que el navegador puede enviar (KB).
         'max_kilobytes' => (int) env('HEALTH_VOICE_MAX_KILOBYTES', 25600),
         // Segundos que el formulario graba como máximo antes de cortar solo.
-        'max_seconds' => (int) env('HEALTH_VOICE_MAX_SECONDS', 180),
+        // DeepSeek corta en 120 s: se deja margen para que el audio no llegue
+        // al tope y se rechace.
+        'max_seconds' => [
+            'openai' => (int) env('HEALTH_VOICE_MAX_SECONDS', 180),
+            'deepseek' => (int) env('HEALTH_VOICE_MAX_SECONDS_DEEPSEEK', 115),
+        ],
+        // Segundos antes del tope en los que se avisa por voz.
+        'warning_seconds' => (int) env('HEALTH_VOICE_WARNING_SECONDS', 10),
     ],
 
     /*

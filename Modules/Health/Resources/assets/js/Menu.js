@@ -12,7 +12,8 @@ import {
     faBell,
     faCalendarCheck,
     faCalendarWeek,
-    faSliders
+    faSliders,
+    faRobot
 } from "@fortawesome/free-solid-svg-icons";
 import menuDental from 'Modules/Dental/Resources/assets/js/Menu.js';
 
@@ -129,6 +130,13 @@ const menuHealth = {
             icom: faSliders,
             // Cada doctor ve su enlace de Google Calendar; el admin, el de todos.
             permissions: 'heal_citas_listado',
+        },
+        {
+            route: route('heal_ai_configuration'),
+            status: false,
+            text: 'Configuración IA',
+            icom: faRobot,
+            permissions: 'heal_configuracion',
         },
         {
             route: route('heal_settings'),

@@ -26,6 +26,7 @@ class HealAttentionVoiceController extends Controller
             'audio' => ['required', 'file', 'max:25600'],
             'service_type' => ['nullable', 'string', 'max:60'],
             'patient_name' => ['nullable', 'string', 'max:200'],
+            'seconds' => ['nullable', 'integer', 'min:0', 'max:600'],
         ]);
 
         try {
@@ -37,7 +38,10 @@ class HealAttentionVoiceController extends Controller
                 [
                     'service_type' => $validated['service_type'] ?? null,
                     'patient_name' => $validated['patient_name'] ?? null,
-                ]
+                    'audio_seconds' => $validated['seconds'] ?? null,
+                ],
+                // El consumo queda a nombre del usuario que dictó.
+                Auth::id()
             );
         } catch (RuntimeException $exception) {
             return response()->json([

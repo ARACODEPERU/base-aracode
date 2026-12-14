@@ -36,3 +36,4 @@ public/robots.txt
 /.agents/mcp.json
 /mcp/*.local.*
 storage/framework/cache/*
+/storage/tmp

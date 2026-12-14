@@ -23,6 +23,7 @@ class HealAttentionPdfController extends Controller
             'exams',
             'treatments',
             'cie10',
+            'diagnoses',
         ])->findOrFail($id);
 
         // Consultar un documento clínico deja rastro auditable.
@@ -52,7 +53,23 @@ class HealAttentionPdfController extends Controller
         $diagnosis = collect();
         if ($attention->patient_story) $diagnosis->push("**Relato del paciente:**\n" . $attention->patient_story);
         if ($attention->diagnosis) $diagnosis->push("**Diagnóstico:**\n" . $attention->diagnosis);
-        if ($attention->cie10) $diagnosis->push("**CIE-10:** " . $attention->cie10->cie10x . ' - ' . $attention->cie10->description);
+        // Puede haber varios diagnósticos CIE10: se imprimen todos.
+        if ($attention->diagnoses->isNotEmpty()) {
+            foreach ($attention->diagnoses as $cie10Diagnosis) {
+                $code = trim((string) $cie10Diagnosis->code);
+                $description = trim((string) $cie10Diagnosis->description);
+                $comment = trim((string) $cie10Diagnosis->comment);
+                $line = ($code !== '' ? $code . ' - ' : '') . $description;
+
+                if ($comment !== '') {
+                    $line .= ' (' . $comment . ')';
+                }
+
+                $diagnosis->push("**CIE-10:** " . $line);
+            }
+        } elseif ($attention->cie10) {
+            $diagnosis->push("**CIE-10:** " . $attention->cie10->cie10x . ' - ' . $attention->cie10->description);
+        }
 
         $treatmentLines = collect();
         if ($attention->treatments) {

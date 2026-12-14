@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Modules\Ai\Entities\AiUsage;
+use Modules\Ai\Support\AiModules;
 use Modules\Ai\Support\AiPricing;
 use Modules\Ai\Support\AiResult;
 use Modules\Ai\Support\IaSettings;
@@ -23,7 +24,9 @@ class AiUsageRecorder
         int|string|null $userId,
         AiResult $result,
         ?string $screen = null,
-        ?string $prompt = null
+        ?string $prompt = null,
+        ?string $module = null,
+        ?string $agent = null
     ): ?AiUsage {
         return $this->recordTokens(
             $userId,
@@ -36,7 +39,9 @@ class AiUsageRecorder
             null,
             $prompt,
             $result->totalTokens,
-            $result->costUsd
+            $result->costUsd,
+            $module,
+            $agent
         );
     }
 
@@ -54,7 +59,9 @@ class AiUsageRecorder
         ?string $error = null,
         ?string $prompt = null,
         ?int $totalTokens = null,
-        ?float $costUsd = null
+        ?float $costUsd = null,
+        ?string $module = null,
+        ?string $agent = null
     ): ?AiUsage {
         if (! Schema::hasTable('ai_usages')) {
             return null;
@@ -68,12 +75,18 @@ class AiUsageRecorder
 
         $costUsd ??= AiPricing::cost($provider, $model, $promptTokens, $completionTokens);
 
+        // El módulo se guarda explícito; si el llamador no lo indica se
+        // deduce del prefijo de la pantalla para no dejar el dato vacío.
+        $module = AiModules::deRegistro($module, $screen);
+
         try {
             return AiUsage::create([
                 'user_id' => is_numeric($userId) ? (int) $userId : null,
                 'provider' => $provider,
                 'model' => $model,
                 'screen' => $screen,
+                'module' => $module,
+                'agent' => $agent !== null && trim($agent) !== '' ? Str::limit(trim($agent), 120, '') : null,
                 'status' => $status,
                 'prompt_tokens' => $promptTokens,
                 'completion_tokens' => $completionTokens,

@@ -104,6 +104,14 @@ class HealAttention extends Model
         return $this->hasMany(HealAttentionTreatment::class, 'attention_id');
     }
 
+    /**
+     * Diagnósticos CIE10 de la atención, en el orden en que se agregaron.
+     */
+    public function diagnoses(): HasMany
+    {
+        return $this->hasMany(HealAttentionDiagnosis::class, 'attention_id')->orderBy('position');
+    }
+
     public function charges(): HasMany
     {
         return $this->hasMany(HealPatientCharge::class, 'attention_id');

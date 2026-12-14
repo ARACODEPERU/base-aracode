@@ -41,6 +41,10 @@ return [
         'agent_accounting_api_key' => 'IA-00018',
         'agent_tax_api_key' => 'IA-00019',
         'agent_labor_api_key' => 'IA-00020',
+        'deepseek_api_key' => 'IA-00021',
+        'deepseek_model' => 'IA-00022',
+        'deepseek_base_url' => 'IA-00023',
+        'voice_provider' => 'IA-00024',
     ],
 
     /*
@@ -57,6 +61,9 @@ return [
         'temperature' => 0.2,
         'budget_warning_percent' => 80,
         'budget_hard_stop' => true,
+        // Proveedor del dictado por voz: 'openai' o 'deepseek'.
+        'voice_provider' => 'openai',
+        'deepseek_model' => 'deepseek-flash',
     ],
 
     'openai' => [
@@ -74,6 +81,17 @@ return [
     ],
 
     /*
+     * DeepSeek: transcripción (ASR) y orden del dictado en JSON. La URL base
+     * se puede cambiar desde el parámetro IA-00023 para usar un proxy propio.
+     */
+    'deepseek' => [
+        'base_url' => env('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
+        'asr_path' => env('DEEPSEEK_ASR_PATH', '/v1/tools/asr'),
+        'chat_path' => env('DEEPSEEK_CHAT_PATH', '/v1/chat/completions'),
+        'timeout' => (int) env('AI_DEEPSEEK_TIMEOUT', 120),
+    ],
+
+    /*
      * Tarifas de respaldo en dólares por millón de tokens. La tabla
      * `ai_model_prices` es la que manda: estas cifras solo se usan cuando el
      * modelo consultado no tiene una fila activa.
@@ -87,6 +105,25 @@ return [
             'gemini-2.5-flash' => ['input' => 0.30, 'output' => 2.50],
             'gemini-2.5-pro' => ['input' => 1.25, 'output' => 10.00],
         ],
+        // Tarifa estándar (horario pico) de DeepSeek.
+        'deepseek' => [
+            'deepseek-flash' => ['input' => 0.30, 'output' => 1.20],
+            'deepseek-v4-pro' => ['input' => 1.32, 'output' => 3.96],
+        ],
+    ],
+
+    /*
+     * Tarifas de transcripción de audio en dólares por minuto. Se usan para
+     * que el dictado por voz también sume costo en las estadísticas.
+     */
+    'speech_prices' => [
+        'openai' => [
+            'default' => 0.006,
+            'gpt-4o-mini-transcribe' => 0.003,
+            'gpt-4o-transcribe' => 0.006,
+            'whisper-1' => 0.006,
+        ],
+        'deepseek' => ['default' => 0.116 / 60],
     ],
 
     /*

@@ -48,6 +48,10 @@ class AiManager
     {
         $provider = $this->provider(isset($options['provider']) ? (string) $options['provider'] : null);
         $screen = isset($options['screen']) ? (string) $options['screen'] : null;
+        // Módulo que hace la consulta y agente usado, si lo hay. Se guardan en
+        // el consumo para poder filtrar por ellos.
+        $module = isset($options['module']) ? (string) $options['module'] : null;
+        $agent = isset($options['agent']) ? (string) $options['agent'] : null;
 
         $this->assertWithinLimits($userId);
 
@@ -62,13 +66,17 @@ class AiManager
                 0,
                 $screen,
                 'error',
-                $exception->getMessage()
+                $exception->getMessage(),
+                null,
+                null,
+                $module,
+                $agent
             );
 
             throw $exception;
         }
 
-        $this->recorder->record($userId, $result, $screen, $message);
+        $this->recorder->record($userId, $result, $screen, $message, $module, $agent);
 
         return $result;
     }

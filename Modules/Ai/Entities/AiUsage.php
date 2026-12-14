@@ -19,6 +19,8 @@ class AiUsage extends Model
         'provider',
         'model',
         'screen',
+        'module',
+        'agent',
         'status',
         'prompt_tokens',
         'completion_tokens',

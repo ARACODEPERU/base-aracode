@@ -212,7 +212,9 @@ class AskSpecializedAgent implements ShouldQueue
                 $error,
                 $this->question,
                 $totalTokens,
-                $cost
+                $cost,
+                'crm',
+                $agent->name
             );
         } catch (Throwable $exception) {
             Log::warning('AskSpecializedAgent: no se pudo registrar la consulta: ' . $exception->getMessage());

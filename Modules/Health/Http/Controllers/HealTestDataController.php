@@ -173,6 +173,7 @@ class HealTestDataController extends Controller
                         $odontogram = HealOdontogram::create([
                             'attention_id' => $attention->id,
                             'teeth' => $this->odontogramTeeth($sequence),
+                            'bridges' => [['from' => 14, 'to' => 16]],
                             'notes' => 'Odontograma de prueba con caries, obturaciones y tratamiento endodontico sugerido.',
                         ]);
                         $this->track($batchCode, 'heal_odontograms', $odontogram->id, $userId);
@@ -521,7 +522,9 @@ class HealTestDataController extends Controller
             '11' => ['status' => 'obturado', 'surfaces' => [], 'notes' => 'Restauracion previa.'],
             '26' => ['status' => $index % 2 === 0 ? 'endodontic_required' : 'corona', 'surfaces' => [], 'notes' => 'Evaluar tratamiento.'],
             '36' => ['status' => 'fractura', 'surfaces' => ['distal' => true], 'notes' => 'Fractura coronaria simulada.'],
-            'bridges' => [['from' => 14, 'to' => 16]],
+            '14' => ['status' => 'corona', 'surfaces' => [], 'notes' => 'Pilar de puente.'],
+            '15' => ['surfaces' => [], 'notes' => 'Pieza intermedia del puente.'],
+            '16' => ['status' => 'corona', 'surfaces' => [], 'notes' => 'Pilar de puente.'],
         ];
     }
 }

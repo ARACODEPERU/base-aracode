@@ -122,71 +122,69 @@ const updateBridgeLines = () => {
     bridgeLines.value = list;
 };
 
+/**
+ * Marca como corona solo los dos pilares del puente. Las piezas intermedias
+ * quedan sin marca: la doble línea azul pasa por encima de ellas.
+ */
+const bridgeTeeth = (teeth = {}, from, to) => {
+    const next = { ...teeth };
+
+    [from, to].forEach((tooth) => {
+        next[tooth] = {
+            ...(next[tooth] || {}),
+            status: 'corona',
+            surfaces: {},
+        };
+    });
+
+    return next;
+};
+
 const handleBridgeClick = (number) => {
     if (bridgeStartTooth.value === null) {
-        // Primer diente seleccionado como pilar
+        // Primer pilar: queda marcado como corona.
         bridgeStartTooth.value = number;
-        
-        // Lo marcamos visualmente como corona (azul)
-        const toothVal = state.value.teeth?.[number] || {};
         state.value = {
             ...state.value,
-            teeth: {
-                ...(state.value.teeth || {}),
-                [number]: {
-                    ...toothVal,
-                    status: 'corona',
-                    surfaces: {},
-                },
-            },
+            teeth: bridgeTeeth(state.value.teeth || {}, number, number),
         };
-    } else {
-        const start = bridgeStartTooth.value;
-        if (start === number) {
-            // Cancelar selección si hace clic en el mismo
-            bridgeStartTooth.value = null;
-            const toothVal = state.value.teeth?.[number] || {};
-            state.value = {
-                ...state.value,
-                teeth: {
-                    ...(state.value.teeth || {}),
-                    [number]: {
-                        ...toothVal,
-                        status: null,
-                    },
-                },
-            };
-            return;
-        }
-
-        // Agregar el puente y marcar el segundo pilar como corona
-        const toothVal = state.value.teeth?.[number] || {};
-        state.value = {
-            ...state.value,
-            bridges: [
-                ...(state.value.bridges || []),
-                { from: start, to: number },
-            ],
-            teeth: {
-                ...(state.value.teeth || {}),
-                [start]: {
-                    ...(state.value.teeth?.[start] || {}),
-                    status: 'corona',
-                },
-                [number]: {
-                    ...toothVal,
-                    status: 'corona',
-                    surfaces: {},
-                },
-            },
-        };
-        
-        bridgeStartTooth.value = null;
-        
-        nextTick(() => {
-            updateBridgeLines();
-        });
+        return;
     }
+
+    const start = bridgeStartTooth.value;
+
+    if (start === number) {
+        // Cancelar selección si hace clic en el mismo.
+        bridgeStartTooth.value = null;
+        const toothVal = state.value.teeth?.[number] || {};
+        state.value = {
+            ...state.value,
+            teeth: {
+                ...(state.value.teeth || {}),
+                [number]: {
+                    ...toothVal,
+                    status: null,
+                },
+            },
+        };
+        return;
+    }
+
+    // Se agrega el puente y se marcan los dos pilares y las piezas intermedias.
+    state.value = {
+        ...state.value,
+        bridges: [
+            ...(state.value.bridges || []),
+            { from: start, to: number },
+        ],
+        teeth: bridgeTeeth(state.value.teeth || {}, start, number),
+    };
+
+    bridgeStartTooth.value = null;
+
+    nextTick(() => {
+        updateBridgeLines();
+    });
 };
 
 const updateTooth = (number, value) => {

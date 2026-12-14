@@ -9,6 +9,7 @@ import { faPlus, faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
 const props = defineProps({
     prices: { type: Array, default: () => [] },
     providers: { type: Array, default: () => [] },
+    speechPrices: { type: Array, default: () => [] },
 });
 
 const modalAbierto = ref(false);
@@ -24,6 +25,9 @@ const form = reactive({
 });
 
 const usd = (valor) => `US$ ${Number(valor || 0).toFixed(4)}`;
+
+// El minuto de audio cuesta menos de un centavo: se muestran 6 decimales.
+const usdMinuto = (valor) => `US$ ${Number(valor || 0).toFixed(6)}`;
 
 const abrirNuevo = () => {
     editando.value = null;
@@ -191,6 +195,39 @@ const eliminar = async (price) => {
                             <tr v-if="!prices.length">
                                 <td colspan="6" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     No hay tarifas cargadas. Se usan las tarifas de respaldo del sistema.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tarifas del audio: solo se muestran, se cobran por minuto. -->
+            <div class="panel">
+                <div class="border-b border-gray-200 p-5 dark:border-gray-700">
+                    <h2 class="text-lg font-semibold">Tarifas del dictado por voz</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                        En dólares por minuto de audio. El sistema las usa para calcular el costo del dictado en Salud; aquí solo se muestran.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="table-hover w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200 text-left dark:border-gray-700">
+                                <th class="p-4 font-semibold">Proveedor</th>
+                                <th class="p-4 font-semibold">Modelo</th>
+                                <th class="p-4 text-right font-semibold">Por minuto</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(tarifa, index) in speechPrices" :key="index" class="border-b border-gray-100 dark:border-gray-800">
+                                <td class="p-4">{{ tarifa.provider }}</td>
+                                <td class="p-4 font-mono">{{ tarifa.model }}</td>
+                                <td class="p-4 text-right">{{ usdMinuto(tarifa.per_minute) }}</td>
+                            </tr>
+                            <tr v-if="!speechPrices.length">
+                                <td colspan="3" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                    No hay tarifas de audio configuradas.
                                 </td>
                             </tr>
                         </tbody>

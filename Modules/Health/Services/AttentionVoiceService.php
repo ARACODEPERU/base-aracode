@@ -4,23 +4,31 @@ namespace Modules\Health\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Modules\Ai\Services\AiUsageRecorder;
+use Modules\Ai\Support\AiPricing;
 use Modules\Ai\Support\IaSettings;
+use Modules\Health\Entities\HealCie10;
 use RuntimeException;
+use Throwable;
 
 /**
  * Dictado de voz para la atención.
  *
- * Dos pasos, ambos con OpenAI:
+ * Dos pasos, con el proveedor que elija el administrador (parámetro IA-00024):
  * 1. El audio se transcribe (Speech to text).
  * 2. El texto se convierte en los campos de la atención (relato, hallazgos,
  *    diagnóstico, tratamiento, signos vitales y odontograma).
+ *
+ * OpenAI usa la API Key IA-00001 y el modelo IA-00005. DeepSeek usa la API Key
+ * IA-00021 y el modelo IA-00022.
  *
  * No guarda nada en la base: solo devuelve los datos para que el formulario
  * los muestre y el doctor los revise antes de guardar.
  */
 class AttentionVoiceService
 {
-    private const BASE_URL = 'https://api.openai.com/v1';
+    private const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
     /**
      * Superficies que entiende el odontograma del formulario.
@@ -43,20 +51,57 @@ class AttentionVoiceService
     ];
 
     /**
+     * Proveedor activo del dictado: 'openai' o 'deepseek'.
+     */
+    public function provider(): string
+    {
+        return IaSettings::voiceProvider();
+    }
+
+    /**
+     * Nombre del proveedor para los mensajes de la pantalla.
+     */
+    public function providerLabel(): string
+    {
+        return $this->provider() === 'deepseek' ? 'DeepSeek' : 'OpenAI';
+    }
+
+    /**
+     * Segundos que el formulario puede grabar antes de cortar y enviar solo.
+     */
+    public function maxSeconds(): int
+    {
+        $configured = (int) config('health.voice.max_seconds.' . $this->provider(), 115);
+
+        return max(30, min(180, $configured));
+    }
+
+    /**
+     * Segundos antes del tope en los que se avisa por voz.
+     */
+    public function warningSeconds(): int
+    {
+        return max(5, min(30, (int) config('health.voice.warning_seconds', 10)));
+    }
+
+    /**
      * Transcribe el audio y devuelve los campos detectados.
      *
      * @param  array<string, mixed>  $context  Datos de apoyo (tipo de atención, paciente).
      * @return array{transcript: string, fields: array<string, mixed>}
      */
-    public function fill(UploadedFile $audio, array $context = []): array
+    public function fill(UploadedFile $audio, array $context = [], int|string|null $userId = null): array
     {
-        $transcript = $this->transcribe($audio);
+        // El formulario informa cuántos segundos grabó: sirve para calcular el
+        // costo del audio en los proveedores que no lo devuelven.
+        $segundos = isset($context['audio_seconds']) ? (float) $context['audio_seconds'] : null;
+        $transcript = $this->transcribe($audio, $userId, $segundos);
 
         if (trim($transcript) === '') {
             throw new RuntimeException('No se entendió el audio. Intenta dictar de nuevo, más cerca del micrófono.');
         }
 
-        $fields = $this->extract($transcript, $context);
+        $fields = $this->extract($transcript, $context, $userId);
 
         return [
             'transcript' => $transcript,
@@ -65,19 +110,43 @@ class AttentionVoiceService
     }
 
     /**
-     * Paso 1: audio a texto.
+     * Paso 1: audio a texto con el proveedor activo.
      */
-    public function transcribe(UploadedFile $audio): string
+    public function transcribe(UploadedFile $audio, int|string|null $userId = null, ?float $seconds = null): string
     {
-        $response = Http::withToken($this->apiKey())
+        return $this->provider() === 'deepseek'
+            ? $this->transcribeDeepSeek($audio, $userId)
+            : $this->transcribeOpenAi($audio, $userId, $seconds);
+    }
+
+    /**
+     * Paso 2: texto a campos con el proveedor activo.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public function extract(string $transcript, array $context = [], int|string|null $userId = null): array
+    {
+        return $this->provider() === 'deepseek'
+            ? $this->extractDeepSeek($transcript, $context, $userId)
+            : $this->extractOpenAi($transcript, $context, $userId);
+    }
+
+    /* ---------------------------------------------------------------------
+     | OpenAI
+     | ------------------------------------------------------------------- */
+
+    private function transcribeOpenAi(UploadedFile $audio, int|string|null $userId = null, ?float $seconds = null): string
+    {
+        $response = Http::withToken($this->openAiKey())
             ->timeout((int) config('health.voice.timeout', 120))
             ->attach(
                 'file',
                 file_get_contents($audio->getRealPath()),
-                $audio->getClientOriginalName() ?: 'dictado.webm',
+                $this->audioName($audio, 'webm'),
                 ['Content-Type' => $audio->getMimeType() ?: 'audio/webm']
             )
-            ->post(self::BASE_URL . '/audio/transcriptions', array_filter([
+            ->post(self::OPENAI_BASE_URL . '/audio/transcriptions', array_filter([
                 'model' => (string) config('health.voice.transcription_model', 'gpt-4o-mini-transcribe'),
                 'language' => 'es',
                 'response_format' => 'json',
@@ -90,26 +159,40 @@ class AttentionVoiceService
             throw new RuntimeException('OpenAI no pudo transcribir el audio (' . $response->status() . '): ' . $detail);
         }
 
-        return trim((string) $response->json('text', ''));
+        $data = (array) $response->json();
+        [$promptTokens, $completionTokens, $usageSeconds] = $this->audioUsage($data);
+        $model = (string) ($data['model'] ?? config('health.voice.transcription_model', 'gpt-4o-mini-transcribe'));
+
+        $this->recordUsage(
+            $userId,
+            'openai',
+            $model,
+            $promptTokens,
+            $completionTokens,
+            'heal:atencion:voz',
+            AiPricing::speechCost('openai', $seconds ?? $usageSeconds, $model)
+        );
+
+        return trim((string) ($data['text'] ?? ''));
     }
 
     /**
-     * Paso 2: texto a campos. Si el modelo configurado no acepta el esquema
-     * estricto, se reintenta pidiendo solo JSON en las instrucciones.
+     * Si el modelo configurado no acepta el esquema estricto, se reintenta
+     * pidiendo solo JSON en las instrucciones.
      *
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    public function extract(string $transcript, array $context = []): array
+    private function extractOpenAi(string $transcript, array $context, int|string|null $userId = null): array
     {
         try {
-            return $this->requestExtraction($transcript, $context, true);
+            return $this->requestOpenAiExtraction($transcript, $context, true, $userId);
         } catch (RuntimeException $exception) {
             if (! str_contains(mb_strtolower($exception->getMessage()), 'format')) {
                 throw $exception;
             }
 
-            return $this->requestExtraction($transcript, $context, false);
+            return $this->requestOpenAiExtraction($transcript, $context, false, $userId);
         }
     }
 
@@ -117,7 +200,7 @@ class AttentionVoiceService
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    private function requestExtraction(string $transcript, array $context, bool $strictSchema): array
+    private function requestOpenAiExtraction(string $transcript, array $context, bool $strictSchema, int|string|null $userId = null): array
     {
         $payload = [
             'model' => IaSettings::openAiModel(),
@@ -145,10 +228,10 @@ class AttentionVoiceService
             ];
         }
 
-        $response = Http::withToken($this->apiKey())
+        $response = Http::withToken($this->openAiKey())
             ->timeout((int) config('health.voice.timeout', 120))
             ->acceptJson()
-            ->post(self::BASE_URL . '/responses', $payload);
+            ->post(self::OPENAI_BASE_URL . '/responses', $payload);
 
         if (! $response->successful()) {
             $detail = $response->json('error.message') ?: 'sin detalle';
@@ -156,7 +239,19 @@ class AttentionVoiceService
             throw new RuntimeException('OpenAI no pudo ordenar el dictado (' . $response->status() . '): ' . $detail);
         }
 
-        $text = $this->responseText((array) $response->json());
+        $data = (array) $response->json();
+        $usage = (array) ($data['usage'] ?? []);
+
+        $this->recordUsage(
+            $userId,
+            'openai',
+            (string) ($data['model'] ?? IaSettings::openAiModel()),
+            (int) ($usage['input_tokens'] ?? 0),
+            (int) ($usage['output_tokens'] ?? 0),
+            'heal:atencion:dictado'
+        );
+
+        $text = $this->responseText($data);
         $decoded = json_decode($this->stripCodeFence($text), true);
 
         if (! is_array($decoded)) {
@@ -165,6 +260,196 @@ class AttentionVoiceService
 
         return $decoded;
     }
+
+    /* ---------------------------------------------------------------------
+     | DeepSeek
+     | ------------------------------------------------------------------- */
+
+    /**
+     * DeepSeek transcribe en /v1/tools/asr. Acepta Ogg Opus o WAV PCM 16 bits.
+     */
+    private function transcribeDeepSeek(UploadedFile $audio, int|string|null $userId = null): string
+    {
+        $response = Http::withToken($this->deepSeekKey())
+            ->timeout((int) config('ai.deepseek.timeout', 120))
+            ->attach(
+                'file',
+                file_get_contents($audio->getRealPath()),
+                $this->audioName($audio, 'ogg'),
+                ['Content-Type' => $audio->getMimeType() ?: 'audio/ogg']
+            )
+            ->post($this->deepSeekBaseUrl() . (string) config('ai.deepseek.asr_path', '/v1/tools/asr'));
+
+        if (! $response->successful()) {
+            $detail = $response->json('error.message') ?: $response->json('message') ?: 'sin detalle';
+
+            throw new RuntimeException('DeepSeek no pudo transcribir el audio (' . $response->status() . '): ' . $detail);
+        }
+
+        $data = (array) $response->json();
+        $durationMs = isset($data['duration_ms']) ? (float) $data['duration_ms'] : null;
+
+        // DeepSeek cobra la transcripción por segundo de audio y no devuelve
+        // tokens: el costo sale de la duración que informa la respuesta.
+        $this->recordUsage(
+            $userId,
+            'deepseek',
+            'deepseek-asr',
+            0,
+            0,
+            'heal:atencion:voz',
+            AiPricing::speechCost('deepseek', $durationMs !== null ? $durationMs / 1000 : null)
+        );
+
+        return trim((string) ($data['text'] ?? ''));
+    }
+
+    /**
+     * DeepSeek ordena el dictado con JSON mode.
+     *
+     * El razonamiento viene activado por defecto y sus tokens consumen el
+     * límite de salida: con un dictado largo el JSON se corta y no se puede
+     * leer. Por eso aquí se apaga el razonamiento y se deja margen de tokens.
+     * Si aun así el texto no es un JSON válido, se reintenta con más margen.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    private function extractDeepSeek(string $transcript, array $context, int|string|null $userId = null): array
+    {
+        $instructions = $this->instructions($context, false) . "\n\n" . $this->jsonExample();
+        $finishReason = null;
+
+        foreach ([4000, 8000] as $maxTokens) {
+            $payload = [
+                'model' => IaSettings::deepSeekModel(),
+                'messages' => [
+                    ['role' => 'system', 'content' => $instructions],
+                    ['role' => 'user', 'content' => "Dictado del doctor:\n\n" . $transcript],
+                ],
+                'response_format' => ['type' => 'json_object'],
+                // Sin razonamiento: responde más rápido y no gasta el JSON.
+                'thinking' => ['type' => 'disabled'],
+                'temperature' => 0.1,
+                'max_tokens' => $maxTokens,
+                'stream' => false,
+            ];
+
+            $response = Http::withToken($this->deepSeekKey())
+                ->timeout((int) config('ai.deepseek.timeout', 120))
+                ->acceptJson()
+                ->post($this->deepSeekBaseUrl() . (string) config('ai.deepseek.chat_path', '/v1/chat/completions'), $payload);
+
+            if (! $response->successful()) {
+                $detail = $response->json('error.message') ?: $response->json('message') ?: 'sin detalle';
+
+                throw new RuntimeException('DeepSeek no pudo ordenar el dictado (' . $response->status() . '): ' . $detail);
+            }
+
+            $data = (array) $response->json();
+            $usage = (array) ($data['usage'] ?? []);
+
+            $this->recordUsage(
+                $userId,
+                'deepseek',
+                (string) ($data['model'] ?? IaSettings::deepSeekModel()),
+                (int) ($usage['prompt_tokens'] ?? 0),
+                (int) ($usage['completion_tokens'] ?? 0),
+                'heal:atencion:dictado'
+            );
+
+            $finishReason = (string) ($data['choices'][0]['finish_reason'] ?? '');
+            $text = (string) ($data['choices'][0]['message']['content'] ?? '');
+            $decoded = $this->decodeJson($text);
+
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+
+            // Si se cortó por falta de tokens, el siguiente intento tiene más.
+            if ($finishReason !== 'length') {
+                break;
+            }
+        }
+
+        throw new RuntimeException($finishReason === 'length'
+            ? 'DeepSeek cortó la respuesta antes de terminar. Dicta menos datos en una sola vez o intenta de nuevo.'
+            : 'La IA no devolvió los datos en el formato esperado. Intenta dictar de nuevo.');
+    }
+
+    /**
+     * Lee el JSON aunque venga con texto suelto, bloques de código o cortado
+     * al final.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function decodeJson(string $text): ?array
+    {
+        $clean = $this->stripCodeFence($text);
+        $decoded = json_decode($clean, true);
+
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        $start = strpos($clean, '{');
+        $end = strrpos($clean, '}');
+
+        if ($start === false || $end === false || $end <= $start) {
+            return null;
+        }
+
+        $decoded = json_decode(substr($clean, $start, $end - $start + 1), true);
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private function jsonExample(): string
+    {
+        return <<<'TEXT'
+Devuelve solo un objeto json con esta forma exacta (los textos en su idioma, los números sin unidades):
+{
+  "patient_story": "texto o null",
+  "doctor_observation": "texto o null",
+  "clinical_findings": "texto o null",
+  "diagnosis": "texto o null",
+  "diagnoses": ["descripción de un diagnóstico"],
+  "treatment_plan": "texto o null",
+  "treatments": [
+    {
+      "active_ingredient": "texto o null",
+      "dosage": "texto o null",
+      "frequency": "Cada 8 horas",
+      "brand": "texto o null",
+      "administration_indications": "texto o null"
+    }
+  ],
+  "observations": "texto o null",
+  "non_pharmacological_indications": "texto o null",
+  "cie10_search": "texto o null",
+  "blood_pressure_systolic": null,
+  "blood_pressure_diastolic": null,
+  "heart_rate": null,
+  "respiratory_rate": null,
+  "height": null,
+  "weight": null,
+  "odontogram_notes": "texto o null",
+  "bridges": [{ "from": 22, "to": 25 }],
+  "teeth": [
+    {
+      "tooth": 16,
+      "status": null,
+      "surfaces": [{ "surface": "oclusal", "condition": "caries" }],
+      "notes": "texto o null"
+    }
+  ]
+}
+TEXT;
+    }
+
+    /* ---------------------------------------------------------------------
+     | Común
+     | ------------------------------------------------------------------- */
 
     /**
      * Esquema de salida: todos los campos son obligatorios y nullables.
@@ -181,7 +466,9 @@ class AttentionVoiceService
                 'doctor_observation',
                 'clinical_findings',
                 'diagnosis',
+                'diagnoses',
                 'treatment_plan',
+                'treatments',
                 'observations',
                 'non_pharmacological_indications',
                 'cie10_search',
@@ -192,6 +479,7 @@ class AttentionVoiceService
                 'height',
                 'weight',
                 'odontogram_notes',
+                'bridges',
                 'teeth',
             ],
             'properties' => [
@@ -199,7 +487,26 @@ class AttentionVoiceService
                 'doctor_observation' => ['type' => ['string', 'null']],
                 'clinical_findings' => ['type' => ['string', 'null']],
                 'diagnosis' => ['type' => ['string', 'null']],
+                'diagnoses' => [
+                    'type' => 'array',
+                    'items' => ['type' => ['string', 'null']],
+                ],
                 'treatment_plan' => ['type' => ['string', 'null']],
+                'treatments' => [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => ['active_ingredient', 'dosage', 'frequency', 'brand', 'administration_indications'],
+                        'properties' => [
+                            'active_ingredient' => ['type' => ['string', 'null']],
+                            'dosage' => ['type' => ['string', 'null']],
+                            'frequency' => ['type' => ['string', 'null']],
+                            'brand' => ['type' => ['string', 'null']],
+                            'administration_indications' => ['type' => ['string', 'null']],
+                        ],
+                    ],
+                ],
                 'observations' => ['type' => ['string', 'null']],
                 'non_pharmacological_indications' => ['type' => ['string', 'null']],
                 'cie10_search' => ['type' => ['string', 'null']],
@@ -210,6 +517,18 @@ class AttentionVoiceService
                 'height' => ['type' => ['number', 'null']],
                 'weight' => ['type' => ['number', 'null']],
                 'odontogram_notes' => ['type' => ['string', 'null']],
+                'bridges' => [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => ['from', 'to'],
+                        'properties' => [
+                            'from' => ['type' => 'integer'],
+                            'to' => ['type' => 'integer'],
+                        ],
+                    ],
+                ],
                 'teeth' => [
                     'type' => 'array',
                     'items' => [
@@ -259,15 +578,24 @@ Devuelve un objeto JSON con estas claves:
 - doctor_observation: lo que el doctor observa a simple vista, fuera del examen físico detallado.
 - clinical_findings: hallazgos del examen clínico y odontológico, incluidos signos vitales si se dictan.
 - diagnosis: diagnóstico presuntivo o definitivo, con la descripción completa.
-- treatment_plan: plan y tratamiento indicado.
+- diagnoses: un elemento por cada diagnóstico que el doctor dicte, con la descripción clínica completa en español (por ejemplo "Caries de la dentina", "Gingivitis crónica"). Si dicta un solo diagnóstico, devuelve un arreglo con uno. Así se busca cada código CIE10 en el catálogo.
+- treatment_plan: plan y tratamiento indicado, en texto.
+- treatments: medicamentos recetados o tratamiento farmacológico indicado. Cada elemento: {"active_ingredient": principio activo, "dosage": dosis con unidad, "frequency": frecuencia, "brand": marca comercial o null, "administration_indications": indicaciones de administración}.
+  Llena un elemento por cada medicamento que el doctor mencione o recete. Si el doctor dice que requiere tratamiento farmacológico pero no nombra el medicamento, deja treatments vacío.
+  Si solo menciona la marca comercial, completa el principio activo, la dosis y la frecuencia habituales de esa marca en su presentación más común; en ese caso no dejes dosage ni frequency en null.
+  Ejemplo: si el doctor dice "le receto Amoxal", devuelve {"active_ingredient": "Amoxicilina", "dosage": "500 mg", "frequency": "Cada 8 horas", "brand": "Amoxal", "administration_indications": "Tomar con o sin alimentos y completar el tratamiento."}.
+  En administration_indications usa lo que dijo el doctor; si no dijo nada, escribe las indicaciones habituales de ese medicamento (con o sin comida, evitar alcohol, completar el tratamiento, etc.).
+  frequency debe ser una de estas opciones: "Cada 4 horas", "Cada 6 horas", "Cada 8 horas", "Cada 12 horas", "Cada 24 horas", "Cada 48 horas", "Semanal" o null. Si no corresponde a ninguna, usa null y explica la frecuencia en administration_indications.
+  No inventes medicamentos que el doctor no mencionó.
 - observations: notas adicionales, antecedentes o acuerdos con el paciente.
 - non_pharmacological_indications: indicaciones no farmacológicas (reposo, dieta, cuidados, controles).
 - cie10_search: descripción diagnóstica en español para buscar el código CIE10, o null.
 - blood_pressure_systolic, blood_pressure_diastolic, heart_rate, respiratory_rate: números si se dictan, si no null.
 - height (metros) y weight (kilogramos): números si se dictan, si no null.
 - odontogram_notes: resumen del estado bucal dictado, o null.
+- bridges: puentes dentales dictados. Cada elemento: {"from": número FDI del primer pilar, "to": número FDI del último pilar}, en orden de piezas. Si un puente tiene piezas intermedias (pónticos), from y to son los extremos; las piezas intermedias no se marcan en teeth, el puente solo pasa sobre ellas. Marca con status corona únicamente los dos pilares. Si no se dicta un puente, devuelve un arreglo vacío.
 - teeth: arreglo de piezas dentales mencionadas. Cada elemento: {"tooth": número FDI (11 a 48 en dientes permanentes, 51 a 85 en temporales), "status": "caries|obturado|filtracion|extraido|extraccion|corona|ausente|fractura_coronal|fractura_radicular|fractura_vertical|endodontic|endodontic_required" o null, "surfaces": [{"surface": "vestibular|mesial|distal|palatino|lingual|oclusal|incisal", "condition": "caries|obturado|filtracion"}], "notes": texto o null}.
-  Usa surfaces para caries, obturaciones o filtraciones en una cara. Usa status para piezas completas (obturado se marca en la cara oclusal si no se precisa la cara). Usa endodontic o endodontic_required para endodoncia. Usa extraido para pieza ya perdida y extraccion para pieza indicada para extracción. Si no se menciona el odontograma, devuelve un arreglo vacío.
+  Usa surfaces para caries, obturaciones o filtraciones en una cara. Si el dictado nombra varias caras juntas (por ejemplo "disto inciso mesial" o "mesio oclusal"), devuelve una entrada en surfaces por cada cara (distal, incisal y mesial; mesial y oclusal) con la misma condición, y no dejes esas caras en notes. Si el dictado menciona caries, obturación o filtración en una pieza pero no dice la cara, usa la cara oclusal. Usa status para piezas completas. Usa status corona solo en los dos pilares de un puente o cuando el doctor diga corona, prótesis o funda; una pieza con caries, obturación o filtración no lleva status corona. Usa endodontic o endodontic_required para endodoncia. Usa extraido para pieza ya perdida y extraccion para pieza indicada para extracción. Si no se menciona el odontograma, devuelve un arreglo vacío.
 
 No agregues texto fuera del JSON.
 TEXT
@@ -328,18 +656,121 @@ TEXT
                 }
             }
 
-            if ($surfaces !== []) {
-                $value['surfaces'] = $surfaces;
-            }
-
             $notes = $text($entry['notes'] ?? null);
 
             if ($notes !== null) {
                 $value['notes'] = $notes;
+
+                // Las caras que nombra la nota también se marcan. Un dictado
+                // como "obturación disto inciso mesial" nombra tres caras y la
+                // IA a veces deja solo una en surfaces y el resto en la nota.
+                $condicionNota = $this->conditionFromText($notes);
+
+                if ($condicionNota !== null) {
+                    $caras = $this->surfacesFromText($notes);
+
+                    // Si la nota no nombra caras, se usa la oclusal como respaldo.
+                    if ($caras === []) {
+                        $caras = ['oclusal'];
+                    }
+
+                    foreach ($caras as $cara) {
+                        if (! isset($surfaces[$cara])) {
+                            $surfaces[$cara] = $condicionNota;
+                        }
+                    }
+                }
+            }
+
+            if ($surfaces !== []) {
+                $value['surfaces'] = $surfaces;
+            }
+
+            // Una pieza con caries, obturación o filtración no es corona: se
+            // quita la marca para que no salga un anillo azul que no toca.
+            if ($surfaces !== [] && ($value['status'] ?? null) === 'corona') {
+                unset($value['status']);
             }
 
             if ($value !== []) {
                 $teeth[(string) $tooth] = $value;
+            }
+        }
+
+        $bridges = [];
+        $seenBridges = [];
+
+        foreach ((array) ($fields['bridges'] ?? []) as $entry) {
+            $from = (int) ($entry['from'] ?? 0);
+            $to = (int) ($entry['to'] ?? 0);
+
+            if ($from < 11 || $from > 85 || $to < 11 || $to > 85 || $from === $to) {
+                continue;
+            }
+
+            $key = min($from, $to) . '-' . max($from, $to);
+
+            if (isset($seenBridges[$key])) {
+                continue;
+            }
+
+            $seenBridges[$key] = true;
+            $bridges[] = ['from' => $from, 'to' => $to];
+
+            // Solo los dos pilares van como corona. Las piezas intermedias no
+            // se marcan: la doble línea azul pasa por encima de ellas.
+            foreach ([$from, $to] as $tooth) {
+                $current = $teeth[(string) $tooth] ?? [];
+                unset($current['surfaces']);
+                $current['status'] = 'corona';
+                $teeth[(string) $tooth] = $current;
+            }
+        }
+
+        $treatments = [];
+
+        foreach ((array) ($fields['treatments'] ?? []) as $entry) {
+            $pharmacological = [
+                'active_ingredient' => $text($entry['active_ingredient'] ?? null),
+                'dosage' => $text($entry['dosage'] ?? null),
+                'frequency' => $this->frequencyOption($entry['frequency'] ?? null),
+                'brand' => $text($entry['brand'] ?? null),
+                'administration_indications' => $text($entry['administration_indications'] ?? null),
+            ];
+
+            if (array_filter($pharmacological) === []) {
+                continue;
+            }
+
+            $treatments[] = [
+                'treatment_type' => 'farmacologica',
+                'name' => null,
+                'description' => null,
+                'indications' => null,
+                'pharmacological_data' => $pharmacological,
+            ];
+        }
+
+        // Diagnósticos CIE10: la IA devuelve la descripción clínica de cada
+        // uno y aquí se busca en el catálogo el código que mejor coincide.
+        $diagnoses = [];
+
+        foreach ((array) ($fields['diagnoses'] ?? []) as $entry) {
+            $descripcion = $text(is_array($entry) ? ($entry['description'] ?? null) : $entry);
+
+            if ($descripcion === null) {
+                continue;
+            }
+
+            $diagnoses[] = $this->diagnosisWithCie10($descripcion);
+        }
+
+        // Compatibilidad: dictados anteriores traían un solo cie10_search.
+        if ($diagnoses === []) {
+            $busqueda = $text($fields['cie10_search'] ?? null);
+
+            if ($busqueda !== null) {
+                $diagnoses[] = $this->diagnosisWithCie10($busqueda);
             }
         }
 
@@ -348,7 +779,9 @@ TEXT
             'doctor_observation' => $text($fields['doctor_observation'] ?? null),
             'clinical_findings' => $text($fields['clinical_findings'] ?? null),
             'diagnosis' => $text($fields['diagnosis'] ?? null),
+            'diagnoses' => $diagnoses,
             'treatment_plan' => $text($fields['treatment_plan'] ?? null),
+            'treatments' => $treatments,
             'observations' => $text($fields['observations'] ?? null),
             'non_pharmacological_indications' => $text($fields['non_pharmacological_indications'] ?? null),
             'cie10_search' => $text($fields['cie10_search'] ?? null),
@@ -360,13 +793,222 @@ TEXT
             'weight' => $number($fields['weight'] ?? null),
             'odontogram' => [
                 'teeth' => $teeth,
+                'bridges' => $bridges,
                 'notes' => $text($fields['odontogram_notes'] ?? null),
             ],
         ];
     }
 
+
     /**
-     * Texto de la respuesta de la Responses API.
+     * Arma un diagnóstico con el código CIE10 que mejor coincide con la
+     * descripción. Si no hay coincidencia, queda solo la descripción.
+     *
+     * @return array{cie10_id: int|null, code: string|null, description: string}
+     */
+    private function diagnosisWithCie10(string $descripcion): array
+    {
+        $encontrado = $this->resolveCie10($descripcion);
+
+        return [
+            'cie10_id' => $encontrado['id'] ?? null,
+            'code' => $encontrado['cie10x'] ?? null,
+            'description' => $encontrado['description'] ?? $descripcion,
+        ];
+    }
+
+    /**
+     * Busca en el catálogo el código CIE10 más cercano a una descripción
+     * clínica. Compara las palabras de la descripción con las del catálogo y
+     * exige al menos la mitad de coincidencia.
+     *
+     * @return array{id: int, cie10x: string, description: string}|null
+     */
+    private function resolveCie10(string $descripcion): ?array
+    {
+        $palabras = $this->searchWords($descripcion);
+
+        if ($palabras === []) {
+            return null;
+        }
+
+        $candidatos = HealCie10::query()
+            ->where(function ($query) use ($palabras) {
+                foreach ($palabras as $palabra) {
+                    $query->orWhere('description', 'like', '%' . $palabra . '%');
+                }
+            })
+            ->limit(400)
+            ->get(['id', 'cie10x', 'description']);
+
+        $mejor = null;
+        $puntaje = 0.0;
+
+        foreach ($candidatos as $candidato) {
+            $texto = $this->withoutAccents(mb_strtolower((string) $candidato->description));
+
+            if ($texto === '') {
+                continue;
+            }
+
+            $aciertos = 0;
+
+            foreach ($palabras as $palabra) {
+                if (str_contains($texto, $palabra)) {
+                    $aciertos++;
+                }
+            }
+
+            $cobertura = $aciertos / count($palabras);
+
+            if ($cobertura < 0.5) {
+                continue;
+            }
+
+            // Cuando dos descripciones cubren lo mismo, gana la más corta:
+            // suele ser el concepto general y no una variante larga.
+            $valor = $cobertura - min(0.2, mb_strlen($texto) / 2000);
+
+            if ($valor > $puntaje) {
+                $puntaje = $valor;
+                $mejor = [
+                    'id' => (int) $candidato->id,
+                    'cie10x' => (string) $candidato->cie10x,
+                    'description' => (string) $candidato->description,
+                ];
+            }
+        }
+
+        return $mejor;
+    }
+
+    /**
+     * Palabras significativas de una descripción, para buscar en el catálogo.
+     *
+     * @return array<int, string>
+     */
+    private function searchWords(string $texto): array
+    {
+        $limpio = $this->withoutAccents(mb_strtolower($texto));
+        $palabras = preg_split('/[^a-z0-9]+/u', $limpio, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $vacias = ['para', 'con', 'sin', 'del', 'los', 'las', 'una', 'uno', 'por', 'que', 'como', 'dental', 'diente', 'pieza', 'otra', 'otro'];
+        $salida = [];
+
+        foreach ($palabras as $palabra) {
+            if (mb_strlen($palabra) < 4 || in_array($palabra, $vacias, true) || in_array($palabra, $salida, true)) {
+                continue;
+            }
+
+            $salida[] = $palabra;
+        }
+
+        return array_slice($salida, 0, 6);
+    }
+
+    /**
+     * Caras dentales nombradas en un texto libre.
+     *
+     * Entiende las formas juntas del dictado: "disto inciso mesial" son
+     * distal, incisal y mesial; "mesio oclusal" son mesial y oclusal.
+     *
+     * @return array<int, string>
+     */
+    private function surfacesFromText(string $texto): array
+    {
+        $limpio = $this->withoutAccents(mb_strtolower($texto));
+        $patrones = [
+            'vestibular' => '/\b(vestibular|vestibulo|bucal)\b/u',
+            'mesial' => '/\b(mesial|mesio)\b/u',
+            'distal' => '/\b(distal|disto)\b/u',
+            'palatino' => '/\b(palatino|palato|palatal)\b/u',
+            'lingual' => '/\b(lingual|linguo)\b/u',
+            'oclusal' => '/\b(oclusal|ocluso)\b/u',
+            'incisal' => '/\b(incisal|inciso)\b/u',
+        ];
+
+        $caras = [];
+
+        foreach ($patrones as $cara => $patron) {
+            if (preg_match($patron, $limpio) === 1) {
+                $caras[] = $cara;
+            }
+        }
+
+        return $caras;
+    }
+
+    /**
+     * Condición de la pieza que nombra un texto: caries, obturado o filtración.
+     */
+    private function conditionFromText(string $texto): ?string
+    {
+        $limpio = $this->withoutAccents(mb_strtolower($texto));
+
+        if (preg_match('/\bcarie(s)?\b|\bcariad/u', $limpio) === 1) {
+            return 'caries';
+        }
+
+        if (preg_match('/obtura|restaura|empaste|resina|amalgama|calza|sellad/u', $limpio) === 1) {
+            return 'obturado';
+        }
+
+        if (preg_match('/filtra|recurren|secundari/u', $limpio) === 1) {
+            return 'filtracion';
+        }
+
+        return null;
+    }
+
+    /**
+     * Quita los acentos para comparar textos del dictado con el catálogo.
+     */
+    private function withoutAccents(string $texto): string
+    {
+        return strtr($texto, [
+            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+            'à' => 'a', 'è' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u',
+            'ä' => 'a', 'ë' => 'e', 'ï' => 'i', 'ö' => 'o', 'ü' => 'u',
+        ]);
+    }
+
+    /**
+     * Ajusta la frecuencia a una de las opciones del formulario.
+     */
+    private function frequencyOption(mixed $value): ?string
+    {
+        $raw = is_string($value) ? trim($value) : '';
+
+        if ($raw === '') {
+            return null;
+        }
+
+        $normalized = mb_strtolower($raw);
+
+        if (str_contains($normalized, 'semanal') || str_contains($normalized, 'semana')) {
+            return 'Semanal';
+        }
+
+        $allowed = [4, 6, 8, 12, 24, 48];
+
+        if (preg_match('/(\d{1,2})\s*(?:horas?|h\b)/u', $normalized, $match)) {
+            $hours = (int) $match[1];
+
+            return in_array($hours, $allowed, true) ? "Cada {$hours} horas" : null;
+        }
+
+        if (preg_match('/(\d{1,2})\s*(?:veces|tomas?)\s*(?:al|por)\s*d[ií]a/u', $normalized, $match)) {
+            $times = (int) $match[1];
+
+            if ($times > 0 && 24 % $times === 0 && in_array(intdiv(24, $times), $allowed, true)) {
+                return 'Cada ' . intdiv(24, $times) . ' horas';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Texto de la respuesta de la Responses API de OpenAI.
      *
      * @param  array<string, mixed>  $data
      */
@@ -403,12 +1045,100 @@ TEXT
         return trim($clean);
     }
 
-    private function apiKey(): string
+    /**
+     * Nombre del archivo con una extensión que el proveedor reconozca.
+     */
+    private function audioName(UploadedFile $audio, string $fallbackExtension): string
+    {
+        $name = (string) ($audio->getClientOriginalName() ?: '');
+
+        return $name !== '' && $name !== '.' ? $name : 'dictado.' . $fallbackExtension;
+    }
+
+    /**
+     * Tokens y duración que informa el proveedor al transcribir audio.
+     *
+     * Algunos modelos devuelven tokens y otros solo los segundos del audio.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: int, 1: int, 2: ?float}
+     */
+    private function audioUsage(array $data): array
+    {
+        $usage = (array) ($data['usage'] ?? []);
+
+        if (($usage['type'] ?? null) === 'tokens') {
+            return [
+                (int) ($usage['input_tokens'] ?? 0),
+                (int) ($usage['output_tokens'] ?? 0),
+                null,
+            ];
+        }
+
+        $seconds = isset($usage['seconds'])
+            ? (float) $usage['seconds']
+            : (isset($data['duration']) ? (float) $data['duration'] : null);
+
+        return [0, 0, $seconds];
+    }
+
+    /**
+     * Suma el consumo del dictado a las estadísticas de IA, como módulo Salud.
+     *
+     * El registro nunca debe romper el dictado: si falla se anota en el log y
+     * se continúa.
+     */
+    private function recordUsage(
+        int|string|null $userId,
+        string $provider,
+        string $model,
+        int $promptTokens,
+        int $completionTokens,
+        string $screen,
+        ?float $costUsd = null
+    ): void {
+        try {
+            app(AiUsageRecorder::class)->recordTokens(
+                $userId,
+                $provider,
+                $model,
+                $promptTokens,
+                $completionTokens,
+                $screen,
+                'ok',
+                null,
+                null,
+                null,
+                $costUsd,
+                'health'
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Salud: no se pudo registrar el consumo de IA: ' . $exception->getMessage());
+        }
+    }
+
+    private function deepSeekBaseUrl(): string
+    {
+        return IaSettings::deepSeekBaseUrl();
+    }
+
+    private function openAiKey(): string
     {
         $key = IaSettings::openAiApiKey();
 
         if ($key === null) {
             throw new RuntimeException('Falta configurar la API Key de OpenAI en el parámetro IA-00001 del sistema.');
+        }
+
+        return $key;
+    }
+
+    private function deepSeekKey(): string
+    {
+        $key = IaSettings::deepSeekApiKey();
+
+        if ($key === null) {
+            throw new RuntimeException('Falta configurar la API Key de DeepSeek en el parámetro IA-00021 del sistema.');
         }
 
         return $key;

@@ -80,6 +80,7 @@
         "maska": "^2.1.11",
         "modern-screenshot": "^4.6.7",
         "nice-select2": "^2.2.0",
+        "opus-recorder": "^8.0.5",
         "pdfmake": "^0.2.18",
         "pinia": "^2.1.7",
         "puppeteer": "^24.37.5",

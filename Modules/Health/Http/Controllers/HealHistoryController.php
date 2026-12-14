@@ -94,6 +94,7 @@ class HealHistoryController extends Controller
             'doctor.person',
             'signedByDoctor.person',
             'cie10',
+            'diagnoses',
             'treatments',
             'exams',
         ])

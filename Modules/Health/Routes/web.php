@@ -24,6 +24,7 @@ use Modules\Health\Http\Controllers\HealAppointmentNoticeController;
 use Modules\Health\Http\Controllers\HealGoogleCalendarController;
 use Modules\Health\Http\Controllers\HealDoctorGoogleCalendarController;
 use Modules\Health\Http\Controllers\HealParametersController;
+use Modules\Health\Http\Controllers\HealAiSettingsController;
 use Modules\Health\Http\Controllers\Odontology\HealOdoAppointmentController;
 
 Route::middleware(['auth', 'verified'])->prefix('health')->group(function () {
@@ -102,6 +103,13 @@ Route::middleware(['auth', 'verified'])->prefix('health')->group(function () {
         Route::post('avisos/preview', [HealAppointmentNoticeController::class, 'preview'])->name('heal_appointment_notices_preview');
         Route::post('avisos/test', [HealAppointmentNoticeController::class, 'test'])->name('heal_appointment_notices_test');
         Route::post('avisos/deliveries/{delivery}/retry', [HealAppointmentNoticeController::class, 'retry'])->name('heal_appointment_notices_retry');
+    });
+
+    // Configuración IA de Salud: API Keys y proveedor del dictado por voz.
+    // Son los mismos parámetros IA-... del sistema.
+    Route::middleware(['permission:heal_configuracion'])->prefix('configuracion-ia')->group(function () {
+        Route::get('/', [HealAiSettingsController::class, 'index'])->name('heal_ai_configuration');
+        Route::post('update', [HealAiSettingsController::class, 'update'])->name('heal_ai_configuration_update');
     });
 
     // Google Calendar (sincronizacion bidireccional de la Agenda).

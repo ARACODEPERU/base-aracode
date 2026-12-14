@@ -56,6 +56,14 @@ class IaSettings
 
     public const AGENT_LABOR_API_KEY = 'IA-00020';
 
+    public const DEEPSEEK_API_KEY = 'IA-00021';
+
+    public const DEEPSEEK_MODEL = 'IA-00022';
+
+    public const DEEPSEEK_BASE_URL = 'IA-00023';
+
+    public const VOICE_PROVIDER = 'IA-00024';
+
     /**
      * Minutos que se conserva un parámetro en caché. El observador de
      * parámetros la invalida al guardar, así que este tiempo solo evita ir a
@@ -91,6 +99,10 @@ class IaSettings
             self::AGENT_ACCOUNTING_API_KEY,
             self::AGENT_TAX_API_KEY,
             self::AGENT_LABOR_API_KEY,
+            self::DEEPSEEK_API_KEY,
+            self::DEEPSEEK_MODEL,
+            self::DEEPSEEK_BASE_URL,
+            self::VOICE_PROVIDER,
         ];
     }
 
@@ -182,6 +194,47 @@ class IaSettings
         }
 
         $fallback = self::cleanKey((string) config('academic.openai.api_key', ''));
+
+        return $fallback !== '' ? $fallback : null;
+    }
+
+    /**
+     * Proveedor del dictado por voz: 'openai' o 'deepseek'. El parámetro usa 1 y 2.
+     */
+    public static function voiceProvider(): string
+    {
+        $value = trim((string) self::get(self::VOICE_PROVIDER, ''));
+
+        return match ($value) {
+            '2' => 'deepseek',
+            '1' => 'openai',
+            default => (string) config('ai.defaults.voice_provider', 'openai'),
+        };
+    }
+
+    public static function deepSeekModel(): string
+    {
+        $value = trim((string) self::get(self::DEEPSEEK_MODEL, ''));
+
+        return $value !== '' ? $value : (string) config('ai.defaults.deepseek_model', 'deepseek-flash');
+    }
+
+    public static function deepSeekBaseUrl(): string
+    {
+        $value = rtrim(trim((string) self::get(self::DEEPSEEK_BASE_URL, '')), '/');
+
+        return $value !== '' ? $value : (string) config('ai.deepseek.base_url', 'https://api.deepseek.com');
+    }
+
+    public static function deepSeekApiKey(): ?string
+    {
+        $value = self::cleanKey((string) self::get(self::DEEPSEEK_API_KEY, ''));
+
+        if ($value !== '') {
+            return $value;
+        }
+
+        $fallback = self::cleanKey((string) (env('DEEPSEEK_API_KEY') ?: ''));
 
         return $fallback !== '' ? $fallback : null;
     }

@@ -281,8 +281,12 @@ const hasVitalSigns = (attention) => Boolean(
                             <div>
                                 <h4 class="mb-1 font-semibold">Diagnóstico</h4>
                                 <p class="whitespace-pre-line text-sm text-white-dark">{{ attention.diagnosis || attention.cie10?.description || attention.cie10?.cie10 || 'Sin registro.' }}</p>
-                                <div v-if="attention.cie10" class="mt-1 text-xs text-primary">
-                                    CIE10: {{ attention.cie10.cie10x }} - {{ attention.cie10.description || attention.cie10.cie10 }}
+                                <div
+                                    v-for="diagnostico in (attention.diagnoses?.length ? attention.diagnoses : (attention.cie10 ? [{ code: attention.cie10.cie10x, description: attention.cie10.description || attention.cie10.cie10 }] : []))"
+                                    :key="diagnostico.id || diagnostico.code"
+                                    class="mt-1 text-xs text-primary"
+                                >
+                                    CIE10: {{ diagnostico.code }}<span v-if="diagnostico.description"> - {{ diagnostico.description }}</span><span v-if="diagnostico.comment"> ({{ diagnostico.comment }})</span>
                                 </div>
                             </div>
                             <div>

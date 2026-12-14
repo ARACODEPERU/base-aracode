@@ -31,6 +31,48 @@ class AiPricing
     }
 
     /**
+     * Costo de una transcripción de audio, cobrada por minuto.
+     *
+     * Los modelos de voz no cobran por token en todas las plataformas: para
+     * que el consumo del dictado no quede en cero se usa la tarifa de audio.
+     */
+    public static function speechCost(string $provider, ?float $seconds, ?string $model = null): float
+    {
+        $tarifas = (array) config('ai.speech_prices.' . $provider, []);
+        $perMinute = (float) ($model !== null && isset($tarifas[$model])
+            ? $tarifas[$model]
+            : ($tarifas['default'] ?? 0));
+
+        if ($perMinute <= 0 || $seconds === null || $seconds <= 0) {
+            return 0.0;
+        }
+
+        return round(($seconds / 60) * $perMinute, 10);
+    }
+
+    /**
+     * Tarifas de transcripción configuradas, para mostrarlas en la pantalla
+     * de precios: proveedor => [modelo => dólares por minuto].
+     *
+     * La clave 'default' es la tarifa que se usa cuando el modelo no tiene
+     * una propia.
+     *
+     * @return array<string, array<string, float>>
+     */
+    public static function speechRates(): array
+    {
+        $salida = [];
+
+        foreach ((array) config('ai.speech_prices', []) as $provider => $modelos) {
+            foreach ((array) $modelos as $modelo => $precio) {
+                $salida[$provider][$modelo] = (float) $precio;
+            }
+        }
+
+        return $salida;
+    }
+
+    /**
      * Tarifas por millón de tokens: [entrada, salida].
      *
      * @return array{0: float, 1: float}
@@ -99,7 +141,7 @@ class AiPricing
      */
     public static function flush(): void
     {
-        foreach (['openai', 'gemini'] as $provider) {
+        foreach (['openai', 'gemini', 'deepseek'] as $provider) {
             foreach (array_keys((array) config('ai.prices.' . $provider, [])) as $model) {
                 Cache::forget('ai:price:' . $provider . ':' . $model);
             }
