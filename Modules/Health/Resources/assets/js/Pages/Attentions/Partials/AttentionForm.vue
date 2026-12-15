@@ -1459,8 +1459,6 @@ const removeExam = (index) => {
 const examUploading = reactive({});
 const examAnalyzing = reactive({});
 
-const aiProviderLabel = (provider) => (provider === 'gemini' ? 'Gemini AI' : 'OpenAI');
-
 // Una imagen subida se muestra en miniatura; PDF y Word quedan como enlace.
 const isExamImage = (exam) => /\.(jpe?g|png|webp|gif)$/i.test(String(exam?.file_name || exam?.file_path || ''));
 
@@ -1520,6 +1518,8 @@ const analyzeExam = (exam, index) => {
         patient_id: seeker.patient?.id || form.patient_id || null,
     }, {
         headers: { Accept: 'application/json' },
+        // La IA puede tardar más que el timeout global de 20 s.
+        timeout: 200000,
     })
         .then((response) => {
             exam.ai_result = response.data.result;
@@ -1531,7 +1531,10 @@ const analyzeExam = (exam, index) => {
         .catch((error) => {
             window.alertaSistema(
                 'No se pudo analizar el examen',
-                error.response?.data?.message || 'Revisa el archivo e intenta de nuevo.',
+                error.response?.data?.message
+                    || (error.code === 'ECONNABORTED'
+                        ? 'La IA tardó demasiado en responder. Intenta de nuevo.'
+                        : 'Revisa el archivo e intenta de nuevo.'),
                 'error'
             );
         })
@@ -3062,7 +3065,7 @@ watch(cie10Diagnoses, syncCie10, { deep: true });
                                 <div class="rounded border border-success/30 bg-success/5 p-3">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <div class="font-semibold text-success">
-                                            Lectura de la IA ({{ aiProviderLabel(exam.ai_provider) }})
+                                            Lectura de la IA
                                         </div>
                                         <button
                                             type="button"

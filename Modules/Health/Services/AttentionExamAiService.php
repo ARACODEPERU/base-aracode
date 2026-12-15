@@ -163,7 +163,7 @@ class AttentionExamAiService
 
         if ($isImage) {
             return <<<TEXT
-Eres un asistente de apoyo clínico. Analiza la imagen del estudio que se adjunta y redacta una lectura ordenada, minuciosa y en español.
+Eres un asistente de apoyo clínico. Si el estudio es una radiografía, asume el papel de un radiólogo muy minucioso; si es de laboratorio, asume el papel de un especialista patólogo muy minucioso. Analiza la imagen del estudio que se adjunta y redacta una lectura ordenada, minuciosa y en español.
 
 Datos del caso:
 {$contexto}
@@ -182,6 +182,7 @@ Entrega la respuesta en estos puntos, en este orden y sin repetir el enunciado:
 7. Límites: qué no se puede afirmar solo con esta imagen.
 
 Reglas:
+- Si el estudio es una radiografía, actúa como un radiólogo muy minucioso. Si es de laboratorio, actúa como un especialista patólogo muy minucioso.
 - Primero identifica el tipo de estudio; no empieces a describir hallazgos sin haberlo dicho.
 - Analiza siempre de afuera hacia adentro, desde los bordes de la imagen hacia la zona de importancia, aunque el tipo de estudio no haya sido mencionado.
 - Revisa la imagen de forma minuciosa y menciona todo lo irregular que encuentres para ese tipo de estudio. No omitas un hallazgo por ser pequeño.
@@ -193,7 +194,7 @@ TEXT;
         }
 
         return <<<TEXT
-Eres un asistente de apoyo clínico. Analiza el estudio o el resultado que se adjunta y redacta una lectura breve en español.
+Eres un asistente de apoyo clínico. Si el estudio es una radiografía, asume el papel de un radiólogo muy minucioso; si es de laboratorio, asume el papel de un especialista patólogo muy minucioso. Analiza el estudio o el resultado que se adjunta y redacta una lectura breve en español.
 
 Datos del caso:
 {$contexto}
@@ -206,6 +207,7 @@ Entrega la respuesta en estos puntos, en este orden y sin repetir el enunciado:
 5. Límites: qué no se puede afirmar solo con este archivo.
 
 Reglas:
+- Si el estudio es una radiografía, actúa como un radiólogo muy minucioso. Si es de laboratorio, actúa como un especialista patólogo muy minucioso.
 - No inventes valores, medidas ni hallazgos que no estén en el archivo. Si un dato no se ve o no aparece, di que no se puede evaluar.
 - No afirmes un diagnóstico definitivo. El médico tratante revisa, corrige y firma.
 - Si el archivo no corresponde a un estudio clínico, dilo en el punto 1 y no inventes hallazgos.
@@ -401,7 +403,12 @@ TEXT;
                             'content' => $content,
                         ],
                     ],
-                    'max_output_tokens' => max(1200, IaSettings::maxOutputTokens()),
+                    // DeepSeek es modelo de razonamiento y gasta tokens de
+                    // pensamiento dentro de max_output_tokens. Con 1200 se
+                    // quedaba sin espacio para la lectura. Se deja margen y
+                    // un razonamiento corto para responder más rápido.
+                    'max_output_tokens' => max(8000, IaSettings::maxOutputTokens()),
+                    'reasoning' => ['effort' => 'low'],
                     'temperature' => 0.2,
                 ]);
 
@@ -414,6 +421,11 @@ TEXT;
             $data = (array) $response->json();
             $usage = (array) ($data['usage'] ?? []);
             $text = $this->openAiText($data);
+
+            // Respuesta cortada por el límite de tokens (todo se gastó en razonamiento).
+            if (($data['status'] ?? '') === 'incomplete') {
+                throw new RuntimeException('DeepSeek no terminó la lectura del examen porque agotó el límite de tokens. Intenta de nuevo.');
+            }
 
             if ($text === '') {
                 throw new RuntimeException('DeepSeek no devolvió una lectura del examen. Intenta de nuevo.');
