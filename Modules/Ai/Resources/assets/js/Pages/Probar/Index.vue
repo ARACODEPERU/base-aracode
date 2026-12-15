@@ -12,6 +12,7 @@ const props = defineProps({
     openAiConfigured: { type: Boolean, default: false },
     geminiConfigured: { type: Boolean, default: false },
     providers: { type: Array, default: () => [] },
+    canSeeCost: { type: Boolean, default: false },
 });
 
 const form = reactive({
@@ -141,7 +142,7 @@ const enviar = async () => {
                         <span class="rounded bg-info/10 px-2 py-1 text-info">
                             {{ número(resultado.total_tokens) }} tokens
                         </span>
-                        <span class="rounded bg-success/10 px-2 py-1 text-success">
+                        <span v-if="canSeeCost && resultado.cost_usd !== null" class="rounded bg-success/10 px-2 py-1 text-success">
                             {{ usd(resultado.cost_usd) }}
                         </span>
                     </div>

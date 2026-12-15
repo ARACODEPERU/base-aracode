@@ -16,6 +16,8 @@ class AiModelPrice extends Model
         'model',
         'input_price_per_million',
         'output_price_per_million',
+        'sale_input_price_per_million',
+        'sale_output_price_per_million',
         'currency',
         'active',
     ];
@@ -23,6 +25,8 @@ class AiModelPrice extends Model
     protected $casts = [
         'input_price_per_million' => 'float',
         'output_price_per_million' => 'float',
+        'sale_input_price_per_million' => 'float',
+        'sale_output_price_per_million' => 'float',
         'active' => 'boolean',
     ];
 }

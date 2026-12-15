@@ -43,7 +43,12 @@
         <tr>
             <td>Consultas: <strong>{{ number_format($totales['requests'], 0, ',', '.') }}</strong></td>
             <td>Tokens: <strong>{{ number_format($totales['tokens'], 0, ',', '.') }}</strong></td>
-            <td>Costo estimado: <strong>US$ {{ number_format($totales['cost'], 10, '.', ',') }}</strong></td>
+            @if ($canSeeCost)
+                <td>Costo real: <strong>US$ {{ number_format($totales['cost'], 10, '.', ',') }}</strong></td>
+            @endif
+            @if ($canSeeSale)
+                <td>Precio usuario: <strong>US$ {{ number_format($totales['sale_cost'], 10, '.', ',') }}</strong></td>
+            @endif
         </tr>
     </table>
 
@@ -59,7 +64,12 @@
                 <th class="num">Entrada</th>
                 <th class="num">Salida</th>
                 <th class="num">Total</th>
-                <th class="num">Costo USD</th>
+                @if ($canSeeCost)
+                    <th class="num">Costo real USD</th>
+                @endif
+                @if ($canSeeSale)
+                    <th class="num">Precio usuario USD</th>
+                @endif
                 <th>Estado</th>
             </tr>
         </thead>
@@ -75,14 +85,21 @@
                     <td class="num">{{ number_format($fila['prompt_tokens'], 0, ',', '.') }}</td>
                     <td class="num">{{ number_format($fila['completion_tokens'], 0, ',', '.') }}</td>
                     <td class="num">{{ number_format($fila['total_tokens'], 0, ',', '.') }}</td>
-                    <td class="num">{{ number_format($fila['costo'], 10, '.', ',') }}</td>
+                    @if ($canSeeCost)
+                        <td class="num">{{ number_format($fila['costo'], 10, '.', ',') }}</td>
+                    @endif
+                    @if ($canSeeSale)
+                        <td class="num">
+                            {{ $fila['precio_venta'] !== null ? number_format($fila['precio_venta'], 10, '.', ',') : '—' }}
+                        </td>
+                    @endif
                     <td class="{{ $fila['estado'] === 'error' ? 'error' : '' }}">
                         {{ $fila['estado'] === 'error' ? 'Error' : 'Correcta' }}
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11">No hay consultas con esos filtros.</td>
+                    <td colspan="{{ 10 + ($canSeeCost ? 1 : 0) + ($canSeeSale ? 1 : 0) }}">No hay consultas con esos filtros.</td>
                 </tr>
             @endforelse
         </tbody>

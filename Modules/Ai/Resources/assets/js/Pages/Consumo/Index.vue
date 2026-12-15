@@ -7,7 +7,7 @@ import { faFilter, faRotateLeft } from '@fortawesome/free-solid-svg-icons';
 
 const props = defineProps({
     usages: { type: Object, default: () => ({ data: [], links: [], total: 0 }) },
-    totals: { type: Object, default: () => ({ requests: 0, tokens: 0, cost: 0 }) },
+    totals: { type: Object, default: () => ({ requests: 0, tokens: 0, cost: null, sale_cost: null }) },
     filters: { type: Object, default: () => ({}) },
     users: { type: Array, default: () => [] },
     agentQueries: { type: Object, default: null },
@@ -15,6 +15,10 @@ const props = defineProps({
     modules: { type: Array, default: () => [] },
     models: { type: Array, default: () => [] },
     sinTabla: { type: Boolean, default: false },
+    // El costo real solo llega (y se muestra) para el rol admin.
+    canSeeCost: { type: Boolean, default: false },
+    // El precio al usuario final llega con el permiso ia_precio_venta.
+    canSeeSale: { type: Boolean, default: false },
 });
 
 const form = reactive({
@@ -79,7 +83,10 @@ const etiqueta = (label) =>
                 para crear la tabla de consumo.
             </div>
 
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div
+                class="grid grid-cols-1 gap-5"
+                :class="canSeeCost || canSeeSale ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2'"
+            >
                 <div class="panel p-5">
                     <p class="text-sm text-gray-500 dark:text-gray-400">Consultas</p>
                     <p class="mt-2 text-2xl font-bold">{{ número(totals.requests) }}</p>
@@ -88,9 +95,13 @@ const etiqueta = (label) =>
                     <p class="text-sm text-gray-500 dark:text-gray-400">Tokens</p>
                     <p class="mt-2 text-2xl font-bold">{{ número(totals.tokens) }}</p>
                 </div>
-                <div class="panel p-5">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Costo estimado</p>
+                <div v-if="canSeeCost" class="panel p-5">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Costo real</p>
                     <p class="mt-2 text-2xl font-bold text-primary">{{ usd(totals.cost) }}</p>
+                </div>
+                <div v-if="canSeeSale" class="panel p-5">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Precio a usuarios</p>
+                    <p class="mt-2 text-2xl font-bold text-success">{{ usd(totals.sale_cost) }}</p>
                 </div>
             </div>
 
@@ -178,7 +189,8 @@ const etiqueta = (label) =>
                                 <th class="p-4 text-right font-semibold">Entrada</th>
                                 <th class="p-4 text-right font-semibold">Salida</th>
                                 <th class="p-4 text-right font-semibold">Total</th>
-                                <th class="p-4 text-right font-semibold">Costo</th>
+                                <th v-if="canSeeCost" class="p-4 text-right font-semibold">Costo real</th>
+                                <th v-if="canSeeSale" class="p-4 text-right font-semibold">Precio usuario</th>
                                 <th class="p-4 font-semibold">Estado</th>
                             </tr>
                         </thead>
@@ -198,7 +210,10 @@ const etiqueta = (label) =>
                                 <td class="p-4 text-right">{{ número(fila.prompt_tokens) }}</td>
                                 <td class="p-4 text-right">{{ número(fila.completion_tokens) }}</td>
                                 <td class="p-4 text-right">{{ número(fila.total_tokens) }}</td>
-                                <td class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeCost" class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeSale" class="p-4 text-right">
+                                    {{ fila.precio_venta !== null && fila.precio_venta !== undefined ? usd(fila.precio_venta) : '—' }}
+                                </td>
                                 <td class="p-4">
                                     <span
                                         class="rounded px-2 py-1 text-xs"
@@ -209,7 +224,7 @@ const etiqueta = (label) =>
                                 </td>
                             </tr>
                             <tr v-if="!usages.data.length">
-                                <td colspan="10" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                <td :colspan="9 + (canSeeCost ? 1 : 0) + (canSeeSale ? 1 : 0)" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     No hay consultas con esos filtros.
                                 </td>
                             </tr>
@@ -243,7 +258,9 @@ const etiqueta = (label) =>
                 <div class="border-b border-gray-200 p-5 dark:border-gray-700">
                     <h2 class="text-lg font-semibold">Historial de agentes</h2>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                        Preguntas y respuestas de los agentes contable, tributario y laboral, con sus tokens y su costo.
+                        Preguntas y respuestas de los agentes contable, tributario y laboral, con sus tokens.
+                        <template v-if="canSeeCost"> Se muestra también su costo real (solo admin).</template>
+                        <template v-if="canSeeSale"> Se muestra también el precio al usuario.</template>
                         El filtro de agente se aplica también a este historial.
                     </p>
                 </div>
@@ -256,7 +273,8 @@ const etiqueta = (label) =>
                                 <th class="p-4 font-semibold">Alumno</th>
                                 <th class="p-4 font-semibold">Pregunta y respuesta</th>
                                 <th class="p-4 text-right font-semibold">Tokens</th>
-                                <th class="p-4 text-right font-semibold">Costo</th>
+                                <th v-if="canSeeCost" class="p-4 text-right font-semibold">Costo real</th>
+                                <th v-if="canSeeSale" class="p-4 text-right font-semibold">Precio usuario</th>
                                 <th class="p-4 font-semibold">Estado</th>
                             </tr>
                         </thead>
@@ -273,7 +291,10 @@ const etiqueta = (label) =>
                                     </details>
                                 </td>
                                 <td class="p-4 text-right">{{ número(fila.total_tokens) }}</td>
-                                <td class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeCost" class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeSale" class="p-4 text-right">
+                                    {{ fila.precio_venta !== null && fila.precio_venta !== undefined ? usd(fila.precio_venta) : '—' }}
+                                </td>
                                 <td class="p-4">
                                     <span
                                         class="rounded px-2 py-1 text-xs"
@@ -284,7 +305,7 @@ const etiqueta = (label) =>
                                 </td>
                             </tr>
                             <tr v-if="!agentQueries.data.length">
-                                <td colspan="7" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                <td :colspan="6 + (canSeeCost ? 1 : 0) + (canSeeSale ? 1 : 0)" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     Todavía no hay consultas a los agentes.
                                 </td>
                             </tr>

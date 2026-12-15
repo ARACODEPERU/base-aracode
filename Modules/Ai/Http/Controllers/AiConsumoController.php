@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Modules\Ai\Entities\AiAgentQuery;
 use Modules\Ai\Entities\AiUsage;
+use Modules\Ai\Support\AccesoIa;
 use Modules\Ai\Support\AiModules;
 
 /**
@@ -24,11 +25,13 @@ class AiConsumoController extends Controller
     public function index(Request $request)
     {
         $filters = $this->filtros($request);
+        $canSeeCost = AccesoIa::puedeVerCostoReal($request->user());
+        $canSeeSale = AccesoIa::puedeVerPrecioVenta($request->user());
 
         if (! Schema::hasTable('ai_usages')) {
             return Inertia::render('Ai::Consumo/Index', [
                 'usages' => ['data' => [], 'links' => [], 'total' => 0],
-                'totals' => ['requests' => 0, 'tokens' => 0, 'cost' => 0.0],
+                'totals' => ['requests' => 0, 'tokens' => 0, 'cost' => null, 'sale_cost' => null],
                 'filters' => $filters,
                 'users' => [],
                 'agentQueries' => null,
@@ -36,14 +39,18 @@ class AiConsumoController extends Controller
                 'modules' => [],
                 'models' => [],
                 'sinTabla' => true,
+                'canSeeCost' => $canSeeCost,
+                'canSeeSale' => $canSeeSale,
             ]);
         }
 
         $query = $this->consulta($filters);
         $totals = $this->totales(clone $query);
+        $totals['cost'] = $canSeeCost ? $totals['cost'] : null;
+        $totals['sale_cost'] = $canSeeSale ? $this->totalVenta(clone $query) : null;
 
         $usages = $query->latest('id')->paginate(25)->withQueryString();
-        $usages->through(fn (AiUsage $usage) => $this->fila($usage));
+        $usages->through(fn (AiUsage $usage) => $this->fila($usage, $canSeeCost, $canSeeSale));
 
         $userIds = AiUsage::query()->whereNotNull('user_id')->distinct()->pluck('user_id');
 
@@ -69,7 +76,7 @@ class AiConsumoController extends Controller
                 ->paginate(25, ['*'], 'agent_page')
                 ->withQueryString();
 
-            $agentQueries->through(fn (AiAgentQuery $query) => $this->filaAgente($query));
+            $agentQueries->through(fn (AiAgentQuery $query) => $this->filaAgente($query, $canSeeCost, $canSeeSale));
         }
 
         return Inertia::render('Ai::Consumo/Index', [
@@ -82,6 +89,8 @@ class AiConsumoController extends Controller
             'modules' => $this->modulos(),
             'models' => $this->modelos(),
             'sinTabla' => false,
+            'canSeeCost' => $canSeeCost,
+            'canSeeSale' => $canSeeSale,
         ]);
     }
 
@@ -92,6 +101,9 @@ class AiConsumoController extends Controller
     {
         abort_unless(Schema::hasTable('ai_usages'), 404);
 
+        $canSeeCost = AccesoIa::puedeVerCostoReal($request->user());
+        $canSeeSale = AccesoIa::puedeVerPrecioVenta($request->user());
+
         $usages = $this->consulta($this->filtros($request))
             ->latest('id')
             ->limit(10000)
@@ -99,21 +111,33 @@ class AiConsumoController extends Controller
 
         $nombre = 'consumo-ia-' . now()->format('Ymd-His') . '.csv';
 
-        return response()->streamDownload(function () use ($usages) {
+        return response()->streamDownload(function () use ($usages, $canSeeCost, $canSeeSale) {
             $salida = fopen('php://output', 'w');
 
             // BOM UTF-8: Excel abre las tildes correctamente.
             fwrite($salida, "\xEF\xBB\xBF");
 
-            fputcsv($salida, [
+            // Las columnas de precios solo salen si el usuario puede verlas.
+            $cabecera = [
                 'Fecha', 'Usuario', 'Módulo', 'Proveedor', 'Modelo', 'Agente', 'Pantalla',
-                'Tokens entrada', 'Tokens salida', 'Tokens total', 'Costo USD', 'Estado',
-            ], ';');
+                'Tokens entrada', 'Tokens salida', 'Tokens total',
+            ];
+
+            if ($canSeeCost) {
+                $cabecera[] = 'Costo real USD';
+            }
+
+            if ($canSeeSale) {
+                $cabecera[] = 'Precio usuario USD';
+            }
+
+            $cabecera[] = 'Estado';
+            fputcsv($salida, $cabecera, ';');
 
             foreach ($usages as $usage) {
-                $fila = $this->fila($usage);
+                $fila = $this->fila($usage, $canSeeCost, $canSeeSale);
 
-                fputcsv($salida, [
+                $valores = [
                     $fila['fecha'],
                     $fila['usuario'],
                     $fila['modulo'] ?: '',
@@ -124,9 +148,20 @@ class AiConsumoController extends Controller
                     $fila['prompt_tokens'],
                     $fila['completion_tokens'],
                     $fila['total_tokens'],
-                    number_format($fila['costo'], 10, '.', ''),
-                    $fila['estado'],
-                ], ';');
+                ];
+
+                if ($canSeeCost) {
+                    $valores[] = number_format($fila['costo'], 10, '.', '');
+                }
+
+                if ($canSeeSale) {
+                    $valores[] = $fila['precio_venta'] !== null
+                        ? number_format($fila['precio_venta'], 10, '.', '')
+                        : '';
+                }
+
+                $valores[] = $fila['estado'];
+                fputcsv($salida, $valores, ';');
             }
 
             fclose($salida);
@@ -140,15 +175,22 @@ class AiConsumoController extends Controller
     {
         abort_unless(Schema::hasTable('ai_usages'), 404);
 
+        $canSeeCost = AccesoIa::puedeVerCostoReal($request->user());
+        $canSeeSale = AccesoIa::puedeVerPrecioVenta($request->user());
+
         $query = $this->consulta($this->filtros($request));
         $totales = $this->totales(clone $query);
+        $totales['cost'] = $canSeeCost ? $totales['cost'] : null;
+        $totales['sale_cost'] = $canSeeSale ? $this->totalVenta(clone $query) : null;
         $usages = $query->latest('id')->limit(2000)->get();
 
         $pdf = Pdf::loadView('ai::consumo.pdf', [
-            'filas' => $usages->map(fn (AiUsage $usage) => $this->fila($usage))->all(),
+            'filas' => $usages->map(fn (AiUsage $usage) => $this->fila($usage, $canSeeCost, $canSeeSale))->all(),
             'totales' => $totales,
             'filtros' => $this->filtros($request),
             'generado' => now()->format('d/m/Y H:i'),
+            'canSeeCost' => $canSeeCost,
+            'canSeeSale' => $canSeeSale,
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('consumo-ia-' . now()->format('Ymd-His') . '.pdf');
@@ -256,9 +298,9 @@ class AiConsumoController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function filaAgente(AiAgentQuery $query): array
+    private function filaAgente(AiAgentQuery $query, bool $canSeeCost, bool $canSeeSale): array
     {
-        return [
+        $fila = [
             'id' => $query->id,
             'fecha' => optional($query->created_at)->format('d/m/Y H:i'),
             'agente' => $query->agent_name,
@@ -268,10 +310,21 @@ class AiConsumoController extends Controller
             'prompt_tokens' => (int) $query->prompt_tokens,
             'completion_tokens' => (int) $query->completion_tokens,
             'total_tokens' => (int) $query->total_tokens,
-            'costo' => round((float) $query->cost_usd, 10),
             'estado' => $query->status,
             'error' => $query->error,
         ];
+
+        if ($canSeeCost) {
+            $fila['costo'] = round((float) $query->cost_usd, 10);
+        }
+
+        if ($canSeeSale) {
+            $fila['precio_venta'] = $query->sale_cost_usd !== null
+                ? round((float) $query->sale_cost_usd, 10)
+                : null;
+        }
+
+        return $fila;
     }
 
     /**
@@ -325,11 +378,19 @@ class AiConsumoController extends Controller
     }
 
     /**
+     * Suma del precio de venta al usuario final.
+     */
+    private function totalVenta(Builder $query): float
+    {
+        return round((float) (clone $query)->sum('sale_cost_usd'), 10);
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function fila(AiUsage $usage): array
+    private function fila(AiUsage $usage, bool $canSeeCost, bool $canSeeSale): array
     {
-        return [
+        $fila = [
             'id' => $usage->id,
             'fecha' => optional($usage->created_at)->format('d/m/Y H:i'),
             'usuario' => $usage->user?->person?->full_name ?: ($usage->user?->name ?: 'Sistema'),
@@ -341,9 +402,20 @@ class AiConsumoController extends Controller
             'prompt_tokens' => (int) $usage->prompt_tokens,
             'completion_tokens' => (int) $usage->completion_tokens,
             'total_tokens' => (int) $usage->total_tokens,
-            'costo' => round((float) $usage->cost_usd, 10),
             'estado' => $usage->status,
         ];
+
+        if ($canSeeCost) {
+            $fila['costo'] = round((float) $usage->cost_usd, 10);
+        }
+
+        if ($canSeeSale) {
+            $fila['precio_venta'] = $usage->sale_cost_usd !== null
+                ? round((float) $usage->sale_cost_usd, 10)
+                : null;
+        }
+
+        return $fila;
     }
 
     /**

@@ -97,7 +97,8 @@ class AracoditoController extends Controller
             'provider' => $result->provider,
             'model' => $result->model,
             'total_tokens' => $result->totalTokens,
-            'cost_usd' => $result->costUsd,
+            // El costo real solo se devuelve al rol admin.
+            'cost_usd' => AccesoIa::puedeVerCostoReal($request->user()) ? $result->costUsd : null,
         ]);
     }
 

@@ -27,6 +27,12 @@ class HealAiSettingsController extends Controller
     {
         return Inertia::render('Health::Configuracion/Index', [
             'provider' => IaSettings::voiceProvider(),
+            'analysis_provider' => IaSettings::analysisProvider(),
+            'analysis_options' => [
+                ['value' => 'openai', 'label' => 'OpenAI'],
+                ['value' => 'gemini', 'label' => 'Gemini'],
+                ['value' => 'deepseek', 'label' => 'DeepSeek'],
+            ],
             'openai' => [
                 'has_key' => IaSettings::openAiApiKey() !== null,
                 'model' => IaSettings::openAiModel(),
@@ -39,6 +45,11 @@ class HealAiSettingsController extends Controller
                 'base_url' => IaSettings::deepSeekBaseUrl(),
                 'max_seconds' => (int) config('health.voice.max_seconds.deepseek', 115),
             ],
+            'gemini' => [
+                'has_key' => IaSettings::geminiApiKey() !== null,
+                'model' => IaSettings::geminiModel(),
+                'max_seconds' => (int) config('health.voice.max_seconds.gemini', 180),
+            ],
             'warning_seconds' => (int) config('health.voice.warning_seconds', 10),
         ]);
     }
@@ -49,26 +60,49 @@ class HealAiSettingsController extends Controller
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'provider' => ['required', 'in:openai,deepseek'],
+            'provider' => ['required', 'in:openai,deepseek,gemini'],
+            'analysis_provider' => ['required', 'in:openai,gemini,deepseek'],
             'openai_api_key' => ['nullable', 'string', 'max:500'],
             'openai_model' => ['nullable', 'string', 'max:100'],
             'deepseek_api_key' => ['nullable', 'string', 'max:500'],
             'deepseek_model' => ['nullable', 'string', 'max:100'],
             'deepseek_base_url' => ['nullable', 'url', 'max:255'],
+            'gemini_api_key' => ['nullable', 'string', 'max:500'],
+            'gemini_model' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $this->save(IaSettings::VOICE_PROVIDER, $data['provider'] === 'deepseek' ? '2' : '1');
+        $this->save(IaSettings::VOICE_PROVIDER, match ($data['provider']) {
+            'deepseek' => '2',
+            'gemini' => '3',
+            default => '1',
+        });
+        $this->save(IaSettings::ANALYSIS_PROVIDER, match ($data['analysis_provider']) {
+            'openai' => '1',
+            'deepseek' => '3',
+            default => '2',
+        });
         $this->save(IaSettings::OPENAI_API_KEY, $data['openai_api_key'] ?? '', true);
         $this->save(IaSettings::OPENAI_MODEL, trim((string) ($data['openai_model'] ?? '')));
         $this->save(IaSettings::DEEPSEEK_API_KEY, $data['deepseek_api_key'] ?? '', true);
         $this->save(IaSettings::DEEPSEEK_MODEL, trim((string) ($data['deepseek_model'] ?? '')));
         $this->save(IaSettings::DEEPSEEK_BASE_URL, rtrim(trim((string) ($data['deepseek_base_url'] ?? '')), '/'));
+        $this->save(IaSettings::GEMINI_API_KEY, $data['gemini_api_key'] ?? '', true);
+        $this->save(IaSettings::GEMINI_MODEL, trim((string) ($data['gemini_model'] ?? '')));
 
-        $label = $data['provider'] === 'deepseek' ? 'DeepSeek' : 'OpenAI';
+        $label = match ($data['provider']) {
+            'deepseek' => 'DeepSeek',
+            'gemini' => 'Gemini',
+            default => 'OpenAI',
+        };
+        $analysisLabel = match ($data['analysis_provider']) {
+            'openai' => 'OpenAI',
+            'deepseek' => 'DeepSeek',
+            default => 'Gemini',
+        };
 
         return response()->json([
             'success' => true,
-            'message' => "La configuración se guardó. El dictado usará {$label}.",
+            'message' => "La configuración se guardó. El dictado usará {$label} y el análisis de estudios usará {$analysisLabel}.",
         ]);
     }
 
@@ -104,7 +138,10 @@ class HealAiSettingsController extends Controller
             IaSettings::DEEPSEEK_API_KEY => 'API Key de DeepSeek para el dictado por voz',
             IaSettings::DEEPSEEK_MODEL => 'Modelo de texto de DeepSeek que ordena el dictado',
             IaSettings::DEEPSEEK_BASE_URL => 'URL base de la API de DeepSeek',
-            IaSettings::VOICE_PROVIDER => 'Proveedor del dictado por voz (1 OpenAI, 2 DeepSeek)',
+            IaSettings::GEMINI_API_KEY => 'API Key de Gemini para el dictado y el análisis de archivos',
+            IaSettings::GEMINI_MODEL => 'Modelo de Gemini que transcribe y ordena el dictado',
+            IaSettings::VOICE_PROVIDER => 'Proveedor del dictado por voz (1 OpenAI, 2 DeepSeek, 3 Gemini)',
+            IaSettings::ANALYSIS_PROVIDER => 'Proveedor para el análisis de imágenes y documentos (1 OpenAI, 2 Gemini, 3 DeepSeek)',
             default => 'Parámetro de inteligencia artificial',
         };
     }

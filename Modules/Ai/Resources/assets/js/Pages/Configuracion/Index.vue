@@ -8,6 +8,7 @@ import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
 const props = defineProps({
     parameters: { type: Array, default: () => [] },
     providerOptions: { type: Array, default: () => [] },
+    analysisProviderOptions: { type: Array, default: () => [] },
     effective: { type: Object, default: () => ({}) },
     roles: { type: Array, default: () => [] },
 });
@@ -157,7 +158,7 @@ const guardar = async () => {
                             El proveedor activo lo usan los chats y Aracodito.
                         </p>
                     </div>
-                    <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 lg:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-sm font-medium">Proveedor</label>
                             <select v-model="valores['IA-00002']" class="form-select w-full">
@@ -178,6 +179,16 @@ const guardar = async () => {
                             <label class="mb-1 block text-sm font-medium">Modelo de Gemini</label>
                             <input v-model="valores['IA-00006']" type="text" class="form-input w-full" placeholder="gemini-2.5-flash" />
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00006') }}</p>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-sm font-medium">IA para imágenes y documentos</label>
+                            <select v-model="valores['IA-00025']" class="form-select w-full">
+                                <option v-for="option in analysisProviderOptions" :key="option.value" :value="option.value">
+                                    {{ option.label }}
+                                </option>
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ descripcion('IA-00025') }}</p>
                         </div>
                     </div>
                 </div>

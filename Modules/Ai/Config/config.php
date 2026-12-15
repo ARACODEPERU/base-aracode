@@ -45,6 +45,7 @@ return [
         'deepseek_model' => 'IA-00022',
         'deepseek_base_url' => 'IA-00023',
         'voice_provider' => 'IA-00024',
+        'analysis_provider' => 'IA-00025',
     ],
 
     /*
@@ -61,8 +62,10 @@ return [
         'temperature' => 0.2,
         'budget_warning_percent' => 80,
         'budget_hard_stop' => true,
-        // Proveedor del dictado por voz: 'openai' o 'deepseek'.
+        // Proveedor del dictado por voz: 'openai', 'deepseek' o 'gemini'.
         'voice_provider' => 'openai',
+        // Si IA-00025 está vacío, el análisis usa el proveedor general.
+        'analysis_provider' => null,
         'deepseek_model' => 'deepseek-flash',
     ],
 
@@ -124,6 +127,12 @@ return [
             'whisper-1' => 0.006,
         ],
         'deepseek' => ['default' => 0.116 / 60],
+        // Gemini cobra el audio por tokens: 32 tokens por segundo. La tarifa
+        // por minuto es una estimación editable desde IA → Precios.
+        'gemini' => [
+            'gemini-2.5-flash' => 0.0012,
+            'default' => 0.0012,
+        ],
     ],
 
     /*

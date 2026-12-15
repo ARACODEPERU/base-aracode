@@ -183,6 +183,7 @@ class AskSpecializedAgent implements ShouldQueue
         $totalTokens = (int) ($usage['total_tokens'] ?? 0);
         $totalTokens = $totalTokens > 0 ? $totalTokens : $promptTokens + $completionTokens;
         $cost = AiPricing::cost('openai', $agent->name, $promptTokens, $completionTokens);
+        $saleCost = AiPricing::saleCost('openai', $agent->name, $promptTokens, $completionTokens);
 
         try {
             if (Schema::hasTable('ai_agent_queries')) {
@@ -196,6 +197,7 @@ class AskSpecializedAgent implements ShouldQueue
                     'completion_tokens' => $completionTokens,
                     'total_tokens' => $totalTokens,
                     'cost_usd' => $cost,
+                    'sale_cost_usd' => $saleCost,
                     'status' => $status,
                     'error' => $error,
                 ]);

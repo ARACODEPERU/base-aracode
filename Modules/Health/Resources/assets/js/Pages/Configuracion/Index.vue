@@ -7,25 +7,34 @@ import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
 
 const props = defineProps({
     provider: { type: String, default: 'openai' },
+    analysis_provider: { type: String, default: 'gemini' },
+    analysis_options: { type: Array, default: () => [] },
     openai: { type: Object, default: () => ({}) },
     deepseek: { type: Object, default: () => ({}) },
+    gemini: { type: Object, default: () => ({}) },
     warning_seconds: { type: Number, default: 10 },
 });
 
 // Se guardan las claves con su propio formulario para no mezclarlas.
 const form = reactive({
-    provider: props.provider === 'deepseek' ? 'deepseek' : 'openai',
+    provider: ['openai', 'deepseek', 'gemini'].includes(props.provider) ? props.provider : 'openai',
+    analysis_provider: ['openai', 'gemini', 'deepseek'].includes(props.analysis_provider)
+        ? props.analysis_provider
+        : 'gemini',
     openai_api_key: '',
     openai_model: props.openai?.model || '',
     deepseek_api_key: '',
     deepseek_model: props.deepseek?.model || '',
     deepseek_base_url: props.deepseek?.base_url || '',
+    gemini_api_key: '',
+    gemini_model: props.gemini?.model || '',
 });
 
 const guardando = ref(false);
 
 const openAiListo = computed(() => Boolean(props.openai?.has_key));
 const deepSeekListo = computed(() => Boolean(props.deepseek?.has_key));
+const geminiListo = computed(() => Boolean(props.gemini?.has_key));
 
 const guardar = async () => {
     if (guardando.value) {
@@ -40,7 +49,8 @@ const guardar = async () => {
         window.alertaSistema('Configuración guardada', data.message, 'success');
         form.openai_api_key = '';
         form.deepseek_api_key = '';
-        router.reload({ only: ['provider', 'openai', 'deepseek'] });
+        form.gemini_api_key = '';
+        router.reload({ only: ['provider', 'analysis_provider', 'openai', 'deepseek', 'gemini'] });
     } catch (error) {
         const errores = error.response?.data?.errors || {};
         const primero = Object.values(errores).flat()[0];
@@ -87,7 +97,7 @@ const guardar = async () => {
                             Elige el proveedor que transcribe y ordena lo que dicta el doctor en la atención.
                         </p>
                     </div>
-                    <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
                         <label
                             class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition"
                             :class="form.provider === 'openai'
@@ -131,6 +141,89 @@ const guardar = async () => {
                                 </span>
                             </span>
                         </label>
+
+                        <label
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition"
+                            :class="form.provider === 'gemini'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-gray-200 dark:border-gray-700'"
+                        >
+                            <input v-model="form.provider" type="radio" value="gemini" class="form-radio mt-1" />
+                            <span class="text-sm">
+                                <span class="block font-semibold">Gemini</span>
+                                <span class="block text-xs text-gray-500 dark:text-gray-400">
+                                    Transcribe y ordena con {{ gemini.model }}. Graba hasta
+                                    {{ gemini.max_seconds }} segundos.
+                                </span>
+                                <span
+                                    class="mt-1 inline-block text-xs font-semibold"
+                                    :class="geminiListo ? 'text-success' : 'text-danger'"
+                                >
+                                    {{ geminiListo ? 'API Key configurada' : 'Falta la API Key (IA-00012)' }}
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Proveedor del análisis de estudios -->
+                <div class="panel">
+                    <div class="border-b border-gray-200 p-5 dark:border-gray-700">
+                        <h2 class="text-lg font-semibold">IA para análisis de imágenes y documentos</h2>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            Elige quién lee los exámenes complementarios: radiografías, tomografías,
+                            ecografías, laboratorios y otros archivos. Se guarda en el parámetro IA-00025.
+                        </p>
+                    </div>
+                    <div class="p-5">
+                        <label class="mb-1 block text-sm font-medium">Proveedor</label>
+                        <select v-model="form.analysis_provider" class="form-select w-full md:w-80">
+                            <option v-for="option in analysis_options" :key="option.value" :value="option.value">
+                                {{ option.label }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            OpenAI y Gemini leen imágenes y PDF. DeepSeek usa deepseek-flash para imágenes
+                            y documentos. Si falta la clave del proveedor, el análisis muestra el error.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Gemini -->
+                <div class="panel">
+                    <div class="border-b border-gray-200 p-5 dark:border-gray-700">
+                        <h2 class="text-lg font-semibold">Gemini</h2>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            Parámetros IA-00012 (clave) e IA-00006 (modelo). Se usan para el dictado
+                            y también para el análisis de imágenes y documentos.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-sm font-medium">API Key</label>
+                            <input
+                                v-model="form.gemini_api_key"
+                                type="password"
+                                class="form-input w-full"
+                                autocomplete="new-password"
+                                :placeholder="geminiListo ? '•••••••• (guardada)' : 'AIza...'"
+                            />
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Se guarda en el parámetro IA-00012.
+                            </p>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium">Modelo</label>
+                            <input
+                                v-model="form.gemini_model"
+                                type="text"
+                                class="form-input w-full"
+                                placeholder="gemini-2.5-flash"
+                            />
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Parámetro IA-00006. Debe aceptar audio y texto.
+                            </p>
+                        </div>
                     </div>
                 </div>
 
@@ -223,7 +316,7 @@ const guardar = async () => {
                 <div class="panel flex flex-col gap-3 p-5 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between dark:text-gray-400">
                     <p>
                         El dictado se corta solo al llegar al límite y se envía. {{ warning_seconds }} segundos antes
-                        suena un aviso de voz. DeepSeek acepta hasta 120 segundos por audio.
+                        suena un aviso de voz. DeepSeek acepta hasta 120 segundos por audio; OpenAI y Gemini, hasta 180.
                     </p>
                     <button type="submit" class="btn btn-primary" :disabled="guardando">
                         {{ guardando ? 'Guardando...' : 'Guardar configuración' }}

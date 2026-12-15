@@ -142,6 +142,9 @@ const treatmentTypeLabel = (value) => ({
     otros: 'Otros',
 }[value] || value || 'Tratamiento');
 
+// Una imagen del estudio se muestra en miniatura; PDF y Word quedan como enlace.
+const isExamImage = (exam) => /\.(jpe?g|png|webp|gif)$/i.test(String(exam?.file_name || exam?.file_path || ''));
+
 const endodonticStatusLabel = (status) => ({
     proceso: 'En proceso',
     finalizado: 'Finalizado',
@@ -408,6 +411,34 @@ const hasVitalSigns = (attention) => Boolean(
                                         <p v-if="exam.result" class="mt-2 whitespace-pre-line text-sm">
                                             <span class="font-semibold">Resultado:</span> {{ exam.result }}
                                         </p>
+                                        <div v-if="exam.file_url" class="mt-2">
+                                            <a
+                                                v-if="isExamImage(exam)"
+                                                :href="exam.file_url"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="inline-block overflow-hidden rounded border border-slate-300 dark:border-slate-600"
+                                                title="Ver la imagen en grande"
+                                            >
+                                                <img
+                                                    :src="exam.file_url"
+                                                    :alt="exam.file_name || 'Vista previa del estudio'"
+                                                    class="h-24 w-36 max-w-full bg-white object-contain"
+                                                />
+                                            </a>
+                                            <a
+                                                :href="exam.file_url"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="mt-1 flex items-center gap-1 text-sm text-primary underline"
+                                            >
+                                                {{ exam.file_name || 'Ver archivo del estudio' }}
+                                            </a>
+                                        </div>
+                                        <div v-if="exam.ai_result" class="mt-2 rounded border border-success/30 bg-success/5 p-2 text-sm">
+                                            <div class="font-semibold text-success">Lectura de la IA</div>
+                                            <p class="mt-1 whitespace-pre-line">{{ exam.ai_result }}</p>
+                                        </div>
                                     </div>
                                 </div>
                                 <div v-else class="text-sm text-white-dark">No hay exámenes registrados.</div>

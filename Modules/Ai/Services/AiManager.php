@@ -69,6 +69,7 @@ class AiManager
                 $exception->getMessage(),
                 null,
                 null,
+                null,
                 $module,
                 $agent
             );
