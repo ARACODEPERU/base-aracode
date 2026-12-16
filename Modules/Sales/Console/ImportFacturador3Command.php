@@ -63,7 +63,7 @@ class ImportFacturador3Command extends Command
             ]);
 
             $this->info("Job #{$job->id} — productos + stock en cola (auto-encadenado).");
-            $this->line('Worker: php artisan queue:work --queue='.config('facturador3_import.queue', 'imports'));
+            $this->line('Worker: php artisan queue:work --queue='.config('facturador3_import.queue', 'facturador3-imports'));
 
             return self::SUCCESS;
         }
@@ -96,7 +96,7 @@ class ImportFacturador3Command extends Command
             $this->info("Job #{$job->id} — fase stock en cola.");
         }
 
-        $this->line('Worker: php artisan queue:work --queue='.config('facturador3_import.queue', 'imports'));
+        $this->line('Worker: php artisan queue:work --queue='.config('facturador3_import.queue', 'facturador3-imports'));
 
         return self::SUCCESS;
     }

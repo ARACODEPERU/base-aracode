@@ -47,8 +47,8 @@ class AskSpecializedAgent implements ShouldQueue
         public string $question
     ) {
         // Cola propia: una consulta puede tardar hasta 7 minutos y no debe
-        // frenar los correos ni los demás trabajos de `default`.
-        $this->onQueue('agents');
+        // frenar los correos ni los demás trabajos de `general`.
+        $this->onQueue('ai-agents');
     }
 
     public function handle(): void
@@ -183,7 +183,6 @@ class AskSpecializedAgent implements ShouldQueue
         $totalTokens = (int) ($usage['total_tokens'] ?? 0);
         $totalTokens = $totalTokens > 0 ? $totalTokens : $promptTokens + $completionTokens;
         $cost = AiPricing::cost('openai', $agent->name, $promptTokens, $completionTokens);
-        $saleCost = AiPricing::saleCost('openai', $agent->name, $promptTokens, $completionTokens);
 
         try {
             if (Schema::hasTable('ai_agent_queries')) {
@@ -197,7 +196,6 @@ class AskSpecializedAgent implements ShouldQueue
                     'completion_tokens' => $completionTokens,
                     'total_tokens' => $totalTokens,
                     'cost_usd' => $cost,
-                    'sale_cost_usd' => $saleCost,
                     'status' => $status,
                     'error' => $error,
                 ]);
@@ -214,9 +212,7 @@ class AskSpecializedAgent implements ShouldQueue
                 $error,
                 $this->question,
                 $totalTokens,
-                $cost,
-                'crm',
-                $agent->name
+                $cost
             );
         } catch (Throwable $exception) {
             Log::warning('AskSpecializedAgent: no se pudo registrar la consulta: ' . $exception->getMessage());
