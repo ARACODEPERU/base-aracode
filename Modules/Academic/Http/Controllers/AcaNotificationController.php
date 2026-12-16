@@ -255,7 +255,9 @@ class AcaNotificationController extends Controller
             return $campaign;
         });
 
-        SendAcaNotificationCampaign::dispatch($campaign->id);
+        // Cola propia: una campaña puede tardar hasta una hora y no debe
+        // frenar los correos de la cola general ni ser tomada dos veces.
+        SendAcaNotificationCampaign::dispatch($campaign->id)->onQueue('academic-campaigns');
 
         return response()->json([
             'message' => 'El envio de notificaciones ha sido encolado. Este proceso continuara aunque salgas de la pantalla.',

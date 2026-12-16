@@ -81,7 +81,7 @@ const iconoEstado = computed(() => {
 
 const comandos = [
     'php artisan queue:work --once',
-    'php artisan queue:monitor database:default --max=100',
+    'php artisan queue:monitor database:general --max=100',
     'php artisan queue:failed',
     'php artisan queue:retry all',
 ];

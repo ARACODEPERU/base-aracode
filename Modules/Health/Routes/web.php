@@ -20,6 +20,7 @@ use Modules\Health\Http\Controllers\HealSettingController;
 use Modules\Health\Http\Controllers\HealTestDataController;
 use Modules\Health\Http\Controllers\HealAttentionPdfController;
 use Modules\Health\Http\Controllers\HealAttentionVoiceController;
+use Modules\Health\Http\Controllers\HealAttentionExamAiController;
 use Modules\Health\Http\Controllers\HealAppointmentNoticeController;
 use Modules\Health\Http\Controllers\HealGoogleCalendarController;
 use Modules\Health\Http\Controllers\HealDoctorGoogleCalendarController;
@@ -156,6 +157,14 @@ Route::middleware(['auth', 'verified'])->prefix('health')->group(function () {
     Route::post('attentions/voice/fill', [HealAttentionVoiceController::class, 'fill'])
         ->middleware('permission:heal_atenciones_nuevo|heal_atenciones_editar')
         ->name('heal_attentions_voice_fill');
+
+    // Exámenes complementarios: archivo del estudio y lectura con IA.
+    Route::middleware('permission:heal_atenciones_nuevo|heal_atenciones_editar')->group(function () {
+        Route::post('attentions/exams/upload', [HealAttentionExamAiController::class, 'upload'])
+            ->name('heal_attentions_exams_upload');
+        Route::post('attentions/exams/analyze', [HealAttentionExamAiController::class, 'analyze'])
+            ->name('heal_attentions_exams_analyze');
+    });
 
     Route::middleware(['permission:heal_atenciones_editar'])->group(function () {
         Route::post('attentions/{id}/sign', [HealAttentionController::class, 'sign'])->name('heal_attentions_sign');

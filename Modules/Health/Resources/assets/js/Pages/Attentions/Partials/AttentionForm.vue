@@ -325,6 +325,24 @@ const normalizeProcedureCharge = (charge = {}) => ({
     suggested: false,
 });
 
+/**
+ * Fila vacía de un examen complementario, con el archivo y la lectura de IA.
+ */
+const defaultExam = () => ({
+    exam_type: 'radiografia',
+    name: null,
+    description: null,
+    result: null,
+    file_path: null,
+    file_name: null,
+    file_url: null,
+    ai_instructions: null,
+    ai_result: null,
+    ai_provider: null,
+    ai_model: null,
+    ai_analyzed_at: null,
+});
+
 const initialAttentionMoment = splitDateTime(props.attention?.attention_at);
 const defaultDoctorOption = computed(() => {
     if (props.attentionDefaults?.doctor_id) {
@@ -367,13 +385,20 @@ const form = useForm({
     weight: props.attention?.weight || null,
     body_mass_index: props.attention?.body_mass_index || null,
     exams: props.attention?.exams?.length ? props.attention.exams.map((exam) => ({
+        ...defaultExam(),
         exam_type: exam.exam_type,
         name: exam.name,
         description: exam.description,
         result: exam.result,
-    })) : [
-        { exam_type: 'radiografia', name: null, description: null, result: null },
-    ],
+        file_path: exam.file_path || null,
+        file_name: exam.file_name || null,
+        file_url: exam.file_url || null,
+        ai_instructions: exam.ai_instructions || null,
+        ai_result: exam.ai_result || null,
+        ai_provider: exam.ai_provider || null,
+        ai_model: exam.ai_model || null,
+        ai_analyzed_at: exam.ai_analyzed_at || null,
+    })) : [defaultExam()],
     treatments: props.attention?.treatments?.length ? props.attention.treatments.map(normalizeTreatment) : [
         normalizeTreatment(),
     ],
@@ -440,7 +465,7 @@ const restoreTouchMode = () => {
     }
 };
 
-// Dictado por voz: graba el audio y lo envía a OpenAI para llenar los campos.
+// Dictado por voz: graba el audio y lo envía al proveedor configurado para llenar los campos.
 const voice = reactive({
     recording: false,
     processing: false,
@@ -453,7 +478,9 @@ const voice = reactive({
 });
 
 // DeepSeek exige un audio corto: el tope lo manda el backend por proveedor.
-const voiceProvider = computed(() => (props.voiceProvider === 'deepseek' ? 'deepseek' : 'openai'));
+const voiceProvider = computed(() => (
+    ['deepseek', 'gemini'].includes(props.voiceProvider) ? props.voiceProvider : 'openai'
+));
 const voiceMaxSeconds = computed(() => {
     const fallback = voiceProvider.value === 'deepseek' ? 115 : 180;
     const configured = Number(props.voiceMaxSeconds) || fallback;
@@ -1417,12 +1444,7 @@ const updateBodyMassIndex = () => {
 };
 
 const addExam = () => {
-    form.exams.push({
-        exam_type: 'laboratorio',
-        name: null,
-        description: null,
-        result: null,
-    });
+    form.exams.push(defaultExam());
 };
 
 const removeExam = (index) => {
@@ -1431,6 +1453,104 @@ const removeExam = (index) => {
             form.exams.splice(index, 1);
         }
     });
+};
+
+// Subida del archivo y análisis con IA de cada fila de exámenes.
+const examUploading = reactive({});
+const examAnalyzing = reactive({});
+
+// Una imagen subida se muestra en miniatura; PDF y Word quedan como enlace.
+const isExamImage = (exam) => /\.(jpe?g|png|webp|gif)$/i.test(String(exam?.file_name || exam?.file_path || ''));
+
+const uploadExamFile = (exam, index, event) => {
+    const file = event.target.files && event.target.files[0];
+
+    if (!file) {
+        return;
+    }
+
+    const payload = new FormData();
+    payload.append('file', file);
+    examUploading[index] = true;
+
+    axios.post(route('heal_attentions_exams_upload'), payload, {
+        headers: { Accept: 'application/json' },
+    })
+        .then((response) => {
+            exam.file_path = response.data.path;
+            exam.file_name = response.data.name;
+            exam.file_url = response.data.url;
+            // Archivo nuevo: la lectura anterior ya no corresponde.
+            exam.ai_result = null;
+            exam.ai_provider = null;
+            exam.ai_model = null;
+            exam.ai_analyzed_at = null;
+            window.alertaSistema('Archivo cargado', 'El archivo del estudio se cargó. Ya puedes pedir la lectura de la IA.', 'success');
+        })
+        .catch((error) => {
+            window.alertaSistema(
+                'No se pudo subir el archivo',
+                error.response?.data?.message || 'Revisa el archivo e intenta de nuevo.',
+                'error'
+            );
+        })
+        .finally(() => {
+            examUploading[index] = false;
+            event.target.value = '';
+        });
+};
+
+const analyzeExam = (exam, index) => {
+    if (!exam.file_path) {
+        window.alertaSistema('Falta el archivo', 'Sube primero la imagen, el PDF o el Word del estudio.', 'error');
+        return;
+    }
+
+    examAnalyzing[index] = true;
+
+    axios.post(route('heal_attentions_exams_analyze'), {
+        file_path: exam.file_path,
+        file_name: exam.file_name,
+        exam_type: exam.exam_type,
+        name: exam.name,
+        description: exam.description,
+        instructions: exam.ai_instructions,
+        patient_id: seeker.patient?.id || form.patient_id || null,
+    }, {
+        headers: { Accept: 'application/json' },
+        // La IA puede tardar más que el timeout global de 20 s.
+        timeout: 200000,
+    })
+        .then((response) => {
+            exam.ai_result = response.data.result;
+            exam.ai_provider = response.data.provider;
+            exam.ai_model = response.data.model;
+            exam.ai_analyzed_at = response.data.analyzed_at;
+            window.alertaSistema('Lectura lista', 'La IA terminó de analizar el estudio. Revísala antes de guardar.', 'success');
+        })
+        .catch((error) => {
+            window.alertaSistema(
+                'No se pudo analizar el examen',
+                error.response?.data?.message
+                    || (error.code === 'ECONNABORTED'
+                        ? 'La IA tardó demasiado en responder. Intenta de nuevo.'
+                        : 'Revisa el archivo e intenta de nuevo.'),
+                'error'
+            );
+        })
+        .finally(() => {
+            examAnalyzing[index] = false;
+        });
+};
+
+// Copia la lectura de la IA al resultado del examen para guardarlo con la atención.
+const useExamAiResult = (exam) => {
+    if (!exam.ai_result) {
+        return;
+    }
+
+    exam.result = exam.ai_result;
+    window.alertaSistema('Lectura copiada', 'La lectura de la IA quedó en el resultado del examen. Revísala y ajusta lo que haga falta.', 'success');
 };
 
 const addTreatment = () => {
@@ -2868,6 +2988,98 @@ watch(cie10Diagnoses, syncCie10, { deep: true });
                         <button type="button" class="btn btn-danger w-full" @click="removeExam(index)">
                             <icon-trash class="w-4 h-4 mx-auto text-white" />
                         </button>
+                    </div>
+
+                    <!-- Archivo del estudio e indicaciones para la lectura con IA -->
+                    <div class="md:col-span-12 rounded border border-primary/20 bg-primary/5 p-3">
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                            <div class="md:col-span-5">
+                                <InputLabel value="Archivo del estudio" />
+                                <label
+                                    class="btn btn-outline-primary btn-sm mb-0 inline-flex cursor-pointer items-center"
+                                    :class="{ 'opacity-50 cursor-not-allowed': !canEdit || examUploading[index] }"
+                                >
+                                    <icon-plus class="h-4 w-4 ltr:mr-1 rtl:ml-1" />
+                                    {{ examUploading[index] ? 'Subiendo archivo...' : 'Subir archivo' }}
+                                    <input
+                                        type="file"
+                                        class="hidden"
+                                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx"
+                                        :disabled="!canEdit || examUploading[index]"
+                                        @change="uploadExamFile(exam, index, $event)"
+                                    />
+                                </label>
+                                <p class="mt-1 text-xs text-white-dark">
+                                    Imagen, PDF o Word (.docx). Máximo 10 MB.
+                                </p>
+                                <div v-if="exam.file_url" class="mt-2">
+                                    <a
+                                        v-if="isExamImage(exam)"
+                                        :href="exam.file_url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="inline-block overflow-hidden rounded border border-slate-300 dark:border-slate-600"
+                                        title="Ver la imagen en grande"
+                                    >
+                                        <img
+                                            :src="exam.file_url"
+                                            :alt="exam.file_name || 'Vista previa del estudio'"
+                                            class="h-24 w-36 max-w-full bg-white object-contain"
+                                        />
+                                    </a>
+                                    <a
+                                        :href="exam.file_url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="mt-1 flex items-center gap-1 text-sm text-primary underline"
+                                    >
+                                        {{ exam.file_name || 'Ver archivo subido' }}
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="md:col-span-7">
+                                <InputLabel value="Indicaciones para la IA" />
+                                <textarea
+                                    v-model="exam.ai_instructions"
+                                    class="form-textarea"
+                                    rows="2"
+                                    :disabled="!canEdit"
+                                    placeholder="Ej: revisa la pieza 16, compara el nivel óseo, revisa los valores de hemoglobina."
+                                ></textarea>
+                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        :disabled="!canEdit || examAnalyzing[index] || !exam.file_path"
+                                        @click="analyzeExam(exam, index)"
+                                    >
+                                        <icon-processing v-if="examAnalyzing[index]" class="h-4 w-4 ltr:mr-1 rtl:ml-1 animate-spin" />
+                                        {{ examAnalyzing[index] ? 'Analizando...' : 'Analizar con IA' }}
+                                    </button>
+                                    <span class="text-xs text-white-dark">
+                                        Usa el proveedor elegido en IA → Configuración (OpenAI, Gemini o DeepSeek).
+                                    </span>
+                                </div>
+                            </div>
+                            <div v-if="exam.ai_result" class="md:col-span-12">
+                                <div class="rounded border border-success/30 bg-success/5 p-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="font-semibold text-success">
+                                            Lectura de la IA
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-primary btn-sm"
+                                            :disabled="!canEdit"
+                                            @click="useExamAiResult(exam)"
+                                        >
+                                            Copiar al resultado
+                                        </button>
+                                    </div>
+                                    <p class="mt-2 whitespace-pre-line text-sm">{{ exam.ai_result }}</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

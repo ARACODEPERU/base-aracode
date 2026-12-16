@@ -52,16 +52,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Dictado por voz de la atención (OpenAI o DeepSeek)
+    | Dictado por voz de la atención (OpenAI, DeepSeek o Gemini)
     |--------------------------------------------------------------------------
     | El doctor graba su dictado en el formulario de Atención y el sistema lo
     | transcribe y lo reparte en los campos (relato, hallazgos, diagnóstico,
     | tratamiento, signos vitales y odontograma).
     |
-    | El proveedor se elige con el parámetro IA-00024 (1 OpenAI, 2 DeepSeek).
-    | Con OpenAI se usan la API Key IA-00001 y el modelo IA-00005, y la
-    | transcripción tiene su propio modelo porque es más barato. Con DeepSeek
-    | se usan la API Key IA-00021 y el modelo IA-00022.
+    | El proveedor se elige con el parámetro IA-00024 (1 OpenAI, 2 DeepSeek,
+    | 3 Gemini). Con OpenAI se usan la API Key IA-00001 y el modelo IA-00005, y
+    | la transcripción tiene su propio modelo porque es más barato. Con DeepSeek
+    | se usan la API Key IA-00021 y el modelo IA-00022. Con Gemini se usan la
+    | API Key IA-00012 y el modelo IA-00006.
     |
     | DeepSeek acepta como máximo 120 segundos y 8 MiB por audio, así que la
     | grabación se corta antes de ese tope y se envía sola.
@@ -70,7 +71,7 @@ return [
         'transcription_model' => env('HEALTH_VOICE_TRANSCRIPTION_MODEL', 'gpt-4o-mini-transcribe'),
         'transcription_prompt' => env(
             'HEALTH_VOICE_TRANSCRIPTION_PROMPT',
-            'Consulta médica y odontológica en español. Nombres de piezas dentales, hallazgos, diagnóstico, tratamiento e indicaciones.'
+            'Consulta médica y odontológica en español. Piezas dentales, endodoncia, conductos (mesiovestibular, distovestibular, palatino, mesiolingual, distolingual), longitudes en milímetros, lima inicial, lima de trabajo, lima maestra, LDR, LT, periodontitis apical aguda, diagnóstico, tratamiento e indicaciones.'
         ),
         // Segundos de espera para transcribir y para ordenar el dictado.
         'timeout' => (int) env('HEALTH_VOICE_TIMEOUT', 120),
@@ -82,6 +83,7 @@ return [
         'max_seconds' => [
             'openai' => (int) env('HEALTH_VOICE_MAX_SECONDS', 180),
             'deepseek' => (int) env('HEALTH_VOICE_MAX_SECONDS_DEEPSEEK', 115),
+            'gemini' => (int) env('HEALTH_VOICE_MAX_SECONDS_GEMINI', 180),
         ],
         // Segundos antes del tope en los que se avisa por voz.
         'warning_seconds' => (int) env('HEALTH_VOICE_WARNING_SECONDS', 10),

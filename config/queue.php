@@ -37,11 +37,13 @@ return [
         'database' => [
             'driver' => 'database',
             'table' => 'jobs',
-            'queue' => 'default',
-            // Los agentes de IA pueden tardar hasta 7 minutos: si retry_after
-            // fuera menor, el mismo trabajo se volvería a tomar y respondería
-            // dos veces.
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 960),
+            // Cola para los jobs sin cola propia (correos, notificaciones,
+            // tesorería, integraciones). El worker de pm2 escucha este nombre.
+            'queue' => 'general',
+            // Debe ser mayor que el timeout más largo de los jobs (campañas:
+            // 3600 s). Si fuera menor, el mismo trabajo se vuelve a tomar y se
+            // envía dos veces.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 3900),
             'after_commit' => true,
         ],
 

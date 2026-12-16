@@ -80,6 +80,39 @@ class HealAttentionPdfController extends Controller
 
         $observations = $attention->observations ?? $attention->evolution ?? null;
 
+        // Exámenes complementarios: resultado, lectura de la IA y la imagen del
+        // estudio si es una imagen guardada en el disco público.
+        $examsPdf = [];
+
+        foreach ($attention->exams as $exam) {
+            if (empty($exam->name) && empty($exam->description) && empty($exam->result) && empty($exam->file_path) && empty($exam->ai_result)) {
+                continue;
+            }
+
+            $imagen = null;
+            $ruta = $exam->file_path ? Storage::disk('public')->path($exam->file_path) : null;
+            $extension = $ruta ? strtolower((string) pathinfo($ruta, PATHINFO_EXTENSION)) : '';
+
+            if ($ruta && is_file($ruta) && in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                $contenido = file_get_contents($ruta);
+
+                if ($contenido !== false && strlen($contenido) <= 4 * 1024 * 1024) {
+                    $mime = $extension === 'jpg' ? 'jpeg' : $extension;
+                    $imagen = 'data:image/' . $mime . ';base64,' . base64_encode($contenido);
+                }
+            }
+
+            $examsPdf[] = [
+                'tipo' => ucfirst(str_replace('_', ' ', (string) ($exam->exam_type ?: 'otros'))),
+                'nombre' => $exam->name,
+                'descripcion' => $exam->description,
+                'resultado' => $exam->result,
+                'lectura_ia' => $exam->ai_result,
+                'archivo' => $exam->file_name,
+                'imagen' => $imagen,
+            ];
+        }
+
         $prescription = $extra['recipe_template'] ?? '';
         if ($attention->exams) {
             $examText = $attention->exams->pluck('name')->implode(', ');
@@ -109,6 +142,7 @@ class HealAttentionPdfController extends Controller
             'diagnosis' => $diagnosis->count() ? $diagnosis->implode("\n\n") : null,
             'treatment' => $treatmentLines->count() ? $treatmentLines->implode("\n") : null,
             'observations' => $observations,
+            'exams' => $examsPdf,
             'prescription' => $prescription ?: null,
             'prescriptionData' => $this->prescriptionData($attention, $settings, $extra, $logoUrl),
         ];

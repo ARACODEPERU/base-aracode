@@ -8,22 +8,28 @@
  *     al `* * * * * php artisan schedule:run` del cron de Linux (pm2 lo
  *     reemplaza). De aquí salen las tareas de Académico, Tesorería,
  *     IntegrationHub, Salud y SUNAT.
- *   - Aracode-integration-queue: `queue:work` de las colas `default` y
- *     `exports`. En `default` viven los correos de suscripciones, los jobs de
- *     Tesorería, las notificaciones de Salud, las campañas académicas y las
- *     programaciones de IntegrationHub; `exports` trae las exportaciones de
- *     Excel (Ventas, CRM, Académico). `default` va primero para que un correo no
- *     espere detrás de una exportación.
- *   - Aracode-integration-imports: worker aparte para `imports` (cargas de
- *     Facturador3). Se separa porque cada chunk puede tardar hasta 10 minutos y
- *     no debe frenar los correos.
- *   - Aracode-integration-agents: worker aparte para `agents` (consultas a los
- *     agentes de IA del chat del alumno). Una consulta puede tardar hasta 7
- *     minutos y no debe frenar los correos ni las exportaciones.
+ *   - Aracode-integration-queue: `queue:work` de las colas `general` y
+ *     `exports`. En `general` viven los correos de suscripciones, los jobs de
+ *     Tesorería, las notificaciones de Salud, las programaciones de
+ *     IntegrationHub; `exports` trae las exportaciones de Excel (Ventas, CRM,
+ *     Académico). `general` va primero para que un correo no espere detrás de
+ *     una exportación.
+ *   - Aracode-integration-campaigns: worker aparte para `academic-campaigns`
+ *     (campañas de notificaciones académicas). Una campaña puede tardar hasta
+ *     una hora; sin worker propio tapa los correos de `general`.
+ *   - Aracode-integration-imports: worker aparte para `facturador3-imports`
+ *     (cargas de Facturador3). Se separa porque cada chunk puede tardar hasta
+ *     10 minutos y no debe frenar los correos.
+ *   - Aracode-integration-agents: worker aparte para `ai-agents` (consultas a
+ *     los agentes de IA del chat del alumno). Una consulta puede tardar hasta
+ *     7 minutos y no debe frenar los correos ni las exportaciones.
+ *   - Aracode-integration-birthdays: worker aparte para `birthdays` (saludos
+ *     de cumpleaños por WhatsApp). Corre una vez al día y no debe esperar
+ *     detrás de correos ni exportaciones.
  *
  * `queue:work` sin `--queue` solo consume `default`: por eso las colas van
  * explícitas. Si algún día se despacha a otra cola con `onQueue(...)`, hay que
- * agregarla aquí.
+ * agregarla aquí y en `config/queue.php` (la cola por defecto es `general`).
  *
  * El worker se recicla solo con `--max-time` (libera memoria) y pm2 lo vuelve a
  * levantar porque `autorestart` está activo.
@@ -169,9 +175,22 @@ module.exports = {
             name: `${prefijo}-integration-queue`,
             script: 'artisan',
             interpreter: '/usr/bin/php8.5',
-            // default y exports; `--timeout` cubre los jobs que no declaran el
+            // general y exports; `--timeout` cubre los jobs que no declaran el
             // suyo (exportaciones). Debe ser menor que retry_after (3900 s).
-            args: 'queue:work --queue=default,exports --sleep=1 --tries=3 --timeout=300 --max-time=3600',
+            args: 'queue:work --queue=general,exports --sleep=1 --tries=3 --backoff=10 --timeout=300 --max-time=3600',
+            cwd: __dirname,
+            autorestart: true,
+            max_restarts: 10,
+            restart_delay: 5000,
+        },
+        {
+            name: `${prefijo}-integration-campaigns`,
+            script: 'artisan',
+            interpreter: '/usr/bin/php8.5',
+            // Campañas académicas: hasta 3600 s por job y un solo intento
+            // (la campaña ya es reanudable por sí misma). `--timeout` y
+            // retry_after (3900 s) deben quedar por encima de ese tiempo.
+            args: 'queue:work --queue=academic-campaigns --sleep=2 --tries=1 --timeout=3600 --max-time=7200',
             cwd: __dirname,
             autorestart: true,
             max_restarts: 10,
@@ -184,7 +203,7 @@ module.exports = {
             // Un solo intento: los chunks de Facturador3 marcan el job como
             // fallido en su método failed() y reintentar 3 veces la carga
             // completa deja el job colgado horas.
-            args: 'queue:work --queue=imports --sleep=2 --tries=1 --timeout=900 --max-time=7200',
+            args: 'queue:work --queue=facturador3-imports --sleep=2 --tries=1 --timeout=900 --max-time=7200',
             cwd: __dirname,
             autorestart: true,
             max_restarts: 10,
@@ -197,7 +216,19 @@ module.exports = {
             // Consultas a los agentes de IA del chat. Un solo intento: un
             // reintento duplicaría la respuesta. El timeout de 900 s cubre los
             // 7 minutos de espera y queda por debajo de retry_after (960 s).
-            args: 'queue:work --queue=agents --sleep=2 --tries=1 --timeout=900 --max-time=7200',
+            args: 'queue:work --queue=ai-agents --sleep=2 --tries=1 --timeout=900 --max-time=7200',
+            cwd: __dirname,
+            autorestart: true,
+            max_restarts: 10,
+            restart_delay: 5000,
+        },
+        {
+            name: `${prefijo}-integration-birthdays`,
+            script: 'artisan',
+            interpreter: '/usr/bin/php8.5',
+            // Saludos de cumpleaños por WhatsApp: un solo intento y timeout
+            // corto; el job ya controla con su tabla que no se envíe dos veces.
+            args: 'queue:work --queue=birthdays --sleep=2 --tries=1 --timeout=300 --max-time=3600',
             cwd: __dirname,
             autorestart: true,
             max_restarts: 10,

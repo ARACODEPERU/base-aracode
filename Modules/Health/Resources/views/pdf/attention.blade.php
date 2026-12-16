@@ -275,6 +275,30 @@
     <div class="content-text">{{ $observations }}</div>
     @endif
 
+    <!-- Exámenes complementarios -->
+    @if(!empty($exams))
+    <div class="section-title">Exámenes complementarios</div>
+    @foreach($exams as $exam)
+    <div class="content-text" style="margin-bottom: 8px;">
+        <div><strong>{{ $exam['nombre'] ?: $exam['tipo'] }}</strong> <span style="font-size: 8pt; color: #666;">({{ $exam['tipo'] }})</span></div>
+        @if($exam['descripcion'])
+        <div>{{ $exam['descripcion'] }}</div>
+        @endif
+        @if($exam['imagen'])
+        <div style="margin-top: 4px;"><img src="{{ $exam['imagen'] }}" alt="Estudio" style="max-width: 100%; max-height: 260px;" /></div>
+        @elseif($exam['archivo'])
+        <div style="font-size: 8pt; color: #666;">Archivo adjunto: {{ $exam['archivo'] }}</div>
+        @endif
+        @if($exam['resultado'])
+        <div><strong>Resultado:</strong> {{ $exam['resultado'] }}</div>
+        @endif
+        @if($exam['lectura_ia'])
+        <div><strong>Lectura de la IA:</strong> {{ $exam['lectura_ia'] }}</div>
+        @endif
+    </div>
+    @endforeach
+    @endif
+
     <!-- Prescription -->
     @if($prescription)
     <div class="section-title">Receta Médica</div>

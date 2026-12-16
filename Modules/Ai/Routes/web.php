@@ -45,6 +45,11 @@ Route::prefix('ai')->middleware(['auth', 'verified'])->group(function () {
         Route::post('precios', [AiPrecioController::class, 'store'])->name('ai_precios_store');
         Route::put('precios/{price}', [AiPrecioController::class, 'update'])->name('ai_precios_update');
         Route::delete('precios/{price}', [AiPrecioController::class, 'destroy'])->name('ai_precios_destroy');
+
+        // Tarifas de transcripción de voz (dólares por minuto de audio).
+        Route::post('precios-voz', [AiPrecioController::class, 'storeSpeech'])->name('ai_precios_speech_store');
+        Route::put('precios-voz/{price}', [AiPrecioController::class, 'updateSpeech'])->name('ai_precios_speech_update');
+        Route::delete('precios-voz/{price}', [AiPrecioController::class, 'destroySpeech'])->name('ai_precios_speech_destroy');
     });
 
     Route::middleware('permission:ia_probar')->group(function () {

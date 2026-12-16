@@ -20,6 +20,9 @@ class AccesoIa
 
     public const ROL_ADMIN = 'admin';
 
+    /** Permiso para ver y editar el precio de venta al usuario final. */
+    public const PERMISO_PRECIO_VENTA = 'ia_precio_venta';
+
     /** Roles que pueden usar Aracodito. El resto trabaja con SweetAlert2. */
     public const ROLES_ARACODITO = ['admin', 'Administrador'];
 
@@ -66,5 +69,37 @@ class AccesoIa
         return $usuario !== null
             && method_exists($usuario, 'hasRole')
             && $usuario->hasRole(self::ROL_ADMIN);
+    }
+
+    /**
+     * El costo real (lo que cobra el proveedor) solo lo ve el rol `admin`.
+     */
+    public static function puedeVerCostoReal(?Authenticatable $usuario): bool
+    {
+        return self::esAdmin($usuario);
+    }
+
+    /**
+     * El precio que se cobra al usuario final lo ve el rol `admin` y los roles
+     * con el permiso `ia_precio_venta` (Administrador u otro rol elegido
+     * desde Seguridad).
+     */
+    public static function puedeVerPrecioVenta(?Authenticatable $usuario): bool
+    {
+        if ($usuario === null) {
+            return false;
+        }
+
+        if (self::esAdmin($usuario)) {
+            return true;
+        }
+
+        try {
+            return method_exists($usuario, 'hasPermissionTo')
+                && $usuario->hasPermissionTo(self::PERMISO_PRECIO_VENTA);
+        } catch (Throwable) {
+            // Permiso aún no migrado: sin acceso al precio de venta.
+            return false;
+        }
     }
 }

@@ -21,7 +21,8 @@ use Throwable;
  *    diagnóstico, tratamiento, signos vitales y odontograma).
  *
  * OpenAI usa la API Key IA-00001 y el modelo IA-00005. DeepSeek usa la API Key
- * IA-00021 y el modelo IA-00022.
+ * IA-00021 y el modelo IA-00022. Gemini usa la API Key IA-00012 y el modelo
+ * IA-00006.
  *
  * No guarda nada en la base: solo devuelve los datos para que el formulario
  * los muestre y el doctor los revise antes de guardar.
@@ -51,7 +52,7 @@ class AttentionVoiceService
     ];
 
     /**
-     * Proveedor activo del dictado: 'openai' o 'deepseek'.
+     * Proveedor activo del dictado: 'openai', 'deepseek' o 'gemini'.
      */
     public function provider(): string
     {
@@ -63,7 +64,11 @@ class AttentionVoiceService
      */
     public function providerLabel(): string
     {
-        return $this->provider() === 'deepseek' ? 'DeepSeek' : 'OpenAI';
+        return match ($this->provider()) {
+            'deepseek' => 'DeepSeek',
+            'gemini' => 'Gemini',
+            default => 'OpenAI',
+        };
     }
 
     /**
@@ -114,9 +119,11 @@ class AttentionVoiceService
      */
     public function transcribe(UploadedFile $audio, int|string|null $userId = null, ?float $seconds = null): string
     {
-        return $this->provider() === 'deepseek'
-            ? $this->transcribeDeepSeek($audio, $userId)
-            : $this->transcribeOpenAi($audio, $userId, $seconds);
+        return match ($this->provider()) {
+            'deepseek' => $this->transcribeDeepSeek($audio, $userId),
+            'gemini' => $this->transcribeGemini($audio, $userId, $seconds),
+            default => $this->transcribeOpenAi($audio, $userId, $seconds),
+        };
     }
 
     /**
@@ -127,9 +134,11 @@ class AttentionVoiceService
      */
     public function extract(string $transcript, array $context = [], int|string|null $userId = null): array
     {
-        return $this->provider() === 'deepseek'
-            ? $this->extractDeepSeek($transcript, $context, $userId)
-            : $this->extractOpenAi($transcript, $context, $userId);
+        return match ($this->provider()) {
+            'deepseek' => $this->extractDeepSeek($transcript, $context, $userId),
+            'gemini' => $this->extractGemini($transcript, $context, $userId),
+            default => $this->extractOpenAi($transcript, $context, $userId),
+        };
     }
 
     /* ---------------------------------------------------------------------
@@ -150,7 +159,7 @@ class AttentionVoiceService
                 'model' => (string) config('health.voice.transcription_model', 'gpt-4o-mini-transcribe'),
                 'language' => 'es',
                 'response_format' => 'json',
-                'prompt' => (string) config('health.voice.transcription_prompt', 'Consulta médica y odontológica en español. Nombres de piezas dentales, hallazgos, diagnóstico, tratamiento e indicaciones.'),
+                'prompt' => (string) config('health.voice.transcription_prompt',             'Consulta médica y odontológica en español. Piezas dentales, endodoncia, conductos (mesiovestibular, distovestibular, palatino, mesiolingual, distolingual), longitudes en milímetros, lima inicial, lima de trabajo, lima maestra, LDR, LT, periodontitis apical aguda, diagnóstico, tratamiento e indicaciones.'),
             ]));
 
         if (! $response->successful()) {
@@ -170,7 +179,8 @@ class AttentionVoiceService
             $promptTokens,
             $completionTokens,
             'heal:atencion:voz',
-            AiPricing::speechCost('openai', $seconds ?? $usageSeconds, $model)
+            AiPricing::speechCost('openai', $seconds ?? $usageSeconds, $model),
+            AiPricing::saleSpeechCost('openai', $seconds ?? $usageSeconds, $model)
         );
 
         return trim((string) ($data['text'] ?? ''));
@@ -262,6 +272,151 @@ class AttentionVoiceService
     }
 
     /* ---------------------------------------------------------------------
+     | Gemini
+     | ------------------------------------------------------------------- */
+
+    /**
+     * Gemini transcribe el audio con generateContent. El audio viaja inline
+     * como base64 y el modelo devuelve solo el texto.
+     */
+    private function transcribeGemini(UploadedFile $audio, int|string|null $userId = null, ?float $seconds = null): string
+    {
+        $binary = file_get_contents($audio->getRealPath());
+
+        if ($binary === false || $binary === '') {
+            throw new RuntimeException('No se pudo leer el audio grabado. Intenta dictar de nuevo.');
+        }
+
+        $model = IaSettings::geminiModel();
+        $prompt = 'Transcribe literalmente el audio en español. Devuelve solo el texto dictado, sin comentarios ni formato. '
+            . (string) config('health.voice.transcription_prompt', '');
+
+        $response = Http::withQueryParameters(['key' => $this->geminiKey()])
+            ->timeout((int) config('health.voice.timeout', 120))
+            ->acceptJson()
+            ->post($this->geminiBaseUrl() . '/models/' . rawurlencode($model) . ':generateContent', [
+                'contents' => [
+                    [
+                        'role' => 'user',
+                        'parts' => [
+                            [
+                                'inline_data' => [
+                                    'mime_type' => $this->audioMime($audio),
+                                    'data' => base64_encode($binary),
+                                ],
+                            ],
+                            ['text' => $prompt],
+                        ],
+                    ],
+                ],
+                'generationConfig' => [
+                    'temperature' => 0.0,
+                    'maxOutputTokens' => max(1200, IaSettings::maxOutputTokens()),
+                ],
+            ]);
+
+        if (! $response->successful()) {
+            $detail = $response->json('error.message') ?: 'sin detalle';
+
+            throw new RuntimeException('Gemini no pudo transcribir el audio (' . $response->status() . '): ' . $detail);
+        }
+
+        $data = (array) $response->json();
+        $text = $this->geminiText($data);
+
+        if ($text === '') {
+            throw new RuntimeException('Gemini no devolvió texto del audio. Intenta dictar de nuevo.');
+        }
+
+        $usage = (array) ($data['usageMetadata'] ?? []);
+        $promptTokens = max(0, (int) ($usage['promptTokenCount'] ?? 0));
+        $completionTokens = max(0, (int) ($usage['candidatesTokenCount'] ?? 0));
+        // Gemini cobra el audio por tokens: 32 tokens por segundo. Si el
+        // formulario no informó la duración, se estima con esos tokens.
+        $duracion = $seconds ?? ($promptTokens > 0 ? $promptTokens / 32 : null);
+
+        $this->recordUsage(
+            $userId,
+            'gemini',
+            $model,
+            $promptTokens,
+            $completionTokens,
+            'heal:atencion:voz',
+            AiPricing::speechCost('gemini', $duracion, $model),
+            AiPricing::saleSpeechCost('gemini', $duracion, $model)
+        );
+
+        return $text;
+    }
+
+    /**
+     * Gemini ordena el dictado en JSON con responseMimeType.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    private function extractGemini(string $transcript, array $context, int|string|null $userId = null): array
+    {
+        $instructions = $this->instructions($context, false) . "\n\n" . $this->jsonExample();
+        $maxTokens = max(4000, IaSettings::maxOutputTokens());
+        $finishReason = null;
+
+        foreach ([$maxTokens, 8000] as $tokens) {
+            $response = Http::withQueryParameters(['key' => $this->geminiKey()])
+                ->timeout((int) config('health.voice.timeout', 120))
+                ->acceptJson()
+                ->post($this->geminiBaseUrl() . '/models/' . rawurlencode(IaSettings::geminiModel()) . ':generateContent', [
+                    'contents' => [
+                        [
+                            'role' => 'user',
+                            'parts' => [
+                                ['text' => $instructions . "\n\nDictado del doctor:\n\n" . $transcript],
+                            ],
+                        ],
+                    ],
+                    'generationConfig' => [
+                        'temperature' => 0.1,
+                        'maxOutputTokens' => $tokens,
+                        'responseMimeType' => 'application/json',
+                    ],
+                ]);
+
+            if (! $response->successful()) {
+                $detail = $response->json('error.message') ?: 'sin detalle';
+
+                throw new RuntimeException('Gemini no pudo ordenar el dictado (' . $response->status() . '): ' . $detail);
+            }
+
+            $data = (array) $response->json();
+            $usage = (array) ($data['usageMetadata'] ?? []);
+
+            $this->recordUsage(
+                $userId,
+                'gemini',
+                IaSettings::geminiModel(),
+                max(0, (int) ($usage['promptTokenCount'] ?? 0)),
+                max(0, (int) ($usage['candidatesTokenCount'] ?? 0)),
+                'heal:atencion:dictado'
+            );
+
+            $finishReason = (string) ($data['candidates'][0]['finishReason'] ?? '');
+            $decoded = $this->decodeJson($this->geminiText($data));
+
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+
+            if ($finishReason !== 'MAX_TOKENS') {
+                break;
+            }
+        }
+
+        throw new RuntimeException($finishReason === 'MAX_TOKENS'
+            ? 'Gemini cortó la respuesta antes de terminar. Dicta menos datos en una sola vez o intenta de nuevo.'
+            : 'La IA no devolvió los datos en el formato esperado. Intenta dictar de nuevo.');
+    }
+
+    /* ---------------------------------------------------------------------
      | DeepSeek
      | ------------------------------------------------------------------- */
 
@@ -298,7 +453,8 @@ class AttentionVoiceService
             0,
             0,
             'heal:atencion:voz',
-            AiPricing::speechCost('deepseek', $durationMs !== null ? $durationMs / 1000 : null)
+            AiPricing::speechCost('deepseek', $durationMs !== null ? $durationMs / 1000 : null, 'deepseek-asr'),
+            AiPricing::saleSpeechCost('deepseek', $durationMs !== null ? $durationMs / 1000 : null, 'deepseek-asr')
         );
 
         return trim((string) ($data['text'] ?? ''));
@@ -424,6 +580,28 @@ Devuelve solo un objeto json con esta forma exacta (los textos en su idioma, los
       "administration_indications": "texto o null"
     }
   ],
+  "endodontic_treatments": [
+    {
+      "tooth": 16,
+      "diagnosis": "Periodontitis apical aguda",
+      "session_number": 1,
+      "is_final_session": false,
+      "ldr": "19",
+      "lt": "18",
+      "description": "texto o null",
+      "indications": "texto o null",
+      "canals": [
+        {
+          "name": "MV",
+          "length": "18",
+          "supported_on": "ápice",
+          "initial_file": "15",
+          "working_file": "20",
+          "master_file": "25"
+        }
+      ]
+    }
+  ],
   "observations": "texto o null",
   "non_pharmacological_indications": "texto o null",
   "cie10_search": "texto o null",
@@ -469,6 +647,7 @@ TEXT;
                 'diagnoses',
                 'treatment_plan',
                 'treatments',
+                'endodontic_treatments',
                 'observations',
                 'non_pharmacological_indications',
                 'cie10_search',
@@ -504,6 +683,40 @@ TEXT;
                             'frequency' => ['type' => ['string', 'null']],
                             'brand' => ['type' => ['string', 'null']],
                             'administration_indications' => ['type' => ['string', 'null']],
+                        ],
+                    ],
+                ],
+                'endodontic_treatments' => [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'required' => ['tooth', 'diagnosis', 'session_number', 'is_final_session', 'ldr', 'lt', 'description', 'indications', 'canals'],
+                        'properties' => [
+                            'tooth' => ['type' => 'integer'],
+                            'diagnosis' => ['type' => ['string', 'null']],
+                            'session_number' => ['type' => ['integer', 'null']],
+                            'is_final_session' => ['type' => 'boolean'],
+                            'ldr' => ['type' => ['string', 'null']],
+                            'lt' => ['type' => ['string', 'null']],
+                            'description' => ['type' => ['string', 'null']],
+                            'indications' => ['type' => ['string', 'null']],
+                            'canals' => [
+                                'type' => 'array',
+                                'items' => [
+                                    'type' => 'object',
+                                    'additionalProperties' => false,
+                                    'required' => ['name', 'length', 'supported_on', 'initial_file', 'working_file', 'master_file'],
+                                    'properties' => [
+                                        'name' => ['type' => ['string', 'null']],
+                                        'length' => ['type' => ['string', 'null']],
+                                        'supported_on' => ['type' => ['string', 'null']],
+                                        'initial_file' => ['type' => ['string', 'null']],
+                                        'working_file' => ['type' => ['string', 'null']],
+                                        'master_file' => ['type' => ['string', 'null']],
+                                    ],
+                                ],
+                            ],
                         ],
                     ],
                 ],
@@ -587,6 +800,11 @@ Devuelve un objeto JSON con estas claves:
   En administration_indications usa lo que dijo el doctor; si no dijo nada, escribe las indicaciones habituales de ese medicamento (con o sin comida, evitar alcohol, completar el tratamiento, etc.).
   frequency debe ser una de estas opciones: "Cada 4 horas", "Cada 6 horas", "Cada 8 horas", "Cada 12 horas", "Cada 24 horas", "Cada 48 horas", "Semanal" o null. Si no corresponde a ninguna, usa null y explica la frecuencia en administration_indications.
   No inventes medicamentos que el doctor no mencionó.
+- endodontic_treatments: tratamientos endodónticos dictados. Devuelve un elemento por cada pieza dental tratada, aunque el doctor dicte dos piezas seguidas en la misma frase. Cada elemento: {"tooth": número FDI de la pieza, "diagnosis": diagnóstico endodóntico completo (casi siempre "Periodontitis apical aguda"), "session_number": número de sesión si lo dice, si no null, "is_final_session": true solo si dice que es la última sesión o que terminó el tratamiento, "ldr": longitud real del diente solo con el número, "lt": longitud de trabajo solo con el número, "description": resumen del procedimiento u observaciones o null, "indications": indicaciones para el paciente o null, "canals": arreglo de conductos}.
+  canals: un elemento por cada conducto que el doctor nombre; una pieza puede tener de 1 a 5 conductos. Cada conducto: {"name": nombre corto (MV, DV, P, ML, DL, MB, DB, V, L, M, D o el que dicte), "length": longitud del conducto en milímetros, solo el número, "supported_on": en qué se apoya la medición (ápice, tabique, pared, conducto, etc.), "initial_file": lima inicial solo con el número, "working_file": lima de trabajo solo con el número, "master_file": lima maestra solo con el número}. Si un dato del conducto no se dicta, déjalo null: nunca inventes longitudes ni limas.
+  Copia las longitudes y las limas que el doctor dice junto a cada conducto, aunque las diga con palabras: "longitud dieciocho" es "18", "lima inicial quince" es "15", "lima maestra treinta y cinco" es "35". Copiarlas no es inventar.
+  Ejemplo: si el doctor dice "endodoncia de la pieza uno seis, periodontitis apical aguda, conducto mesiovestibular longitud 18 apoyado en el ápice, lima inicial 15, lima de trabajo 20, lima maestra 25, conducto distovestibular longitud 17, lima inicial 15, lima maestra 30", devuelve un solo elemento con tooth 16 y dos conductos (MV y DV). Si después dicta otra pieza, devuelve otro elemento aparte.
+  Si el doctor no dicta tratamiento endodóntico, devuelve un arreglo vacío.
 - observations: notas adicionales, antecedentes o acuerdos con el paciente.
 - non_pharmacological_indications: indicaciones no farmacológicas (reposo, dieta, cuidados, controles).
 - cie10_search: descripción diagnóstica en español para buscar el código CIE10, o null.
@@ -748,6 +966,70 @@ TEXT
                 'description' => null,
                 'indications' => null,
                 'pharmacological_data' => $pharmacological,
+            ];
+        }
+
+        // Tratamientos endodónticos: uno por pieza, con sus conductos. Antes
+        // la IA no tenía dónde ponerlos y el dictado se perdía.
+        foreach ((array) ($fields['endodontic_treatments'] ?? []) as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $tooth = (int) ($entry['tooth'] ?? 0);
+
+            if ($tooth < 11 || $tooth > 85) {
+                continue;
+            }
+
+            $canals = [];
+
+            foreach ((array) ($entry['canals'] ?? []) as $canal) {
+                if (! is_array($canal)) {
+                    continue;
+                }
+
+                $values = [
+                    'name' => $this->canalName($canal['name'] ?? null),
+                    'length' => $this->measurement($canal['length'] ?? null),
+                    'supported_on' => $text($canal['supported_on'] ?? null),
+                    'initial_file' => $this->fileNumber($canal['initial_file'] ?? null),
+                    'working_file' => $this->fileNumber($canal['working_file'] ?? null),
+                    'master_file' => $this->fileNumber($canal['master_file'] ?? null),
+                ];
+
+                if (array_filter($values, static fn ($value) => $value !== null) === []) {
+                    continue;
+                }
+
+                $canals[] = $values;
+            }
+
+            // Sin conductos ni diagnóstico no hay nada que registrar; el
+            // odontograma ya marca la pieza como endodóntica si se dictó.
+            if ($canals === [] && $text($entry['diagnosis'] ?? null) === null) {
+                continue;
+            }
+
+            $session = (int) ($entry['session_number'] ?? 0);
+            $final = filter_var($entry['is_final_session'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+            $treatments[] = [
+                'treatment_type' => 'endodontico',
+                'name' => 'Tratamiento endodóntico',
+                'description' => $text($entry['description'] ?? null),
+                'indications' => $text($entry['indications'] ?? null),
+                'pharmacological_data' => null,
+                'endodontic_data' => [
+                    'tooth' => (string) $tooth,
+                    'diagnosis' => $text($entry['diagnosis'] ?? null),
+                    'session_number' => $session > 0 ? $session : 1,
+                    'status' => $final ? 'finalizado' : 'proceso',
+                    'is_final_session' => $final,
+                    'ldr' => $this->measurement($entry['ldr'] ?? null),
+                    'lt' => $this->measurement($entry['lt'] ?? null),
+                    'canals' => $canals,
+                ],
             ];
         }
 
@@ -972,6 +1254,89 @@ TEXT
     }
 
     /**
+     * Nombre corto del conducto. El dictado puede decir "mesiovestibular",
+     * "mesio vestibular" o "MB"; el formulario usa las siglas.
+     */
+    private function canalName(mixed $value): ?string
+    {
+        $raw = is_string($value) ? trim($value) : '';
+
+        if ($raw === '') {
+            return null;
+        }
+
+        $clave = preg_replace('/[^a-z0-9]+/', '', $this->withoutAccents(mb_strtolower($raw))) ?? '';
+
+        $nombres = [
+            'mv' => 'MV',
+            'mesiovestibular' => 'MV',
+            'vestibulomesial' => 'MV',
+            'mb' => 'MB',
+            'mesiobucal' => 'MB',
+            'dv' => 'DV',
+            'distovestibular' => 'DV',
+            'vestibulodistal' => 'DV',
+            'db' => 'DB',
+            'distobucal' => 'DB',
+            'p' => 'P',
+            'palatino' => 'P',
+            'palatal' => 'P',
+            'ml' => 'ML',
+            'mesiolingual' => 'ML',
+            'dl' => 'DL',
+            'distolingual' => 'DL',
+            'v' => 'V',
+            'vestibular' => 'V',
+            'bucal' => 'V',
+            'l' => 'L',
+            'lingual' => 'L',
+            'mesial' => 'M',
+            'distal' => 'D',
+            'unico' => 'Único',
+            'central' => 'Central',
+        ];
+
+        return $nombres[$clave] ?? $raw;
+    }
+
+    /**
+     * Deja solo el número de una medida en milímetros: "18 mm" queda "18".
+     * Si no hay número se conserva el texto tal como se dictó.
+     */
+    private function measurement(mixed $value): ?string
+    {
+        $raw = is_string($value) || is_numeric($value) ? trim((string) $value) : '';
+
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/(\d+(?:[.,]\d+)?)/', $raw, $match) === 1) {
+            return str_replace(',', '.', $match[1]);
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Deja solo el número de la lima: "lima 15", "K15" o "15" quedan "15".
+     */
+    private function fileNumber(mixed $value): ?string
+    {
+        $raw = is_string($value) || is_numeric($value) ? trim((string) $value) : '';
+
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/\d+(?:[.,]\d+)?/', $raw, $match) === 1) {
+            return ltrim(str_replace(',', '.', $match[0]), '0') ?: '0';
+        }
+
+        return $raw;
+    }
+
+    /**
      * Ajusta la frecuencia a una de las opciones del formulario.
      */
     private function frequencyOption(mixed $value): ?string
@@ -1046,6 +1411,48 @@ TEXT
     }
 
     /**
+     * Tipo MIME del audio para Gemini. El navegador puede enviar webm, ogg
+     * o mp4; Gemini acepta los tres.
+     */
+    private function audioMime(UploadedFile $audio): string
+    {
+        // El navegador informa el tipo real de la grabación; finfo puede
+        // devolver application/octet-stream para audios cortos.
+        $mime = mb_strtolower(trim((string) $audio->getClientMimeType()));
+
+        if ($mime === '' || $mime === 'application/octet-stream') {
+            $mime = mb_strtolower(trim((string) $audio->getMimeType()));
+        }
+
+        return match (true) {
+            str_contains($mime, 'webm') => 'audio/webm',
+            str_contains($mime, 'ogg') => 'audio/ogg',
+            str_contains($mime, 'mp4'), str_contains($mime, 'm4a') => 'audio/mp4',
+            $mime !== '' => $mime,
+            default => 'audio/webm',
+        };
+    }
+
+    /**
+     * Texto de la respuesta de Gemini.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function geminiText(array $data): string
+    {
+        $parts = $data['candidates'][0]['content']['parts'] ?? [];
+        $texts = [];
+
+        foreach ((array) $parts as $part) {
+            if (isset($part['text']) && is_string($part['text'])) {
+                $texts[] = $part['text'];
+            }
+        }
+
+        return trim(implode('', $texts));
+    }
+
+    /**
      * Nombre del archivo con una extensión que el proveedor reconozca.
      */
     private function audioName(UploadedFile $audio, string $fallbackExtension): string
@@ -1095,7 +1502,8 @@ TEXT
         int $promptTokens,
         int $completionTokens,
         string $screen,
-        ?float $costUsd = null
+        ?float $costUsd = null,
+        ?float $saleCostUsd = null
     ): void {
         try {
             app(AiUsageRecorder::class)->recordTokens(
@@ -1110,7 +1518,9 @@ TEXT
                 null,
                 null,
                 $costUsd,
-                'health'
+                'health',
+                null,
+                $saleCostUsd
             );
         } catch (Throwable $exception) {
             Log::warning('Salud: no se pudo registrar el consumo de IA: ' . $exception->getMessage());
@@ -1120,6 +1530,22 @@ TEXT
     private function deepSeekBaseUrl(): string
     {
         return IaSettings::deepSeekBaseUrl();
+    }
+
+    private function geminiBaseUrl(): string
+    {
+        return rtrim((string) config('ai.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+    }
+
+    private function geminiKey(): string
+    {
+        $key = IaSettings::geminiApiKey();
+
+        if ($key === null) {
+            throw new RuntimeException('Falta configurar la API Key de Gemini en el parámetro IA-00012 del sistema.');
+        }
+
+        return $key;
     }
 
     private function openAiKey(): string

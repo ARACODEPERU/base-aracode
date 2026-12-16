@@ -161,7 +161,7 @@ class Facturador3ImportService
             ]),
         ]);
 
-        $queue = config('facturador3_import.queue', 'imports');
+        $queue = config('facturador3_import.queue', 'facturador3-imports');
         $lastId = 0;
         $chunks = 0;
 
@@ -222,7 +222,7 @@ class Facturador3ImportService
             ]),
         ]);
 
-        $queue = config('facturador3_import.queue', 'imports');
+        $queue = config('facturador3_import.queue', 'facturador3-imports');
         $lastId = 0;
         $chunks = 0;
 

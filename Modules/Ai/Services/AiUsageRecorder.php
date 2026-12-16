@@ -41,7 +41,8 @@ class AiUsageRecorder
             $result->totalTokens,
             $result->costUsd,
             $module,
-            $agent
+            $agent,
+            AiPricing::saleCost($result->provider, $result->model, $result->promptTokens, $result->completionTokens)
         );
     }
 
@@ -61,7 +62,8 @@ class AiUsageRecorder
         ?int $totalTokens = null,
         ?float $costUsd = null,
         ?string $module = null,
-        ?string $agent = null
+        ?string $agent = null,
+        ?float $saleCostUsd = null
     ): ?AiUsage {
         if (! Schema::hasTable('ai_usages')) {
             return null;
@@ -74,6 +76,9 @@ class AiUsageRecorder
             : $promptTokens + $completionTokens;
 
         $costUsd ??= AiPricing::cost($provider, $model, $promptTokens, $completionTokens);
+        // Precio que se cobra al usuario final, con las tarifas de venta. Si
+        // el llamador ya lo calculó (voz, que se cobra por minuto), se respeta.
+        $saleCostUsd ??= AiPricing::saleCost($provider, $model, $promptTokens, $completionTokens);
 
         // El módulo se guarda explícito; si el llamador no lo indica se
         // deduce del prefijo de la pantalla para no dejar el dato vacío.
@@ -92,6 +97,7 @@ class AiUsageRecorder
                 'completion_tokens' => $completionTokens,
                 'total_tokens' => $totalTokens,
                 'cost_usd' => $costUsd,
+                'sale_cost_usd' => $saleCostUsd,
                 'prompt_excerpt' => $this->excerpt($prompt),
                 'error' => $error !== null ? Str::limit($error, 490) : null,
             ]);

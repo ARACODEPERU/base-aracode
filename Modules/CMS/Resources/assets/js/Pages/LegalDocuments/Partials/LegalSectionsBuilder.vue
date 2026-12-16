@@ -3,8 +3,6 @@ import { ref } from 'vue';
 import {
     faArrowDown,
     faArrowUp,
-    faChevronDown,
-    faChevronUp,
     faEye,
     faEyeSlash,
     faPlus,
@@ -16,8 +14,8 @@ import RichTextEditor from './RichTextEditor.vue';
  * Constructor de la página legal: una lista ordenada de bloques.
  *
  * El usuario agrega, reordena, oculta y elimina secciones; cada una guarda
- * solo los campos de su tipo. El editor de texto se monta únicamente en la
- * sección abierta para no cargar un TinyMCE por cada cláusula.
+ * solo los campos de su tipo. Todas las secciones se muestran desplegadas para
+ * que los campos de edición siempre estén a la vista.
  */
 const props = defineProps({
     modelValue: {
@@ -36,7 +34,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const abierta = ref(0);
 const tipoNuevo = ref('legal_sections');
 
 const etiqueta = (kind) => props.sectionKinds?.[kind]?.label || kind;
@@ -63,21 +60,14 @@ const seccionVacia = (kind) => {
 
 const actualizar = (lista) => emit('update:modelValue', lista);
 
-const alternar = (indice) => {
-    abierta.value = abierta.value === indice ? null : indice;
-};
-
 const agregar = () => {
-    const nuevoIndice = (props.modelValue || []).length;
     actualizar([...(props.modelValue || []), seccionVacia(tipoNuevo.value)]);
-    abierta.value = nuevoIndice;
 };
 
 const eliminar = (indice) => {
     const copia = [...(props.modelValue || [])];
     copia.splice(indice, 1);
     actualizar(copia);
-    abierta.value = null;
 };
 
 const mover = (indice, delta) => {
@@ -89,7 +79,6 @@ const mover = (indice, delta) => {
     const [bloque] = copia.splice(indice, 1);
     copia.splice(destino, 0, bloque);
     actualizar(copia);
-    abierta.value = destino;
 };
 
 const alternarVisibilidad = (seccion) => {
@@ -131,7 +120,7 @@ const quitarItem = (seccion, indice) => {
                     {{ indice + 1 }}
                 </span>
 
-                <button type="button" class="min-w-0 flex-1 text-left" @click="alternar(indice)">
+                <div class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold text-gray-800 dark:text-gray-100"
                           :class="{ 'opacity-50': seccion.visible === false }">
                         {{ etiqueta(seccion.kind) }}
@@ -139,7 +128,7 @@ const quitarItem = (seccion, indice) => {
                     <span class="block truncate text-xs text-gray-500 dark:text-gray-400">
                         {{ seccion.title || seccion.eyebrow || 'Sin título' }}
                     </span>
-                </button>
+                </div>
 
                 <div class="flex items-center gap-1">
                     <button type="button"
@@ -163,12 +152,6 @@ const quitarItem = (seccion, indice) => {
                         <font-awesome-icon :icon="faArrowDown" />
                     </button>
                     <button type="button"
-                            class="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
-                            :title="abierta === indice ? 'Cerrar sección' : 'Editar sección'"
-                            @click="alternar(indice)">
-                        <font-awesome-icon :icon="abierta === indice ? faChevronUp : faChevronDown" />
-                    </button>
-                    <button type="button"
                             class="rounded p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
                             title="Eliminar sección"
                             @click="eliminar(indice)">
@@ -177,7 +160,7 @@ const quitarItem = (seccion, indice) => {
                 </div>
             </div>
 
-            <div v-if="abierta === indice" class="space-y-4 border-t border-gray-200 px-3 py-4 dark:border-gray-700">
+            <div class="space-y-4 border-t border-gray-200 px-3 py-4 dark:border-gray-700">
                 <!-- Cabecera -->
                 <div v-if="seccion.kind === 'hero'" class="grid gap-3 sm:grid-cols-2">
                     <div>

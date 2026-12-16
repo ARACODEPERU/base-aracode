@@ -580,6 +580,13 @@ class HealAttentionController extends Controller
             'body_mass_index' => ['nullable', 'numeric', 'min:1', 'max:200'],
             'appointment_id' => ['nullable', 'exists:dent_appointments,id'],
             'exams' => ['nullable', 'array'],
+            'exams.*.file_path' => ['nullable', 'string', 'max:255'],
+            'exams.*.file_name' => ['nullable', 'string', 'max:255'],
+            'exams.*.ai_instructions' => ['nullable', 'string'],
+            'exams.*.ai_result' => ['nullable', 'string'],
+            'exams.*.ai_provider' => ['nullable', 'string', 'max:20'],
+            'exams.*.ai_model' => ['nullable', 'string', 'max:100'],
+            'exams.*.ai_analyzed_at' => ['nullable', 'date'],
             'treatments' => ['nullable', 'array'],
             'diagnoses' => ['nullable', 'array'],
             'diagnoses.*.cie10_id' => ['nullable', 'exists:heal_cie10s,id'],
@@ -924,6 +931,13 @@ class HealAttentionController extends Controller
                 'name' => $exam['name'] ?? null,
                 'description' => $exam['description'] ?? null,
                 'result' => $exam['result'] ?? null,
+                'file_path' => $exam['file_path'] ?? null,
+                'file_name' => $exam['file_name'] ?? null,
+                'ai_instructions' => $exam['ai_instructions'] ?? null,
+                'ai_result' => $exam['ai_result'] ?? null,
+                'ai_provider' => $exam['ai_provider'] ?? null,
+                'ai_model' => $exam['ai_model'] ?? null,
+                'ai_analyzed_at' => $exam['ai_analyzed_at'] ?? null,
             ]);
         }
     }

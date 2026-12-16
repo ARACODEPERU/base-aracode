@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Modules\Ai\Services\AiManager;
+use Modules\Ai\Support\AccesoIa;
 use Modules\Ai\Support\IaSettings;
 use Throwable;
 
@@ -17,6 +18,7 @@ class AiPruebaController extends Controller
     public function index()
     {
         return Inertia::render('Ai::Probar/Index', [
+            'canSeeCost' => AccesoIa::puedeVerCostoReal(request()->user()),
             'provider' => IaSettings::provider(),
             'openAiModel' => IaSettings::openAiModel(),
             'geminiModel' => IaSettings::geminiModel(),
@@ -56,7 +58,8 @@ class AiPruebaController extends Controller
             'prompt_tokens' => $result->promptTokens,
             'completion_tokens' => $result->completionTokens,
             'total_tokens' => $result->totalTokens,
-            'cost_usd' => $result->costUsd,
+            // El costo real solo se devuelve al rol admin.
+            'cost_usd' => AccesoIa::puedeVerCostoReal($request->user()) ? $result->costUsd : null,
         ]);
     }
 }

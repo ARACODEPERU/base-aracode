@@ -28,6 +28,9 @@ const props = defineProps({
     hasTable: { type: Boolean, default: true },
     budgetState: { type: Object, default: () => ({ level: 'ok', budget: 0, spend: 0, percent: null, remaining: 0, hard_stop: true }) },
     budgetAlerts: { type: Array, default: () => [] },
+    // El costo real solo lo ve el rol admin.
+    canSeeCost: { type: Boolean, default: false },
+    canSeeSale: { type: Boolean, default: false },
 });
 
 const número = (valor) => new Intl.NumberFormat('es-PE').format(Number(valor || 0));
@@ -43,7 +46,7 @@ const modeloActivo = computed(() => (props.provider === 'openai' ? props.openAiM
 const configurado = computed(() => (props.provider === 'openai' ? props.openAiConfigured : props.geminiConfigured));
 
 const porcentajePresupuesto = computed(() => {
-    if (!props.budget || props.budget <= 0) {
+    if (!props.canSeeCost || !props.budget || props.budget <= 0) {
         return null;
     }
 
@@ -77,7 +80,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
             </div>
 
             <div
-                v-if="budgetState?.level === 'warning'"
+                v-if="canSeeCost && budgetState?.level === 'warning'"
                 class="panel border-l-4 border-warning p-4 text-sm text-gray-700 dark:text-gray-200"
             >
                 <font-awesome-icon :icon="faTriangleExclamation" class="mr-1 text-warning" />
@@ -86,7 +89,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
             </div>
 
             <div
-                v-if="budgetState?.level === 'exceeded'"
+                v-if="canSeeCost && budgetState?.level === 'exceeded'"
                 class="panel border-l-4 border-danger p-4 text-sm text-gray-700 dark:text-gray-200"
             >
                 <font-awesome-icon :icon="faTriangleExclamation" class="mr-1 text-danger" />
@@ -95,8 +98,8 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                 <template v-else>Las consultas siguen activas porque el corte automático está desactivado.</template>
             </div>
 
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                <div class="panel bg-gradient-to-br from-primary to-primary-dark text-white">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2" :class="canSeeCost ? 'xl:grid-cols-4' : 'xl:grid-cols-3'">
+                <div v-if="canSeeCost" class="panel bg-gradient-to-br from-primary to-primary-dark text-white">
                     <div class="flex items-start justify-between p-5">
                         <div>
                             <p class="text-sm opacity-80">Gasto del mes</p>
@@ -216,7 +219,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                     <th class="p-4 font-semibold">Proveedor</th>
                                     <th class="p-4 font-semibold">Consultas</th>
                                     <th class="p-4 font-semibold">Tokens</th>
-                                    <th class="p-4 font-semibold">Costo</th>
+                                    <th v-if="canSeeCost" class="p-4 font-semibold">Costo</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -224,10 +227,10 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                     <td class="p-4 capitalize">{{ fila.provider }}</td>
                                     <td class="p-4">{{ número(fila.requests) }}</td>
                                     <td class="p-4">{{ número(fila.tokens) }}</td>
-                                    <td class="p-4">{{ usd(fila.cost) }}</td>
+                                    <td v-if="canSeeCost" class="p-4">{{ usd(fila.cost) }}</td>
                                 </tr>
                                 <tr v-if="!byProvider.length">
-                                    <td colspan="4" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                    <td :colspan="canSeeCost ? 4 : 3" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                         Todavía no hay consultas registradas este mes.
                                     </td>
                                 </tr>
@@ -237,7 +240,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                 </div>
             </div>
 
-            <div v-if="budgetAlerts.length" class="panel">
+            <div v-if="canSeeCost && budgetAlerts.length" class="panel">
                 <div class="border-b border-gray-200 p-5 dark:border-gray-700">
                     <h2 class="text-lg font-semibold">Alertas de presupuesto</h2>
                     <p class="text-xs text-gray-500 dark:text-gray-400">Una sola alerta por mes y nivel.</p>
@@ -278,7 +281,8 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                 <th class="p-4 font-semibold">Proveedor / modelo</th>
                                 <th class="p-4 font-semibold">Pantalla</th>
                                 <th class="p-4 text-right font-semibold">Tokens</th>
-                                <th class="p-4 text-right font-semibold">Costo</th>
+                                <th v-if="canSeeCost" class="p-4 text-right font-semibold">Costo real</th>
+                                <th v-if="canSeeSale" class="p-4 text-right font-semibold">Precio usuario</th>
                                 <th class="p-4 font-semibold">Estado</th>
                             </tr>
                         </thead>
@@ -293,7 +297,10 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                 </td>
                                 <td class="p-4 text-xs text-gray-500 dark:text-gray-400">{{ fila.pantalla || '—' }}</td>
                                 <td class="p-4 text-right">{{ número(fila.tokens) }}</td>
-                                <td class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeCost" class="p-4 text-right">{{ usd(fila.costo) }}</td>
+                                <td v-if="canSeeSale" class="p-4 text-right">
+                                    {{ fila.precio_venta !== null && fila.precio_venta !== undefined ? usd(fila.precio_venta) : '—' }}
+                                </td>
                                 <td class="p-4">
                                     <span class="rounded px-2 py-1 text-xs" :class="claseEstado(fila.estado)">
                                         {{ fila.estado === 'error' ? 'Error' : 'Correcta' }}
@@ -301,7 +308,7 @@ const claseEstado = (estado) => (estado === 'error' ? 'bg-danger/20 text-danger'
                                 </td>
                             </tr>
                             <tr v-if="!recent.length">
-                                <td colspan="8" class="p-6 text-center text-gray-500 dark:text-gray-400">
+                                <td :colspan="7 + (canSeeCost ? 1 : 0) + (canSeeSale ? 1 : 0)" class="p-6 text-center text-gray-500 dark:text-gray-400">
                                     Sin consultas registradas. Puedes probar la conexión desde «Probar IA».
                                 </td>
                             </tr>
