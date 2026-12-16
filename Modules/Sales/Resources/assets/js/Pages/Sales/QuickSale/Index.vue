@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import Swal from 'sweetalert2';
@@ -487,6 +487,291 @@ onMounted(() => {
 const closeMobileMenu = () => {
     showMobileMenu.value = false;
 };
+
+// ===== Asistente de voz para búsqueda rápida de productos =====
+const assistantEnabled = ref(false);
+const assistantStatus = ref('');
+const assistantTranscript = ref('');
+const assistantListening = ref(false);
+const voiceSearch = ref(null);
+const lastVoiceQuery = ref('');
+const voiceMatches = ref([]);
+let recognition = null;
+let micStream = null;
+let restartTimer = null;
+let assistantWanted = false;
+
+const normalizeVoiceText = (text) => String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Filtra el catálogo por nombre o código, sin distinguir tildes ni mayúsculas. */
+const matchProductsByVoice = (rawQuery) => {
+    const q = normalizeVoiceText(rawQuery);
+    if (!q) return [];
+    const tokens = q.split(' ').filter(Boolean);
+    return (props.products || []).filter((product) => {
+        const description = normalizeVoiceText(product.description);
+        const code = normalizeVoiceText(product.interne);
+        const haystack = `${description} ${code}`;
+        return tokens.every((token) => haystack.includes(token));
+    });
+};
+
+const assistantSpeak = (message) => {
+    try {
+        window.Aracodito?.speak?.(message);
+    } catch {
+        /* si no hay síntesis de voz, se continúa sin audio */
+    }
+};
+
+const triggerAssistantAlert = (title, text, icon = 'warning') => {
+    if (typeof window.alertaSistema === 'function') {
+        return window.alertaSistema(title, text, icon, { duration: 4000 });
+    }
+    return null;
+};
+
+const stopVoiceRecognition = () => {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+    assistantListening.value = false;
+    if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try {
+            recognition.stop();
+        } catch {
+            /* ya estaba detenida */
+        }
+        recognition = null;
+    }
+};
+
+const releaseMicrophone = () => {
+    if (micStream) {
+        micStream.getTracks().forEach((track) => track.stop());
+        micStream = null;
+    }
+};
+
+const applyVoiceSearch = (query) => {
+    lastVoiceQuery.value = query;
+    voiceSearch.value = null;
+    requestAnimationFrame(() => {
+        voiceSearch.value = query;
+    });
+};
+
+/**
+ * Interpreta lo que dijo el vendedor:
+ *  - «agregar» (+ nombre opcional): agrega solo si hay un único resultado.
+ *  - cualquier otra frase: busca el producto por nombre o código.
+ */
+const handleVoicePhrase = (rawTranscript) => {
+    const transcript = String(rawTranscript || '').trim();
+    if (!transcript) return;
+
+    assistantTranscript.value = transcript;
+    const normalized = normalizeVoiceText(transcript);
+    const addMatch = normalized.match(/^(agregar|agrega|agregalo|agregame|anadir|anade)\s*(.*)$/);
+
+    if (addMatch) {
+        const spokenQuery = addMatch[2]?.trim();
+        const query = spokenQuery || lastVoiceQuery.value;
+
+        if (!query) {
+            assistantStatus.value = 'Primero di el nombre o código del producto.';
+            assistantSpeak('Primero di el nombre o código del producto.');
+            return;
+        }
+
+        const matches = matchProductsByVoice(query);
+        voiceMatches.value = matches;
+        applyVoiceSearch(query);
+
+        if (matches.length === 0) {
+            assistantStatus.value = `No encontré productos para «${query}».`;
+            assistantSpeak('No encontré ese producto.');
+            return;
+        }
+
+        if (matches.length === 1) {
+            const product = matches[0];
+            addToCart(product);
+            assistantStatus.value = `Agregado: ${product.description}.`;
+            assistantSpeak('Producto agregado al carrito.');
+            return;
+        }
+
+        assistantStatus.value = `Hay ${matches.length} resultados para «${query}». Elige cuál agregar en la lista.`;
+        assistantSpeak('Hay varios resultados. Elige cuál agregar.');
+        return;
+    }
+
+    const searchMatch = normalized.match(/^(buscar|busca|buscame|encontrar|encuentra)\s+(.+)$/);
+    const query = (searchMatch ? searchMatch[2] : normalized).trim();
+
+    if (!query) return;
+
+    const matches = matchProductsByVoice(query);
+    voiceMatches.value = matches;
+    applyVoiceSearch(query);
+
+    if (matches.length === 0) {
+        assistantStatus.value = `Sin resultados para «${query}».`;
+    } else if (matches.length === 1) {
+        assistantStatus.value = `Resultado único: ${matches[0].description} (${matches[0].interne}). Di «agregar» para añadirlo.`;
+    } else {
+        assistantStatus.value = `${matches.length} resultados para «${query}». Di «agregar» o pulsa un producto.`;
+    }
+};
+
+const startRecognition = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    recognition = new SpeechRecognition();
+    recognition.lang = 'es-PE';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+        assistantListening.value = true;
+    };
+
+    recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) {
+                transcript += event.results[i][0].transcript;
+            }
+        }
+        if (transcript.trim()) {
+            handleVoicePhrase(transcript);
+        }
+    };
+
+    recognition.onerror = (event) => {
+        const code = event?.error || '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+            disableAssistant();
+            triggerAssistantAlert(
+                'Micrófono no disponible',
+                'No se concedió permiso para usar el micrófono. Activa el permiso en el navegador e intenta de nuevo.',
+                'warning'
+            );
+            return;
+        }
+        if (code === 'no-speech' || code === 'aborted') {
+            return;
+        }
+        assistantStatus.value = 'El asistente tuvo un problema al escuchar. Se reintentará.';
+    };
+
+    recognition.onend = () => {
+        assistantListening.value = false;
+        if (!assistantWanted) return;
+        // El navegador cierra la escucha continuamente: se reinicia mientras el asistente siga activo.
+        restartTimer = setTimeout(() => {
+            if (!assistantWanted) return;
+            try {
+                recognition?.start();
+            } catch {
+                /* ya está iniciada */
+            }
+        }, 350);
+    };
+
+    try {
+        recognition.start();
+    } catch {
+        assistantStatus.value = 'No se pudo iniciar el micrófono.';
+    }
+};
+
+const enableAssistant = async () => {
+    if (assistantEnabled.value) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        triggerAssistantAlert(
+            'Asistente no disponible',
+            'Este navegador no soporta el reconocimiento de voz. Usa Chrome o Edge actualizado.',
+            'warning'
+        );
+        return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+        triggerAssistantAlert(
+            'Micrófono no disponible',
+            'No se puede acceder al micrófono en este contexto. Verifica que la página use HTTPS o localhost.',
+            'warning'
+        );
+        return;
+    }
+
+    try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+        const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
+        triggerAssistantAlert(
+            'Micrófono no disponible',
+            denied
+                ? 'Debes permitir el micrófono en el navegador para usar el asistente de voz.'
+                : 'No se encontró un micrófono disponible para el asistente de voz.',
+            'warning'
+        );
+        return;
+    }
+
+    assistantWanted = true;
+    assistantEnabled.value = true;
+    assistantTranscript.value = '';
+    lastVoiceQuery.value = '';
+    voiceMatches.value = [];
+    assistantStatus.value = 'Escuchando… Di el nombre o código del producto.';
+    startRecognition();
+};
+
+function disableAssistant() {
+    assistantWanted = false;
+    stopVoiceRecognition();
+    releaseMicrophone();
+    assistantEnabled.value = false;
+    assistantListening.value = false;
+    assistantStatus.value = '';
+    assistantTranscript.value = '';
+    voiceMatches.value = [];
+    lastVoiceQuery.value = '';
+    voiceSearch.value = null;
+    requestAnimationFrame(() => {
+        voiceSearch.value = '';
+    });
+}
+
+const toggleAssistant = () => {
+    if (assistantEnabled.value) {
+        disableAssistant();
+    } else {
+        enableAssistant();
+    }
+    closeMobileMenu();
+};
+
+onBeforeUnmount(() => {
+    assistantWanted = false;
+    stopVoiceRecognition();
+    releaseMicrophone();
+});
 </script>
 
 <template>
@@ -557,6 +842,17 @@ const closeMobileMenu = () => {
                         <span class="truncate">{{ clientLabel }}</span>
                     </button>
 
+                    <button @click="toggleAssistant()"
+                        type="button"
+                        :class="assistantEnabled
+                            ? 'bg-red-600 text-white hover:bg-red-700'
+                            : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'"
+                        class="px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1 shrink-0"
+                        :title="assistantEnabled ? 'Desactivar asistente de voz' : 'Activar asistente de voz'">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path fill="currentColor" d="M192 0C139 0 96 43 96 96l0 96c0 53 43 96 96 96s96-43 96-96l0-96c0-53-43-96-96-96zM64 216c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 40c0 89.1 66.2 162.7 152 174.4l0 33.6-48 0c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-48 0 0-33.6c85.8-11.7 152-85.3 152-174.4l0-40c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 40c0 70.7-57.3 128-128 128s-128-57.3-128-128l0-40z"/></svg>
+                        <span class="hidden sm:inline">{{ assistantEnabled ? 'Asistente activo' : 'Asistente' }}</span>
+                    </button>
+
                     <button @click="toggleMaximize(); closeMobileMenu()"
                         class="px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1 shrink-0"
                         :class="isMaximized ? 'bg-orange-500 text-white' : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-gray-300'">
@@ -576,10 +872,42 @@ const closeMobileMenu = () => {
                 </div>
             </div>
 
+            <!-- Panel del asistente de voz -->
+            <div v-if="assistantEnabled" class="mb-4 bg-white dark:bg-zinc-800 p-3 rounded-xl shadow border-l-4 border-red-500">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full" :class="assistantListening ? 'bg-red-500 animate-pulse' : 'bg-gray-400'"></span>
+                            {{ assistantListening ? 'Escuchando…' : 'Micrófono inactivo' }}
+                        </span>
+                        <span class="text-xs font-normal text-gray-500 dark:text-gray-400">
+                            Di el nombre o código del producto. Di «agregar» si hay un solo resultado.
+                        </span>
+                    </div>
+                    <button type="button" @click="toggleAssistant()" class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium hover:bg-red-700 transition">
+                        Desactivar asistente
+                    </button>
+                </div>
+                <div v-if="assistantTranscript" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    Escuchado: «{{ assistantTranscript }}»
+                </div>
+                <div v-if="assistantStatus" class="mt-1 text-sm text-primary">
+                    {{ assistantStatus }}
+                </div>
+                <div v-if="voiceMatches.length > 1" class="mt-2 flex flex-wrap gap-2">
+                    <button v-for="product in voiceMatches" :key="product.id" type="button"
+                        @click="addToCart(product)"
+                        class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-700 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-zinc-600 transition">
+                        {{ product.description }} · {{ product.interne }}
+                    </button>
+                </div>
+            </div>
+
             <!-- Vista según modo -->
             <QuickSaleTouch
                 v-if="viewMode === 'touch'"
                 :products="products"
+                :search-query="voiceSearch"
                 :cart="cart"
                 :total="total"
                 :saving="saving"
@@ -595,6 +923,7 @@ const closeMobileMenu = () => {
             <QuickSaleWeb
                 v-else
                 :products="products"
+                :search-query="voiceSearch"
                 :cart="cart"
                 :total="total"
                 :saving="saving"

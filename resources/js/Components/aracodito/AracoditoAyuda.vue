@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { AYUDA_SISTEMA, buscarTemas, guiasDeModulo, guiasDePantalla, ubicacionActual } from './catalogo';
 
@@ -20,9 +20,30 @@ import { AYUDA_SISTEMA, buscarTemas, guiasDeModulo, guiasDePantalla, ubicacionAc
 const page = usePage();
 
 // Cuando el botón «volver arriba» del layout está visible, el botón de ayuda
-// sube para no taparlo.
+// sube para no taparlo. El prop sigue disponible, pero el componente también
+// escucha el scroll por su cuenta: así funciona aunque el layout deje de
+// pasarlo o la página use un contenedor con scroll propio.
 const props = defineProps({
     elevado: { type: Boolean, default: false },
+});
+
+const desplazado = ref(false);
+const elevadoReal = computed(() => props.elevado || desplazado.value);
+
+const revisarScroll = () => {
+    desplazado.value = window.scrollY > 50
+        || document.body.scrollTop > 50
+        || document.documentElement.scrollTop > 50;
+};
+
+onMounted(() => {
+    revisarScroll();
+    // En captura: también cuenta el scroll de listas y paneles internos.
+    window.addEventListener('scroll', revisarScroll, { passive: true, capture: true });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', revisarScroll, { capture: true });
 });
 
 // Sprite del personaje de Aracodito (mismo dibujo que el widget). El widget
@@ -258,7 +279,7 @@ watch(ruta, () => {
         <!-- Botón flotante: Aracodito pequeño que espera tu pregunta -->
         <button
             type="button"
-            :class="props.elevado ? 'bottom-24' : 'bottom-6'"
+            :class="elevadoReal ? 'bottom-24' : 'bottom-6'"
             class="aracodito-ayuda__boton fixed right-6 z-[9997] h-16 w-16 p-0 focus:outline-none"
             aria-label="Abrir la ayuda de Aracodito"
             :aria-expanded="abierto"
@@ -269,7 +290,8 @@ watch(ruta, () => {
         <!-- Panel de ayuda -->
         <div
             v-if="abierto"
-            class="panel fixed bottom-24 left-3 right-3 z-[10000] flex flex-col overflow-hidden p-4 shadow-2xl sm:left-auto sm:right-4 sm:w-[400px]"
+            :class="elevadoReal ? 'bottom-44' : 'bottom-24'"
+            class="panel fixed left-3 right-3 z-[10000] flex flex-col overflow-hidden p-4 shadow-2xl sm:left-auto sm:right-4 sm:w-[400px]"
             role="dialog"
             aria-label="Ayuda de Aracodito"
         >

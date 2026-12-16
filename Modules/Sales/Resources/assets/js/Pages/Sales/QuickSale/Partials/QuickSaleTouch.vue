@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import QuickSaleCheckoutPanel from './QuickSaleCheckoutPanel.vue';
 
 const props = defineProps({
@@ -10,12 +10,20 @@ const props = defineProps({
     paymentMethods: { type: Array, default: () => [] },
     currencySymbol: { type: String, default: 'S/' },
     exchangeRate: { type: Number, default: null },
+    searchQuery: { type: String, default: null },
 });
 
 const emit = defineEmits(['add-to-cart', 'update-qty', 'update-discount', 'remove-item', 'checkout']);
 
 const search = ref('');
 const showCart = ref(false);
+
+// El asistente de voz escribe aquí el texto de búsqueda.
+watch(() => props.searchQuery, (value) => {
+    if (value !== null && value !== undefined) {
+        search.value = value;
+    }
+});
 const cashPanelOpen = ref(false);
 
 const filteredProducts = () => {
