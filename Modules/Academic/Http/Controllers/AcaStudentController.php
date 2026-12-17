@@ -1164,7 +1164,7 @@ class AcaStudentController extends Controller
 
     public function invoice($id, $installments = 'not')
     {
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
 
         $services = Product::where('is_product', false)->get();

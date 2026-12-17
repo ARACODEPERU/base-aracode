@@ -376,7 +376,7 @@ class OnliSaleController extends Controller
 
         $countries = Country::orderBy('description')->get();
 
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
 
         $igv = Parameter::where('parameter_code', 'P000001')->value('value_default');

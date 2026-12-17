@@ -140,6 +140,20 @@ watch(showOtherPayments, (open) => {
     }
 });
 
+// Si cambia la moneda del comprobante cambia la lista de medios de pago:
+// se quitan las selecciones que ya no corresponden a esa moneda.
+watch(() => props.paymentMethods, (list) => {
+    const validIds = new Set((list || []).map((pm) => pm.id));
+    otherPayments.value.forEach((line) => {
+        if (line.payment_method_id && !validIds.has(line.payment_method_id)) {
+            line.payment_method_id = null;
+        }
+    });
+    if (!otherPayments.value[0]?.payment_method_id && list?.[0]) {
+        otherPayments.value[0].payment_method_id = list[0].id;
+    }
+});
+
 watch(() => props.total, (t) => {
     if (!useSplitPayment.value && otherPayments.value[0]) {
         otherPayments.value[0].amount = t;

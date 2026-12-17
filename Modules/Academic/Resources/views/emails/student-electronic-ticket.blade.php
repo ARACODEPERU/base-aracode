@@ -205,7 +205,7 @@ Detalle de tu compra
                     </td>
                     <td style="padding: 12px 15px; border: 1px solid #e5e7eb; text-align: right;">
                         <p style="color: #4f46e5; font-size: 16px; font-weight: 700; margin: 0;">
-                            S/. {{ $item->mto_total }}
+                            {{ strtoupper((string) ($sale->invoice_type_currency ?? 'PEN')) === 'USD' ? 'US$' : 'S/' }} {{ $item->mto_total }}
                         </p>
                     </td>
                 </tr>
@@ -219,7 +219,7 @@ Detalle de tu compra
                         TOTAL:
                     </td>
                     <td style="padding: 15px; text-align: right; color: white; font-weight: bold; font-size: 18px;">
-                        S/. {{ $sale->overall_total }}
+                        {{ strtoupper((string) ($sale->invoice_type_currency ?? 'PEN')) === 'USD' ? 'US$' : 'S/' }} {{ $sale->overall_total }}
                     </td>
                 </tr>
             </tfoot>

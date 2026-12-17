@@ -318,7 +318,7 @@ const filteredDocuments = computed(() => {
     }
 
     return documents.value.filter((doc) =>
-        `${doc.tipo} ${doc.serie} ${doc.numero} ${doc.titulo} ${doc.cliente} ${doc.fecha}`.toLowerCase().includes(term),
+        `${doc.tipo} ${doc.serie} ${doc.numero} ${doc.titulo} ${doc.cliente} ${doc.fecha} ${doc.moneda || ''}`.toLowerCase().includes(term),
     );
 });
 
@@ -1201,12 +1201,13 @@ watch(activeTab, (tab) => {
                                         <th class="hidden p-2 md:table-cell">Cliente</th>
                                         <th class="hidden whitespace-nowrap p-2 sm:table-cell">Fecha de emisión</th>
                                         <th class="hidden p-2 text-right md:table-cell">Total</th>
+                                        <th class="hidden whitespace-nowrap p-2 md:table-cell">Moneda</th>
                                         <th class="p-2">Adjuntos</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-if="!filteredDocuments.length">
-                                        <td colspan="6" class="p-4 text-center text-slate-500">
+                                        <td colspan="7" class="p-4 text-center text-slate-500">
                                             {{ documents.length ? 'No hay comprobantes con esa búsqueda.' : 'Aún no hay facturas ni boletas con archivos disponibles.' }}
                                         </td>
                                     </tr>
@@ -1231,12 +1232,16 @@ watch(activeTab, (tab) => {
                                             <p class="font-medium">{{ doc.tipo }} {{ doc.serie }}-{{ doc.numero }}</p>
                                             <p class="break-all text-xs text-slate-500">{{ doc.titulo }}</p>
                                             <p class="mt-1 text-xs text-slate-500 md:hidden">
-                                                {{ doc.cliente || 'Sin cliente' }} · S/ {{ doc.total }}<span v-if="doc.fecha"> · {{ doc.fecha }}</span>
+                                                {{ doc.cliente || 'Sin cliente' }} · {{ doc.moneda_simbolo || 'S/' }} {{ doc.total }}<span v-if="doc.fecha"> · {{ doc.fecha }}</span>
                                             </p>
                                         </td>
                                         <td class="hidden p-2 align-top text-xs md:table-cell">{{ doc.cliente || 'Sin cliente' }}</td>
                                         <td class="hidden whitespace-nowrap p-2 align-top text-xs text-slate-500 sm:table-cell">{{ doc.fecha || '—' }}</td>
-                                        <td class="hidden whitespace-nowrap p-2 align-top text-right font-medium md:table-cell">S/ {{ doc.total }}</td>
+                                        <td class="hidden whitespace-nowrap p-2 align-top text-right font-medium md:table-cell">{{ doc.moneda_simbolo || 'S/' }} {{ doc.total }}</td>
+                                        <td class="hidden whitespace-nowrap p-2 align-top md:table-cell">
+                                            <span v-if="doc.moneda === 'USD'" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">$ USD</span>
+                                            <span v-else class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">S/ PEN</span>
+                                        </td>
                                         <td class="p-2 align-top">
                                             <span class="inline-flex flex-wrap gap-1">
                                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" :class="doc.has_pdf ? 'bg-success/15 text-success' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'">PDF</span>

@@ -130,7 +130,7 @@ class CommercialContractPaymentController extends Controller
             ->get();
 
         return Inertia::render('Commercial::Contracts/PaymentDocumentCreate', [
-            'payments' => PaymentMethod::all(),
+            'payments' => app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales(),
             'client' => $client,
             'documentTypes' => DB::table('identity_document_type')->get(),
             'saleDocumentTypes' => DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get(),

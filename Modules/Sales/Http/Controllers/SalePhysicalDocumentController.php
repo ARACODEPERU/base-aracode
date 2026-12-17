@@ -71,7 +71,7 @@ class SalePhysicalDocumentController extends Controller
      */
     public function create()
     {
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $company = Company::first();
 
 

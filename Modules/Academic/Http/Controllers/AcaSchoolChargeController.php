@@ -215,7 +215,9 @@ class AcaSchoolChargeController extends Controller
                 ['value' => '03', 'label' => 'Boleta'],
                 ['value' => '01', 'label' => 'Factura'],
             ],
-            'salePaymentMethods' => PaymentMethod::orderBy('id')->get(['id', 'description']),
+            'salePaymentMethods' => app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales()
+                ->map(fn (PaymentMethod $method) => ['id' => $method->id, 'description' => $method->description])
+                ->values(),
             'taxes' => [
                 'igv' => (float) Parameter::where('parameter_code', 'P000001')->value('value_default'),
                 'icbper' => (float) Parameter::where('parameter_code', 'P000004')->value('value_default'),

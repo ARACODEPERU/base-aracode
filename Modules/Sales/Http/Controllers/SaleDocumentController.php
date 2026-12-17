@@ -154,7 +154,9 @@ class SaleDocumentController extends Controller
      */
     public function create()
     {
-        $payments = $this->paymentMethodsForDocument();
+        // El formulario permite cambiar entre soles y dólares: se envía el
+        // catálogo con su moneda y la pantalla filtra según la elegida.
+        $payments = $this->paymentMethodsForDocument(null);
         $company = Company::first();
 
         $healthBillingDraft = session()->pull('health_billing_draft');
@@ -934,42 +936,45 @@ class SaleDocumentController extends Controller
     }
 
     /**
-     * Medios de pago que se ofrecen en factura/boleta: MercadoPago, efectivo,
-     * billeteras digitales existentes y cuentas bancarias existentes.
-     * Cualquier otro medio (p. ej. Tarjeta, Transferencia genérica) se oculta.
+     * Medios de pago que se ofrecen en factura/boleta. Con Tesorería activa
+     * solo se muestran los métodos vinculados a cuentas activas de Tesorería;
+     * si está desactivada se mantiene el filtro anterior (MercadoPago,
+     * efectivo, billeteras y cuentas bancarias existentes).
      * Los datos históricos no se borran; solo se filtra el selector.
      */
-    private function paymentMethodsForDocument()
+    private function paymentMethodsForDocument(?string $currency = 'PEN')
     {
-        // Nombres de billeteras registradas (Yape, Plin, MercadoPago...) en minúsculas
-        $nombresBilleteras = \App\Models\CompanyBilletera::query()
-            ->with('billetera')
-            ->get()
-            ->flatMap(fn ($cb) => [
-                mb_strtolower(trim((string) $cb->billetera?->short_name)),
-                mb_strtolower(trim((string) $cb->billetera?->full_name)),
-            ])
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        return app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales(function () {
+            // Nombres de billeteras registradas (Yape, Plin, MercadoPago...) en minúsculas
+            $nombresBilleteras = \App\Models\CompanyBilletera::query()
+                ->with('billetera')
+                ->get()
+                ->flatMap(fn ($cb) => [
+                    mb_strtolower(trim((string) $cb->billetera?->short_name)),
+                    mb_strtolower(trim((string) $cb->billetera?->full_name)),
+                ])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
 
-        return PaymentMethod::all()->filter(function (PaymentMethod $method) use ($nombresBilleteras) {
-            $descripcion = mb_strtolower(trim((string) $method->description));
+            return PaymentMethod::all()->filter(function (PaymentMethod $method) use ($nombresBilleteras) {
+                $descripcion = mb_strtolower(trim((string) $method->description));
 
-            // Efectivo y MercadoPago siempre se ofrecen
-            if ($descripcion === 'efectivo' || $descripcion === 'mercadopago') {
-                return true;
-            }
+                // Efectivo y MercadoPago siempre se ofrecen
+                if ($descripcion === 'efectivo' || $descripcion === 'mercadopago') {
+                    return true;
+                }
 
-            // Cuenta bancaria existente vinculada al método
-            if (filled($method->bank_account_id)) {
-                return true;
-            }
+                // Cuenta bancaria existente vinculada al método
+                if (filled($method->bank_account_id)) {
+                    return true;
+                }
 
-            // Billetera digital existente (coincidencia por nombre)
-            return in_array($descripcion, $nombresBilleteras, true);
-        })->values();
+                // Billetera digital existente (coincidencia por nombre)
+                return in_array($descripcion, $nombresBilleteras, true);
+            })->values();
+        }, $currency);
     }
 
     public function createFromFicket($id)

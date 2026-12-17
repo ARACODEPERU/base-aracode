@@ -641,6 +641,8 @@ class EmailsController extends Controller
         $numeros = $documents->map(fn (SaleDocument $document) => $this->invoiceNumber($document))->filter()->unique()->values();
         $fechas = $documents->map(fn (SaleDocument $document) => $this->formatDate($document->invoice_broadcast_date ?: $document->created_at))->filter()->unique()->values();
         $total = $documents->sum(fn (SaleDocument $document) => (float) ($document->overall_total ?? $document->invoice_mto_imp_sale ?? 0));
+        $items = [];
+        $totalTexto = '';
 
         if ($multiple) {
             $titulo = $documents->count() . ' comprobantes electrónicos';
@@ -648,32 +650,43 @@ class EmailsController extends Controller
             $serie = $series->implode(', ');
             $numero = $numeros->implode(', ');
             $fecha = $fechas->implode(', ');
-            $items = [];
+            // Total por moneda: no se suman importes en soles con importes en dólares.
+            $totalesPorMoneda = [];
 
             foreach ($documents as $document) {
                 $itemFecha = $this->formatDate($document->invoice_broadcast_date ?: $document->created_at);
                 $itemSerie = $this->invoiceSerie($document);
                 $itemNumero = $this->invoiceNumber($document);
+                $itemMoneda = strtoupper((string) ($document->invoice_type_currency ?: 'PEN'));
+                $itemImporte = (float) ($document->overall_total ?? $document->invoice_mto_imp_sale ?? 0);
+                $totalesPorMoneda[$itemMoneda] = ($totalesPorMoneda[$itemMoneda] ?? 0) + $itemImporte;
 
                 $items[] = [
                     'titulo' => trim($this->invoiceTypeLabel($document) . ' ' . trim($itemSerie . '-' . $itemNumero) . ($itemFecha !== '' ? ' · ' . $itemFecha : '')),
-                    'monto' => number_format((float) ($document->overall_total ?? $document->invoice_mto_imp_sale ?? 0), 2),
+                    'monto' => $this->currencySymbol($itemMoneda) . ' ' . number_format($itemImporte, 2),
                 ];
             }
+
+            $totalTexto = collect($totalesPorMoneda)
+                ->map(fn (float $importe, string $moneda) => $this->currencySymbol($moneda) . ' ' . number_format($importe, 2))
+                ->implode(' + ');
         } else {
             $tipo = (string) $tipos->first();
             $serie = (string) $series->first();
             $numero = (string) $numeros->first();
             $fecha = (string) $fechas->first();
             $titulo = trim($first->invoice_document_name ?: ($tipo . ' electrónica ' . trim($serie . '-' . $numero)));
-            $items = [];
+            $moneda = strtoupper((string) ($first->invoice_type_currency ?: 'PEN'));
+            $simbolo = $this->currencySymbol($moneda);
 
             foreach ($first->items as $item) {
                 $items[] = [
                     'titulo' => (string) ($item->decription_product ?? $item->description ?? ''),
-                    'monto' => (string) ($item->mto_total ?? ''),
+                    'monto' => $simbolo . ' ' . number_format((float) ($item->mto_total ?? 0), 2),
                 ];
             }
+
+            $totalTexto = $simbolo . ' ' . number_format((float) $total, 2);
         }
 
         $variables = [
@@ -685,7 +698,7 @@ class EmailsController extends Controller
                 'serie' => $serie,
                 'numero' => $numero,
                 'fecha' => $fecha,
-                'total' => number_format((float) $total, 2),
+                'total' => $totalTexto,
                 'cursos' => $items,
             ],
             'enlaces' => ['plataforma' => url('/login')],
@@ -880,6 +893,7 @@ class EmailsController extends Controller
                 $tipo = $this->invoiceTypeLabel($document);
                 $serie = $this->invoiceSerie($document);
                 $numero = $this->invoiceNumber($document);
+                $moneda = strtoupper((string) ($document->invoice_type_currency ?: 'PEN'));
                 $available = $this->invoiceAttachmentPaths($document);
 
                 return [
@@ -891,6 +905,8 @@ class EmailsController extends Controller
                     'cliente' => (string) ($document->client_rzn_social ?: ''),
                     'cliente_email' => (string) ($document->client_email ?: ''),
                     'total' => number_format((float) ($document->overall_total ?? $document->invoice_mto_imp_sale ?? 0), 2),
+                    'moneda' => $moneda,
+                    'moneda_simbolo' => $this->currencySymbol($moneda),
                     'fecha' => $this->formatDate($document->invoice_broadcast_date ?: $document->created_at),
                     'has_pdf' => isset($available['pdf']),
                     'has_xml' => isset($available['xml']),
@@ -900,6 +916,14 @@ class EmailsController extends Controller
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * Símbolo de la moneda del comprobante para mostrar montos en la lista y los correos.
+     */
+    private function currencySymbol(?string $currency): string
+    {
+        return strtoupper((string) $currency) === 'USD' ? 'US$' : 'S/';
     }
 
     private function formatDate(mixed $value): string
