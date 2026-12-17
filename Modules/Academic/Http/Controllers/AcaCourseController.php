@@ -23,6 +23,7 @@ use Modules\Academic\Entities\AcaStudentAttendance;
 use Modules\Academic\Entities\AcaStudentParticipation;
 use Modules\Academic\Entities\AcaTeacher;
 use Modules\Academic\Entities\AcaTeacherCourse;
+use Modules\Academic\Support\CourseSchedule;
 use Modules\Security\Entities\SecurityBaseText;
 use Modules\Security\Entities\SecurityBaseTextCourse;
 
@@ -377,6 +378,9 @@ class AcaCourseController extends Controller
         }
 
         $course->save();
+
+        // Al guardar el curso, su landing existente queda con las mismas fechas.
+        CourseSchedule::syncLandingFromCourse($course);
 
         // Visibilidad de los textos base en este curso: solo se guardan las
         // claves que Textos base permite configurar.

@@ -10,6 +10,7 @@ use Modules\Academic\Entities\AcaBrochure;
 use Modules\Academic\Entities\AcaCourse;
 use Modules\Academic\Entities\AcaCourseLanding;
 use Modules\Academic\Entities\AcaTeacher;
+use Modules\Academic\Support\CourseSchedule;
 use Modules\Onlineshop\Entities\OnliItem;
 
 /**
@@ -212,6 +213,11 @@ class CourseLandingService
         }
 
         $landing->update($cambios);
+
+        // Las fechas del banner también se reflejan en el curso.
+        if (array_key_exists('banner_start_date', $datos) || array_key_exists('banner_end_date', $datos)) {
+            CourseSchedule::syncCourseFromLanding($landing->fresh());
+        }
 
         return $landing->fresh();
     }
