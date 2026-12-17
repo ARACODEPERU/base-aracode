@@ -85,7 +85,7 @@
 
     const generateShieldWithAI = () => {
         if (!form.name) {
-            Swal2.fire('Por favor, escribe el nombre del equipo primero.');
+            Swal2.fire(Swal2.fire({ title: 'Por favor, escribe el nombre del equipo primero.', padding: '2em', customClass: 'sweet-alerts' }));
             return;
         }
 
@@ -99,14 +99,14 @@
         }).then((result) => {
             const { raw, previewSrc } = extractAiImagePayload(result.data);
             if (!raw || !previewSrc) {
-                Swal2.fire('La IA no devolvió una imagen válida.');
+                Swal2.fire(Swal2.fire({ title: 'La IA no devolvió una imagen válida.', padding: '2em', customClass: 'sweet-alerts' }));
                 return;
             }
             aiGeneratedImage.value = raw;
             aiGeneratedMime.value = result.data.mimeType ?? 'image/png';
             displayModalAI.value = true;
         }).catch((error) => {
-            Swal2.fire(aiErrorMessage(error));
+            Swal2.fire(Swal2.fire({ title: aiErrorMessage(error), padding: '2em', customClass: 'sweet-alerts' }));
         }).finally(() => {
             aiProcessing.value = false;
         });

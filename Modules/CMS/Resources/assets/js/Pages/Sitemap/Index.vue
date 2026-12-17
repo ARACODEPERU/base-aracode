@@ -48,7 +48,7 @@ const parseXml = (xml) => {
 };
 
 const generateSitemap = () => {
-    Swal2.fire({
+    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Generar Sitemap?',
         text: exists.value ? 'Se actualizará el archivo sitemap.xml con las rutas actuales del proyecto.' : 'Se creará el archivo sitemap.xml con las rutas del proyecto.',
         icon: 'question',
@@ -72,7 +72,7 @@ const generateSitemap = () => {
             });
         },
         allowOutsideClick: () => !Swal2.isLoading(),
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed && result.value?.data?.success) {
             content.value = result.value.data.content;
             exists.value = true;
@@ -80,17 +80,17 @@ const generateSitemap = () => {
             parseXml(content.value);
 
             if (result.value.data.warning) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Sitemap generado con advertencia',
                     html: `<p>${result.value.data.message}</p><p class="text-sm text-left mt-3">${result.value.data.warning}</p>`,
                     icon: 'warning',
-                });
+                }));
             } else {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: '¡Sitemap Generado!',
                     text: result.value.data.message,
                     icon: 'success',
-                });
+                }));
             }
         }
     });

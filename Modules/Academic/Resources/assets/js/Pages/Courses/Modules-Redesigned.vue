@@ -212,11 +212,11 @@
     const openModalModuleExam = (module = null) => {
 
         if (!module) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Advertencia',
                 text: 'Debes seleccionar un módulo primero'
-            });
+            }));
             return;
         }
 
@@ -256,11 +256,11 @@
     const openModalModuleMockExam = (module = null) => {
 
         if (!module) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Advertencia',
                 text: 'Debes seleccionar un módulo primero'
-            });
+            }));
             return;
         }
 
@@ -468,11 +468,11 @@
     const openModalTheme = (data = null) => {
 
         if (!selectedModule.value) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Advertencia',
                 text: 'Debes seleccionar un módulo primero'
-            });
+            }));
             return;
         }
 
@@ -959,7 +959,7 @@
             if (formAnswer.correct && (formAnswer.type_answers === 'Alternativas' || formAnswer.type_answers === 'Varias respuestas')) {
                 if (formAnswer.type_answers === 'Alternativas') {
                     if (Number(formAnswer.score) > Number(formAnswer.question_score)) {
-                        Swal2.fire({ title: 'Error', text: `El puntaje de la respuesta (${formAnswer.score}) no puede superar los ${formAnswer.question_score} pts de la pregunta`, icon: 'error', padding: '2em' });
+                        Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: `El puntaje de la respuesta (${formAnswer.score}) no puede superar los ${formAnswer.question_score} pts de la pregunta`, icon: 'error', padding: '2em' }));
                         return;
                     }
                 } else {
@@ -968,7 +968,7 @@
                         .reduce((sum, a) => sum + Number(a.score || 0), 0);
                     const totalCorrectScore = existingCorrectSum + Number(formAnswer.score);
                     if (totalCorrectScore > Number(formAnswer.question_score)) {
-                        Swal2.fire({ title: 'Error', text: `La suma de puntajes de respuestas correctas (${totalCorrectScore}) excede los ${formAnswer.question_score} pts de la pregunta`, icon: 'error', padding: '2em' });
+                        Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: `La suma de puntajes de respuestas correctas (${totalCorrectScore}) excede los ${formAnswer.question_score} pts de la pregunta`, icon: 'error', padding: '2em' }));
                         return;
                     }
                 }

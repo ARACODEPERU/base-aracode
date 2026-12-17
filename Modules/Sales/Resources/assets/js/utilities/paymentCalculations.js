@@ -7,31 +7,31 @@ export const calcularMontosPorCuota = (montoTotal, numeroCuotas, fechaEmision, e
     daysInterval = parseInt(daysInterval);
 
     if (isNaN(montoTotal) || isNaN(numeroCuotas) || numeroCuotas <= 0) {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'error',
             title: 'Error de Cálculo',
             text: 'El monto total o el número de cuotas no son válidos. Por favor, revisa los datos.',
             confirmButtonText: 'Entendido'
-        });
+        }));
         return [];
 
     }
     if (!fechaEmision || isNaN(new Date(fechaEmision))) {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'error',
             title: 'Error de Fecha',
             text: 'La fecha de emisión del documento no es válida. Por favor, corrígela.',
             confirmButtonText: 'Entendido'
-        });
+        }));
         return [];
     }
     if (!endOfMonth && (isNaN(daysInterval) || daysInterval <= 0 || daysInterval > 31)) {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'error',
             title: 'Error de Intervalo de Días',
             text: 'El número de días para el intervalo de cuotas no es válido (debe ser entre 1 y 31).',
             confirmButtonText: 'Entendido'
-        });
+        }));
         return [];
     }
 

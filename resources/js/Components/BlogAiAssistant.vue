@@ -42,7 +42,7 @@ const correctSpelling = async () => {
     menuOpen.value = false;
 
     if (!props.contentText || props.contentText.trim() === '') {
-        Swal.fire('Sin contenido', 'No hay contenido en el editor para corregir.', 'info');
+        Swal.fire(Swal.fire({ title: 'Sin contenido', html: 'No hay contenido en el editor para corregir.', icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
         return;
     }
 
@@ -56,7 +56,7 @@ const correctSpelling = async () => {
         loading.value = false;
 
         if (!data.success) {
-            Swal.fire('Error', data.message || 'No se pudo corregir.', 'error');
+            Swal.fire(Swal.fire({ title: 'Error', html: data.message || 'No se pudo corregir.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
             return;
         }
 
@@ -85,14 +85,14 @@ const correctSpelling = async () => {
 
         if (result.isConfirmed) {
             emit('update:contentText', data.corrected);
-            Swal.fire('¡Reemplazado!', 'El contenido ha sido actualizado con las correcciones.', 'success');
+            Swal.fire(Swal.fire({ title: '¡Reemplazado!', html: 'El contenido ha sido actualizado con las correcciones.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
         } else if (result.dismiss === Swal.DismissReason.cancel) {
             await navigator.clipboard.writeText(data.corrected);
-            Swal.fire('Copiado', 'El texto corregido ha sido copiado al portapapeles.', 'info');
+            Swal.fire(Swal.fire({ title: 'Copiado', html: 'El texto corregido ha sido copiado al portapapeles.', icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
         }
     } catch (e) {
         loading.value = false;
-        Swal.fire('Error', e.response?.data?.message || 'Error al conectar con la IA.', 'error');
+        Swal.fire(Swal.fire({ title: 'Error', html: e.response?.data?.message || 'Error al conectar con la IA.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
     }
 };
 
@@ -100,7 +100,7 @@ const correctSpelling = async () => {
 const generateArticle = async () => {
     menuOpen.value = false;
 
-    const { value: formValues } = await Swal.fire({
+    const { value: formValues } = await Swal.fire(Swal.fire({ padding: '2em', 
         title: '📝 Generar artículo con IA',
         html: `
             <div style="text-align:left;">
@@ -128,7 +128,7 @@ const generateArticle = async () => {
             }
             return { topic, description };
         },
-    });
+    }));
 
     if (!formValues) return;
 
@@ -143,7 +143,7 @@ const generateArticle = async () => {
         loading.value = false;
 
         if (!data.success) {
-            Swal.fire('Error', data.message || 'No se pudo generar el artículo.', 'error');
+            Swal.fire(Swal.fire({ title: 'Error', html: data.message || 'No se pudo generar el artículo.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
             return;
         }
 
@@ -181,15 +181,15 @@ const generateArticle = async () => {
             emit('update:contentText', data.content);
             if (data.title) emit('update:title', data.title);
             if (data.description) emit('update:description', data.description);
-            Swal.fire('¡Insertado!', 'El artículo ha sido insertado en el editor. Recuerda revisarlo y ajustarlo antes de publicar.', 'success');
+            Swal.fire(Swal.fire({ title: '¡Insertado!', html: 'El artículo ha sido insertado en el editor. Recuerda revisarlo y ajustarlo antes de publicar.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
         } else if (result.isDenied) {
             const textToCopy = `Título: ${data.title}\n\nDescripción: ${data.description}\n\n${data.content.replace(/<[^>]+>/g, '\n')}`;
             await navigator.clipboard.writeText(textToCopy);
-            Swal.fire('Copiado', 'El contenido ha sido copiado al portapapeles.', 'info');
+            Swal.fire(Swal.fire({ title: 'Copiado', html: 'El contenido ha sido copiado al portapapeles.', icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
         }
     } catch (e) {
         loading.value = false;
-        Swal.fire('Error', e.response?.data?.message || 'Error al conectar con la IA.', 'error');
+        Swal.fire(Swal.fire({ title: 'Error', html: e.response?.data?.message || 'Error al conectar con la IA.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
     }
 };
 
@@ -198,7 +198,7 @@ const verifyContent = async () => {
     menuOpen.value = false;
 
     if (!props.contentText || props.contentText.trim() === '') {
-        Swal.fire('Sin contenido', 'No hay contenido en el editor para verificar.', 'info');
+        Swal.fire(Swal.fire({ title: 'Sin contenido', html: 'No hay contenido en el editor para verificar.', icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
         return;
     }
 
@@ -212,7 +212,7 @@ const verifyContent = async () => {
         loading.value = false;
 
         if (!data.success) {
-            Swal.fire('Error', data.message || 'No se pudo verificar.', 'error');
+            Swal.fire(Swal.fire({ title: 'Error', html: data.message || 'No se pudo verificar.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
             return;
         }
 
@@ -302,7 +302,7 @@ const verifyContent = async () => {
         });
     } catch (e) {
         loading.value = false;
-        Swal.fire('Error', e.response?.data?.message || 'Error al conectar con la IA.', 'error');
+        Swal.fire(Swal.fire({ title: 'Error', html: e.response?.data?.message || 'Error al conectar con la IA.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
     }
 };
 

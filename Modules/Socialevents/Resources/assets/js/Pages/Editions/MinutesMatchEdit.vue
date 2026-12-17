@@ -48,20 +48,20 @@
         form.post(route('even_ediciones_match_accordance_update', accordance.id), {
             preserveScroll: true,
             onSuccess: () => {
-                Swal.fire({
+                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Éxito',
                     text: 'Actualizado correctamente',
                     icon: 'success',
                     confirmButtonText: 'OK'
-                });
+                }));
             },
             onError: () => {
-                Swal.fire({
+                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Error',
                     text: 'Ocurrió un error al actualizar',
                     icon: 'error',
                     confirmButtonText: 'OK'
-                });
+                }));
             }
         });
     };

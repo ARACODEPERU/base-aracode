@@ -182,11 +182,11 @@ const updateInfoPerson = () => {
         preserveScroll: true,
         onSuccess: async () => {
             const { default: Swal2 } = await import('sweetalert2');
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se registró correctamente',
                 icon: 'success',
-            });
+            }));
         },
     });
 };

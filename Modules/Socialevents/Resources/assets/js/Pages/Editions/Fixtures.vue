@@ -86,7 +86,7 @@
                 return;
             }
 
-            const result = await Swal2.fire({
+            const result = await Swal2.fire(Swal2.fire({ padding: '2em', 
                 title: data.can_write ? 'Saldo insuficiente' : 'Acceso vencido',
                 text: data.reason || 'No se puede crear un partido con el acceso actual de la organización.',
                 icon: 'warning',
@@ -95,18 +95,18 @@
                 confirmButtonText: data.can_write ? 'Recargar saldo' : 'Ir a pagar',
                 cancelButtonText: 'Cerrar',
                 customClass: 'sweet-alerts',
-            });
+            }));
             if (result.isConfirmed) {
                 router.visit(route('even_organizations.topup.index'));
             }
         } catch (error) {
-            await Swal2.fire({
+            await Swal2.fire(Swal2.fire({ padding: '2em', 
                 title: 'No se pudo validar',
                 text: error.response?.data?.message || 'No se pudo verificar el saldo y el acceso de la organización. Inténtalo nuevamente.',
                 icon: 'error',
                 confirmButtonText: 'Entendido',
                 customClass: 'sweet-alerts',
-            });
+            }));
         } finally {
             checkingNewMatch.value = false;
         }

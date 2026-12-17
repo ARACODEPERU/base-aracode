@@ -133,19 +133,19 @@ const expiredGrant = computed(() => {
 });
 
 const flash = (icon, title, text) => {
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         icon,
         title,
         text,
         customClass: { popup: 'sweet-alerts', confirmButton: icon === 'error' ? 'btn btn-danger' : 'btn btn-success' },
         buttonsStyling: false,
-    });
+    }));
 };
 
 // Enlazar la agenda principal expone las citas de TODOS los doctores en esa
 // cuenta de Google: se pide confirmación clara antes de salir a Google.
 const confirmPrincipalConnect = async (url) => {
-    const result = await Swal.fire({
+    const result = await Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: 'Vas a enlazar la agenda principal',
         html: 'Esta cuenta de Google es la <strong>agenda principal del consultorio</strong>. Las citas de <strong>todos los doctores</strong> se verán en ese calendario.<br><br>Si solo quieres enlazar la agenda de un doctor, hazlo desde su propia agenda (Agendas › Conectar mi Google Calendar).',
@@ -154,7 +154,7 @@ const confirmPrincipalConnect = async (url) => {
         cancelButtonText: 'Cancelar',
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-outline-secondary' },
         buttonsStyling: false,
-    });
+    }));
 
     if (result.isConfirmed) {
         window.location.href = url;
@@ -396,7 +396,7 @@ const testConnection = () => {
 };
 
 const disconnect = () => {
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: '¿Desconectar la cuenta de Google?',
         text: 'Se revoca el permiso en tu cuenta de Google y se olvida la conexión. Las citas ya sincronizadas no se tocan.',
@@ -405,7 +405,7 @@ const disconnect = () => {
         cancelButtonText: 'Cancelar',
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-secondary' },
         buttonsStyling: false,
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
             post('heal_google_calendar_disconnect');
         }

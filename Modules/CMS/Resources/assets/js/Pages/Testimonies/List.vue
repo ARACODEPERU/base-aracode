@@ -78,32 +78,32 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
             .post(route('cms_testimonies_ia_correct'), { id: testimony.id, mode: mode })
             .then((response) => {
                 if (!response.data.success) {
-                    Swal2.fire({
+                    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                         icon: 'error',
                         title: 'No se pudo corregir',
                         text: response.data.message || 'Inténtalo nuevamente.',
                         confirmButtonText: 'Entendido',
-                    });
+                    }));
                     return;
                 }
 
                 openModify(testimony, response.data.corrected, response.data.mode);
 
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'success',
                     title: 'Texto corregido',
                     text: 'Revisa la corrección y guarda para aplicarla.',
                     timer: 2200,
                     showConfirmButton: false,
-                });
+                }));
             })
             .catch(() => {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'error',
                     title: 'No se pudo corregir',
                     text: 'Hubo un problema al conectar con la IA.',
                     confirmButtonText: 'Entendido',
-                });
+                }));
             })
             .finally(() => {
                 iaLoadingId.value = null;
@@ -149,7 +149,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     };
 
     const destroyTestimony = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -168,13 +168,13 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('cms_testimonies_list'), { replace: true, method: 'get' });
             }
         });
@@ -183,7 +183,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     const changeStatus = (testimony, action) => {
         const isApprove = action === 'approve';
 
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: isApprove ? '¿Aprobar este testimonio?' : '¿Rechazar este testimonio?',
             text: isApprove
                 ? 'Se mostrará en la página pública de testimonios.'
@@ -208,21 +208,21 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading(),
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'success',
                     title: isApprove ? 'Testimonio aprobado' : 'Testimonio rechazado',
                     timer: 1500,
                     showConfirmButton: false,
-                });
+                }));
                 router.reload({ only: ['testimonies', 'counters'] });
             }
         });
     };
 
     const showDetail = (testimony) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: testimony.author_name || 'Testimonio',
             html: `
                 <div class="text-left text-sm">
@@ -234,7 +234,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
             `,
             width: 600,
             confirmButtonText: 'Cerrar',
-        });
+        }));
     };
 </script>
 

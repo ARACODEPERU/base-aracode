@@ -62,7 +62,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     const deleteForm = useForm({});
 
     const destroyItem = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -81,13 +81,13 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('cms_section_items',props.section.id), { replace: true, method: 'get' });
             }
         });
@@ -119,11 +119,11 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
             onStart: visit => { startEvent.value = true },
             onFinish: visit => { startEvent.value = false },
             onSuccess: page => {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Items agregados correctamente',
                     icon: 'success',
-                });
+                }));
             },
         });
     }

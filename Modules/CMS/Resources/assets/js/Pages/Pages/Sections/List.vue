@@ -31,7 +31,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     const displaySections = ref(false);
 
     const destroySection = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -50,13 +50,13 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('cms_pages_section_list', props.page.id), { replace: true, method: 'get' });
             }
         });
@@ -151,11 +151,11 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
         });
 
         axios.post(route('cms_pages_section_items_save'), formData).then((res) => {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se registró correctamente',
                 icon: 'success',
-            });
+            }));
         });
     }
 
@@ -177,11 +177,11 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
         }
 
         axios.post(route('cms_pages_section_group_save'), data).then((res) => {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se registró correctamente',
                 icon: 'success',
-            }).then((result) => {
+            })).then((result) => {
                 if (result.isConfirmed) {
                     let xid = idSection.value;
                     let xde = descriptionSection.value;
@@ -195,7 +195,7 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     }
 
     const destroyGroup = (id) => {
-    Swal2.fire({
+    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Estas seguro?',
         text: "¡No podrás revertir esto!",
         icon: 'warning',
@@ -214,13 +214,13 @@ import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
             });
         },
         allowOutsideClick: () => !Swal2.isLoading()
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se Eliminó correctamente',
                 icon: 'success',
-            }).then((result) => {
+            })).then((result) => {
                 if (result.isConfirmed) {
                     let xid = idSection.value;
                     let xde = descriptionSection.value;
@@ -250,11 +250,11 @@ const saveChangesGroupItems = (key) => {
     });
 
     axios.post(route('cms_pages_section_items_save'), formData).then((res) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: 'Enhorabuena',
             text: 'Se registró correctamente',
             icon: 'success',
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
                 let xid = idSection.value;
                 let xde = descriptionSection.value;

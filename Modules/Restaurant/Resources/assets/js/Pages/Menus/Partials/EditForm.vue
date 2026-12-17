@@ -27,11 +27,11 @@ const updateMenu = () => {
         errorBag: 'updateMenu',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se Actualizó correctamente',
                 icon: 'success',
-            });
+            }));
         },
     });
 }

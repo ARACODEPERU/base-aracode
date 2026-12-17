@@ -502,11 +502,11 @@
 
         if(form.serie){
             if(form.client_dti != 6 && form.sale_documenttype_id == 1){
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Información Importante',
                     text: "El cliente debe tener ruc para emitir una factura",
                     icon: 'error',
-                });
+                }));
                 form.processing = false
                 return;
 

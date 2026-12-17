@@ -140,11 +140,11 @@
         }).catch((err) => {
             feeDocumentLoading.value = false;
             displayModalFeeDocument.value = false;
-            Swal.fire({
+            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Error',
                 text: 'No se pudieron cargar los datos del formulario.',
                 icon: 'error',
-            });
+            }));
         });
     };
 

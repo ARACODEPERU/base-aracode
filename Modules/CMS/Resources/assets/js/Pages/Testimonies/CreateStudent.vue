@@ -66,12 +66,12 @@
      */
     const correctWithIa = (mode) => {
         if (!form.comment || form.comment.trim().length === 0) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Escribe primero el comentario',
                 text: 'Necesitamos un texto para poder corregirlo.',
                 confirmButtonText: 'Entendido',
-            });
+            }));
             return;
         }
 
@@ -81,24 +81,24 @@
             .post(route('cms_testimonies_ia_correct'), { text: form.comment, mode: mode })
             .then((response) => {
                 if (!response.data.success) {
-                    Swal2.fire({
+                    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                         icon: 'error',
                         title: 'No se pudo corregir',
                         text: response.data.message || 'Inténtalo nuevamente.',
                         confirmButtonText: 'Entendido',
-                    });
+                    }));
                     return;
                 }
 
                 form.comment = response.data.corrected;
             })
             .catch(() => {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'error',
                     title: 'No se pudo corregir',
                     text: 'Hubo un problema al conectar con la IA.',
                     confirmButtonText: 'Entendido',
-                });
+                }));
             })
             .finally(() => {
                 iaLoading.value = false;
@@ -107,32 +107,32 @@
 
     const submit = () => {
         if (!form.course_id) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Falta el curso',
                 text: 'Selecciona el curso al que corresponde el testimonio.',
                 confirmButtonText: 'Entendido',
-            });
+            }));
             return;
         }
 
         if (!form.author_name || form.author_name.trim().length < 3) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Falta el autor',
                 text: 'Escribe el nombre que se mostrará como autor del testimonio.',
                 confirmButtonText: 'Entendido',
-            });
+            }));
             return;
         }
 
         if (!form.comment || form.comment.trim().length < 20) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Comentario muy corto',
                 text: 'El comentario debe tener al menos 20 caracteres.',
                 confirmButtonText: 'Entendido',
-            });
+            }));
             return;
         }
 
@@ -140,21 +140,21 @@
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'success',
                     title: 'Testimonio registrado',
                     text: 'El testimonio quedó guardado correctamente.',
                     timer: 1800,
                     showConfirmButton: false,
-                });
+                }));
             },
             onError: () => {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'error',
                     title: 'Revisa el formulario',
                     text: 'Hubo un problema al guardar. Revisa los campos marcados.',
                     confirmButtonText: 'Entendido',
-                });
+                }));
             },
         });
     };

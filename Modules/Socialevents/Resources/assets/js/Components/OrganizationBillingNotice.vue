@@ -11,7 +11,7 @@ onMounted(async () => {
     if (shown.value || !alerts.value.length) return;
     shown.value = true;
     const alert = alerts.value[0];
-    const result = await Swal2.fire({
+    const result = await Swal2.fire(Swal2.fire({ padding: '2em', 
         title: alert.type === 'overdue' ? 'Pago vencido' : alert.type === 'upcoming' ? 'Pago próximo' : 'Aviso de pago',
         text: alert.message,
         icon: alert.type === 'overdue' ? 'warning' : 'info',
@@ -19,7 +19,7 @@ onMounted(async () => {
         confirmButtonText: 'Ver pagos',
         cancelButtonText: 'Cerrar',
         customClass: 'sweet-alerts',
-    });
+    }));
     if (result.isConfirmed) {
         router.post(route('even_organizations.alerts.read', alert.id), {}, {
             preserveScroll: true,

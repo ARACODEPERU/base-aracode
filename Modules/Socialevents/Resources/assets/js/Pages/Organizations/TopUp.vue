@@ -240,13 +240,13 @@ const mountCardForm = () => {
                         payload,
                     );
                     if (data.status === 'approved') {
-                        await Swal2.fire({
+                        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                             icon: 'success',
                             title: 'Pago aprobado',
                             text: isSeats
                                 ? `Se agregaron ${seatQuantity.value} espacio(s) a tu organización.`
                                 : 'El saldo de la organización fue recargado.',
-                        });
+                        }));
                         window.location.reload();
                     } else {
                         error.value = 'El pago quedó pendiente o no fue aprobado. La compra se actualizará cuando Mercado Pago confirme el pago.';
@@ -292,13 +292,13 @@ const payYape = async () => {
         );
         otp.value = '';
         if (data.status === 'approved') {
-            await Swal2.fire({
+            await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'success',
                 title: 'Pago aprobado',
                 text: isSeats
                     ? `Se agregaron ${seatQuantity.value} espacio(s) a tu organización.`
                     : 'El saldo de la organización fue recargado.',
-            });
+            }));
             window.location.reload();
         } else {
             error.value = 'El pago con Yape no fue aprobado. Comprueba el estado e inténtalo de nuevo.';
@@ -356,14 +356,14 @@ const saveMember = (member) => memberFormFor(member).put(route('even_organizatio
     preserveScroll: true,
 });
 const deactivateMember = async (member) => {
-    const result = await Swal2.fire({
+    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Desactivar este usuario?',
         text: 'Su espacio quedará disponible para otra persona de la organización.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Desactivar',
         cancelButtonText: 'Cancelar',
-    });
+    }));
     if (!result.isConfirmed) return;
     useForm({}).delete(route('even_organizations.team.destroy', member.id), { preserveScroll: true });
 };

@@ -110,7 +110,7 @@
     });
 
     const destroyProduct = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -129,13 +129,13 @@
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('sales_services'), { replace: true, method: 'get' });
             }
         });
@@ -232,14 +232,14 @@
     const saveImport = async () => {
 
       if(formImport.file){
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
           imageUrl: '/img/loading-70.gif',
           imageHeight: 120,
           imageAlt: 'Cargando',
           showConfirmButton: false,
           allowOutsideClick: false,
           backdrop: true
-        });
+        }));
 
         displayModalImport.value = false;
 
@@ -250,9 +250,9 @@
             },
           });
           formImport.reset()
-          Swal2.fire({
+          Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             html: `total de registros: ${response.data.total}`
-          }).then((result) => {
+          })).then((result) => {
             if (result.isConfirmed) {
               window.location.href = route('product.index');
             }

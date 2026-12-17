@@ -26,7 +26,7 @@ const stockBadge = (supply) => {
 };
 
 const destroySupply = (id) => {
-    Swal2.fire({
+    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Estás seguro?',
         text: '¡No podrás revertir esto!',
         icon: 'warning',
@@ -41,9 +41,9 @@ const destroySupply = (id) => {
             return res;
         }),
         allowOutsideClick: () => !Swal2.isLoading(),
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
-            Swal2.fire('Enhorabuena', 'Insumo eliminado correctamente', 'success');
+            Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Insumo eliminado correctamente', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
             router.visit(route('res_supplies_list'), { replace: true });
         }
     });

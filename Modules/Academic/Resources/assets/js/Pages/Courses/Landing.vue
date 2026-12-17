@@ -85,19 +85,19 @@ const copyToClipboard = async () => {
     const fullUrl = `${baseUrl}curso/${form.url_slug}`;
     try {
         await navigator.clipboard.writeText(fullUrl);
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'success',
             title: 'Copiado',
             text: 'URL copiada al portapapeles',
             timer: 2000,
             showConfirmButton: false,
-        });
+        }));
     } catch (err) {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'error',
             title: 'Error',
             text: 'No se pudo copiar la URL',
-        });
+        }));
     }
 };
 

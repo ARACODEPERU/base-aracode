@@ -132,14 +132,14 @@ const saveAward = async (payload) => {
         showAwardModal.value = false;
         router.reload({ only: ['awards', 'templates'] });
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudo guardar', text: firstError(error, 'Revisa los datos.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo guardar', text: firstError(error, 'Revisa los datos.') }));
     } finally {
         savingAward.value = false;
     }
 };
 
 const deleteAward = async (award) => {
-    const result = await Swal2.fire({
+    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         icon: 'warning',
         title: '¿Quitar este premiado?',
         text: 'También se eliminarán sus diplomas emitidos.',
@@ -147,7 +147,7 @@ const deleteAward = async (award) => {
         confirmButtonText: 'Sí, quitar',
         cancelButtonText: 'Cancelar',
         confirmButtonColor: '#dc2626',
-    });
+    }));
 
     if (!result.isConfirmed) return;
 
@@ -155,7 +155,7 @@ const deleteAward = async (award) => {
         await axios.delete(route('even_ediciones_premiados_destroy', [props.edition.id, award.id]));
         router.reload({ only: ['awards', 'templates'] });
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudo quitar', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo quitar', text: firstError(error, 'Inténtalo de nuevo.') }));
     }
 };
 
@@ -172,7 +172,7 @@ const loadSuggestions = async () => {
         }
     } catch (error) {
         suggestionsOpen.value = false;
-        Swal2.fire({ icon: 'error', title: 'No se pudieron cargar los candidatos' });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudieron cargar los candidatos' }));
     } finally {
         suggestionsLoading.value = false;
     }
@@ -194,7 +194,7 @@ const openTemplateModal = () => {
 
 const submitTemplate = () => {
     if (!templateForm.value.file) {
-        Swal2.fire({ icon: 'info', title: 'Falta información', text: 'Sube la imagen de fondo del modelo.' });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'info', title: 'Falta información', text: 'Sube la imagen de fondo del modelo.' }));
         return;
     }
 
@@ -222,7 +222,7 @@ const activateTemplate = async (template) => {
         await axios.post(route('even_ediciones_diplomas_activar', [props.edition.id, template.id]));
         router.reload({ only: ['awards', 'templates'] });
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudo activar', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo activar', text: firstError(error, 'Inténtalo de nuevo.') }));
     }
 };
 
@@ -235,7 +235,7 @@ const assignTemplate = async (award, templateId) => {
 
         router.reload({ only: ['awards'] });
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudo asignar el modelo', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo asignar el modelo', text: firstError(error, 'Inténtalo de nuevo.') }));
     }
 };
 
@@ -254,7 +254,7 @@ const pickSuggestedPlayer = (option) => {
 };
 
 const deleteTemplate = async (template) => {
-    const result = await Swal2.fire({
+    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         icon: 'warning',
         title: '¿Eliminar este diseño?',
         text: 'Los diplomas ya emitidos conservan su copia, pero dejarán de reimprimirse con este modelo.',
@@ -262,7 +262,7 @@ const deleteTemplate = async (template) => {
         confirmButtonText: 'Sí, eliminar',
         cancelButtonText: 'Cancelar',
         confirmButtonColor: '#dc2626',
-    });
+    }));
 
     if (!result.isConfirmed) return;
 
@@ -271,10 +271,10 @@ const deleteTemplate = async (template) => {
         router.reload({ only: ['awards', 'templates'] });
 
         if (data.deactivated) {
-            Swal2.fire({ icon: 'info', title: 'Modelo desactivado', text: data.message });
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'info', title: 'Modelo desactivado', text: data.message }));
         }
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudo eliminar', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo eliminar', text: firstError(error, 'Inténtalo de nuevo.') }));
     }
 };
 
@@ -284,11 +284,11 @@ const deleteTemplate = async (template) => {
  */
 const previewDiploma = async (award) => {
     if (!award.has_template) {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'info',
             title: 'Falta el modelo',
             text: 'Asigna un modelo de diploma a este premiado antes de previsualizar.',
-        });
+        }));
         return;
     }
 
@@ -304,7 +304,7 @@ const previewDiploma = async (award) => {
         previewPayload.value = data.payload;
     } catch (error) {
         previewOpen.value = false;
-        Swal2.fire({ icon: 'error', title: 'No se pudo previsualizar', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo previsualizar', text: firstError(error, 'Inténtalo de nuevo.') }));
     } finally {
         previewBusy.value = false;
     }
@@ -312,11 +312,11 @@ const previewDiploma = async (award) => {
 
 const issueDiploma = async (award) => {
     if (!award.has_template) {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'info',
             title: 'Falta el diseño',
             text: 'Crea un diseño de diploma para este premio antes de imprimir.',
-        });
+        }));
         return;
     }
 
@@ -334,7 +334,7 @@ const issueDiploma = async (award) => {
         router.reload({ only: ['awards'] });
     } catch (error) {
         previewOpen.value = false;
-        Swal2.fire({ icon: 'error', title: 'No se pudo emitir el diploma', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo emitir el diploma', text: firstError(error, 'Inténtalo de nuevo.') }));
     } finally {
         previewBusy.value = false;
         busyAwardId.value = null;
@@ -343,11 +343,11 @@ const issueDiploma = async (award) => {
 
 const issueAll = async () => {
     if (!readyAwards.value.length) {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'info',
             title: 'Nada que imprimir',
             text: 'Ningún premiado tiene un diseño de diploma vigente.',
-        });
+        }));
         return;
     }
 
@@ -360,7 +360,7 @@ const issueAll = async () => {
 
         if (!data.payloads?.length) {
             printingLabel.value = null;
-            Swal2.fire({ icon: 'info', title: 'Nada que imprimir' });
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'info', title: 'Nada que imprimir' }));
             return;
         }
 
@@ -375,14 +375,14 @@ const issueAll = async () => {
         router.reload({ only: ['awards'] });
 
         if (data.skipped?.length) {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'warning',
                 title: 'Algunos premios quedaron fuera',
                 html: `Sin diseño vigente: <strong>${data.skipped.join(', ')}</strong>`,
-            });
+            }));
         }
     } catch (error) {
-        Swal2.fire({ icon: 'error', title: 'No se pudieron generar', text: firstError(error, 'Inténtalo de nuevo.') });
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudieron generar', text: firstError(error, 'Inténtalo de nuevo.') }));
     } finally {
         printingLabel.value = null;
     }

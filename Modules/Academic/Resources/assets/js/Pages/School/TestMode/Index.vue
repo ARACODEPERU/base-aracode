@@ -71,7 +71,7 @@ const fill = async () => {
         return;
     }
 
-    const confirm = await Swal2.fire({
+    const confirm = await Swal2.fire(Swal2.fire({ padding: '2em', 
         title: 'Llenar con datos de prueba',
         html: `
             <p class="text-sm text-gray-500 text-left mb-3">
@@ -93,7 +93,7 @@ const fill = async () => {
             confirmButton: 'btn btn-primary',
             cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
         },
-    });
+    }));
 
     if (!confirm.isConfirmed) {
         return;
@@ -121,7 +121,7 @@ const purge = async () => {
         return;
     }
 
-    const confirm = await Swal2.fire({
+    const confirm = await Swal2.fire(Swal2.fire({ padding: '2em', 
         title: 'Eliminar datos de prueba',
         html: `
             <p class="text-sm text-gray-500 text-left mb-3">
@@ -164,7 +164,7 @@ const purge = async () => {
             }
         },
         allowOutsideClick: () => !Swal2.isLoading(),
-    });
+    }));
 
     if (confirm.isConfirmed) {
         showMessage(confirm.value);
@@ -178,7 +178,7 @@ const production = async () => {
         return;
     }
 
-    const confirm = await Swal2.fire({
+    const confirm = await Swal2.fire(Swal2.fire({ padding: '2em', 
         title: 'Dejar en modo producción',
         html: `
             <p class="text-sm text-gray-500 text-left mb-3">
@@ -230,7 +230,7 @@ const production = async () => {
             }
         },
         allowOutsideClick: () => !Swal2.isLoading(),
-    });
+    }));
 
     if (confirm.isConfirmed) {
         showMessage(confirm.value);

@@ -240,12 +240,12 @@
             },
         }).then((result) => {
             if (result.isConfirmed) {
-                Swal.fire({
+                Swal.fire(Swal.fire({ customClass: 'sweet-alerts', 
                     title: 'Eliminado',
                     text: 'El examen ha sido eliminado correctamente',
                     icon: 'success',
                     padding: '2em',
-                });
+                }));
                 refreshTable();
             }
         });

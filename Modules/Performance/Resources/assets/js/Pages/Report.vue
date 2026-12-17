@@ -36,14 +36,14 @@
 
         if (!action) return;
 
-        const confirmation = await Swal.fire({
+        const confirmation = await Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'warning',
             title: '¿Continuar?',
             text: action.confirm || 'Esta acción no se puede deshacer.',
             showCancelButton: true,
             confirmButtonText: 'Sí, continuar',
             cancelButtonText: 'Cancelar',
-        });
+        }));
 
         if (!confirmation.isConfirmed) return;
 
@@ -51,18 +51,18 @@
 
         try {
             const { data } = await axios.post(action.url);
-            await Swal.fire({
+            await Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'success',
                 title: 'Listo',
                 html: `Se eliminaron <b>${data.deleted}</b> archivo(s) y se liberaron <b>${formatBytes(data.bytes)}</b>.`,
-            });
+            }));
             router.reload();
         } catch (exception) {
-            Swal.fire({
+            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'error',
                 title: 'No se pudo ejecutar',
                 text: exception?.response?.data?.message || 'Ocurrió un error inesperado.',
-            });
+            }));
         } finally {
             running.value = false;
         }

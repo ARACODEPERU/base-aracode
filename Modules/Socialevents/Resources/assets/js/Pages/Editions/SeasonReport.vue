@@ -102,19 +102,19 @@ const downloadPdf = async () => {
         URL.revokeObjectURL(url);
         pdfOpen.value = false;
 
-        await Swal2.fire({
+        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: 'PDF generado',
             text: 'El documento se descargó con las secciones marcadas.',
             icon: 'success',
             timer: 1700,
             showConfirmButton: false,
-        });
+        }));
     } catch {
-        await Swal2.fire({
+        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: 'No se pudo generar el PDF',
             text: 'Revisa que haya al menos una sección marcada e inténtalo de nuevo.',
             icon: 'error',
-        });
+        }));
     } finally {
         exporting.value = false;
     }

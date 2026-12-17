@@ -22,7 +22,7 @@
     const formDelete = useForm({});
 
     const destroyLevel = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estás seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -46,20 +46,12 @@
                     });
                 });
             }
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-            Swal2.fire(
-                'Eliminado!',
-                'Su registro ha sido eliminado.',
-                'success'
-            );
+            Swal2.fire(Swal2.fire({ title: 'Eliminado!', html: 'Su registro ha sido eliminado.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
         }
         }).catch((error) => {
-            Swal2.fire(
-                'Error',
-                'Hubo un problema al eliminar el registro.',
-                'error'
-            );
+            Swal2.fire(Swal2.fire({ title: 'Error', html: 'Hubo un problema al eliminar el registro.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
         });
     }
 
@@ -90,7 +82,7 @@
             onSuccess: () => { 
                 formMembers.reset();
                 displayModalMembers.value = false;
-                Swal2.fire('Enhorabuena','Registro exitoso.','success')
+                Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Registro exitoso.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }))
             },
         });
     }

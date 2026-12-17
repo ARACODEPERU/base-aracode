@@ -18,7 +18,7 @@
             preserveScroll: true,
             onSuccess: () =>{ 
                 form.reset()
-                Swal2.fire('Enhorabuena','Nivel registrado con exito.','success')
+                Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Nivel registrado con exito.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }))
             },
         });
     }

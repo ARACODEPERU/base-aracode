@@ -114,7 +114,7 @@ const saveFaqItem = () => {
 };
 
 const removeFaqItem = (index) => {
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Eliminar pregunta?',
         text: 'Esta acción no se puede deshacer.',
         icon: 'warning',
@@ -122,7 +122,7 @@ const removeFaqItem = (index) => {
         confirmButtonText: 'Sí, eliminar',
         cancelButtonText: 'Cancelar',
         confirmButtonColor: '#dc2626',
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
             formFaq.items.splice(index, 1);
         }

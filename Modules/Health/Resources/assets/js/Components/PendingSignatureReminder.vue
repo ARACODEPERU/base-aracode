@@ -44,7 +44,7 @@ const signAttention = (item) => {
     const currentDateTime = localDateTimeInputValue();
     signingId.value = item.id;
 
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         title: 'Firmar atención',
         html: `
             <div class="text-left space-y-3">
@@ -106,7 +106,7 @@ const signAttention = (item) => {
                     return false;
                 });
         },
-    }).then((result) => {
+    })).then((result) => {
         if (!result.isConfirmed) {
             return;
         }

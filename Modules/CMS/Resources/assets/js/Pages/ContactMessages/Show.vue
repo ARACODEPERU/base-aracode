@@ -53,25 +53,25 @@ const submit = () => {
     form.put(route('cms_contact_messages_update', props.contactMessage.id), {
         preserveState: true,
         onSuccess: () => {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'success',
                 title: 'Guardado',
                 text: 'Los cambios se guardaron correctamente.',
                 timer: 1500,
                 showConfirmButton: false,
-            });
+            }));
         }
     });
 };
 
 if (props.success) {
-    Swal2.fire({
+    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         icon: 'success',
         title: 'Éxito',
         text: props.success,
         timer: 2000,
         showConfirmButton: false,
-    });
+    }));
 }
 </script>
 

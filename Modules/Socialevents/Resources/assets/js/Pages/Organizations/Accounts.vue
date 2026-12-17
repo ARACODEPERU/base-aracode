@@ -411,14 +411,14 @@ const unblockAccount = (id) => forms[id].unblock.post(route('even_organizations.
 });
 
 const deleteOrganization = async (organization) => {
-    const result = await Swal2.fire({
+    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Eliminar organización?',
         text: 'Se bloqueará su acceso y se conservará el historial de pagos y auditoría.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Eliminar',
         cancelButtonText: 'Cancelar',
-    });
+    }));
     if (!result.isConfirmed) return;
 
     const form = useForm({ reason: 'Eliminación manual por superadministrador.' });

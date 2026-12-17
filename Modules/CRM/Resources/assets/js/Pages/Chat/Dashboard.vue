@@ -500,13 +500,13 @@
     const mostrarAvisoAsistentes = () => {
         if (! props.avisoAsistentes) return;
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             icon: 'warning',
             title: 'Chat de consultas',
             text: props.avisoAsistentes,
             confirmButtonText: 'Entendido',
             confirmButtonColor: '#3b5bdb',
-        });
+        }));
     };
 
     onMounted(() => mostrarAvisoAsistentes());
@@ -629,7 +629,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
     const sendMessageAi = () => {
         if (!formIaconsulta.respond?.trim()) return;
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Quieres guardar la respuesta en el banco de consultas?',
             text: 'Si eliges sí, la respuesta se envía ahora al usuario y luego podrás revisar la versión censurada antes de guardarla.',
             icon: 'question',
@@ -638,7 +638,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
             cancelButtonColor: '#d33',
             confirmButtonText: 'Sí, guardar y enviar',
             cancelButtonText: 'No, solo enviar',
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
                 enviarRespuestaYCensurar();
             } else {
@@ -708,7 +708,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
 
     // Tras guardar en banco de consultas (desde el botón Guardar), preguntar si enviar al usuario
     const askSendAfterSave = () => {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Quieres enviar la respuesta al usuario?',
             icon: 'question',
             showCancelButton: true,
@@ -716,7 +716,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
             cancelButtonColor: '#d33',
             confirmButtonText: 'Sí, enviar',
             cancelButtonText: 'No',
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
                 doSendMessageAi();
             } else {
@@ -861,7 +861,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
     };
 
     const deleteMessage = (message, index) => {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estás seguro de eliminar este mensaje?',
             text: 'Esta acción no se puede deshacer.',
             icon: 'warning',
@@ -870,7 +870,7 @@ Limitate a responder las consultas, y no ofrescas algo más para continuar.`;
             cancelButtonColor: '#3085d6',
             confirmButtonText: 'Sí, eliminar',
             cancelButtonText: 'Cancelar',
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
                 chatDelete(route('crm_chat_message_destroy'), {
                     data: { message_id: message.id },

@@ -1153,7 +1153,7 @@ const addPatientAllergy = () => {
         return;
     }
 
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         title: 'Agregar alergia',
         width: 560,
         html: `
@@ -1221,7 +1221,7 @@ const addPatientAllergy = () => {
                 Swal.showValidationMessage(error.response?.data?.message || 'No se pudo registrar la alergia.');
             });
         },
-    }).then((result) => {
+    })).then((result) => {
         if (!result.isConfirmed || !result.value?.success) {
             return;
         }
@@ -1631,7 +1631,7 @@ const changeDoctorPin = () => {
 
     const hasCustomPin = props.currentDoctor.has_custom_pin;
 
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         title: 'Cambiar PIN de firma',
         width: 520,
         html: `
@@ -1785,7 +1785,7 @@ const changeDoctorPin = () => {
                     return false;
                 });
         },
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
             // Update has_custom_pin locally so the UI reflects the change
             if (props.currentDoctor) {
@@ -1813,7 +1813,7 @@ const sendDoctorAccessReset = () => {
         return;
     }
 
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: 'Restablecer acceso del doctor',
         text: 'Se enviará un correo para restablecer su contraseña y su PIN volverá temporalmente a 1234.',
@@ -1827,7 +1827,7 @@ const sendDoctorAccessReset = () => {
         },
         buttonsStyling: false,
         reverseButtons: true,
-    }).then((result) => {
+    })).then((result) => {
         if (!result.isConfirmed) {
             return;
         }
@@ -1867,7 +1867,7 @@ const continueSignAttention = () => {
             return;
         }
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             title: 'Firmar atención',
             html: `
                 <div class="text-left space-y-3">
@@ -1917,7 +1917,7 @@ const continueSignAttention = () => {
                         Swal.showValidationMessage(message || error.response?.data?.message || 'No se pudo firmar la atención.');
                         return false;
                     });
-            },            }).then((result) => {
+            },            })).then((result) => {
             signing.value = false;
             if (result.isConfirmed) {
                 showPrescriptionOption({

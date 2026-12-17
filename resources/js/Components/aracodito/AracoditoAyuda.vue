@@ -46,10 +46,6 @@ onBeforeUnmount(() => {
     window.removeEventListener('scroll', revisarScroll, { capture: true });
 });
 
-// Sprite del personaje de Aracodito (mismo dibujo que el widget). El widget
-// global ya está cargado desde el layout, así que se pide al montar.
-const personaje = window.Aracodito?.getSprite?.(window.Aracodito?.getStyle?.()) || '';
-
 const abierto = ref(false);
 const consulta = ref('');
 const temaActivo = ref(null);
@@ -276,21 +272,32 @@ watch(ruta, () => {
         <!-- Se monta en <body>: ninguna capa del layout (transform, overflow
              o z-index) puede tapar el panel ni bloquear sus botones. -->
         <Teleport to="body">
-        <!-- Botón flotante: Aracodito pequeño que espera tu pregunta -->
-        <button
-            type="button"
-            :class="elevadoReal ? 'bottom-24' : 'bottom-6'"
-            class="aracodito-ayuda__boton fixed right-6 z-[9997] h-16 w-16 p-0 focus:outline-none"
-            aria-label="Abrir la ayuda de Aracodito"
-            :aria-expanded="abierto"
-            @click="abierto ? cerrar() : abrir()"
-            v-html="personaje"
-        ></button>
+        <!-- Botón flotante de ayuda: mismas clases y tamaño que el botón
+             «volver arriba» del layout. Sube 58px (34px del botón + 24px de
+             margen) cuando ese botón aparece, para quedar en la misma línea. -->
+        <div
+            :class="elevadoReal ? 'bottom-[70px]' : 'bottom-6'"
+            class="fixed ltr:right-6 rtl:left-6 z-[9997]"
+        >
+            <button
+                type="button"
+                class="btn btn-outline-primary rounded-full p-2 bg-[#fafafa] dark:bg-[#060818] dark:hover:bg-primary"
+                aria-label="Abrir la ayuda"
+                :aria-expanded="abierto"
+                @click="abierto ? cerrar() : abrir()"
+            >
+                <svg width="24" height="24" class="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" opacity="0.45" />
+                    <path d="M9.75 9.5a2.35 2.35 0 1 1 3.6 2c-.85.56-1.35 1.05-1.35 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <circle cx="12" cy="16.75" r="1" fill="currentColor" />
+                </svg>
+            </button>
+        </div>
 
         <!-- Panel de ayuda -->
         <div
             v-if="abierto"
-            :class="elevadoReal ? 'bottom-44' : 'bottom-24'"
+            :class="elevadoReal ? 'bottom-[116px]' : 'bottom-[70px]'"
             class="panel fixed left-3 right-3 z-[10000] flex flex-col overflow-hidden p-4 shadow-2xl sm:left-auto sm:right-4 sm:w-[400px]"
             role="dialog"
             aria-label="Ayuda de Aracodito"
@@ -409,12 +416,3 @@ watch(ruta, () => {
         </Teleport>
     </div>
 </template>
-
-<style scoped>
-/* El botón es solo el personaje: sin fondo ni borde de píldora. */
-.aracodito-ayuda__boton {
-    background: transparent;
-    border: 0;
-    filter: drop-shadow(3px 3px 0 var(--aracodito-pixel-shadow, rgba(0, 0, 0, 0.35)));
-}
-</style>

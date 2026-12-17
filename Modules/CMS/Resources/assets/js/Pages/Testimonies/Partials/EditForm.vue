@@ -58,11 +58,11 @@ const editarTestimony = () => {
         errorBag: 'editarTestimony',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Enhorabuena',
                 text: 'Se actualizó correctamente',
                 icon: 'success',
-            });
+            }));
         },
     });
 }

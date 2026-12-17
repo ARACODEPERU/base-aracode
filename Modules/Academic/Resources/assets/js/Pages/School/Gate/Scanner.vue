@@ -102,7 +102,7 @@ const showFlash = (kind) => {
  * Aviso sin botón: aparece, se disuelve solo y deja pasar la siguiente lectura.
  */
 const toast = (icon, title, text) => {
-    Swal2.fire({
+    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
         toast: true,
         position: 'top-end',
         icon,
@@ -115,7 +115,7 @@ const toast = (icon, title, text) => {
             element.addEventListener('mouseenter', Swal2.stopTimer);
             element.addEventListener('mouseleave', Swal2.resumeTimer);
         },
-    });
+    }));
 };
 
 const pushFeed = (row) => {

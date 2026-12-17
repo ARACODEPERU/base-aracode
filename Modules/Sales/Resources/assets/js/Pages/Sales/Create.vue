@@ -100,14 +100,14 @@
         }
     };
     const saveSale = async () => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
           imageUrl: '/img/loading-70.gif',
           imageHeight: 120,
           imageAlt: 'Cargando',
           showConfirmButton: false,
           allowOutsideClick: false,
           backdrop: true
-        });
+        }));
         if(form.total>0){
             axios.post(route('sales.store'), form ).then((res) => {
                 form.reset();

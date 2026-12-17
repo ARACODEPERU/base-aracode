@@ -187,11 +187,11 @@
             allowOutsideClick: () => !Swal2.isLoading()
         }).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('aca_courses_list'), {
                     replace: false,
                     method: 'get',

@@ -25,7 +25,7 @@
     });
 
     const destroyLocal = (id) => {
-        Swal2.fire({
+        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -44,13 +44,13 @@
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        }).then((result) => {
+        })).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire({
+                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                });
+                }));
                 router.visit(route('even_local_list'), { replace: true, method: 'get' });
             }
         });

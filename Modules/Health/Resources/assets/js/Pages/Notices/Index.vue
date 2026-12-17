@@ -124,24 +124,24 @@ const save = async () => {
             notices: blocks.value,
         });
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Avisos guardados',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'error',
             title: 'No se pudo guardar',
             text: firstError || error.response?.data?.message || 'Revisa los datos e inténtalo de nuevo.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        });
+        }));
     } finally {
         saving.value = false;
     }
@@ -162,13 +162,13 @@ const toggleChannel = async () => {
         savedChannelActive.value = channelActive.value;
     } catch (error) {
         channelActive.value = savedChannelActive.value;
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'error',
             title: 'Error',
             text: 'No se pudo cambiar el estado del canal.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        });
+        }));
     }
 };
 
@@ -179,24 +179,24 @@ const sendTest = async () => {
             key: testForm.key,
         });
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Prueba encolada',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'error',
             title: 'No se pudo enviar',
             text: firstError || error.response?.data?.message || 'Revisa el número e inténtalo de nuevo.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        });
+        }));
     }
 };
 
@@ -206,26 +206,26 @@ const retry = async (delivery) => {
     try {
         const { data } = await axios.post(route('heal_appointment_notices_retry', [delivery.id]));
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Aviso encolado',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
 
         reloadDeliveries();
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'error',
             title: 'No se pudo reintentar',
             text: firstError || error.response?.data?.message || 'Revisa el canal e inténtalo de nuevo.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        });
+        }));
     } finally {
         retrying.value = null;
     }

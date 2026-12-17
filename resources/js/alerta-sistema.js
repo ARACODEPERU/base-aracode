@@ -138,6 +138,9 @@ function alertaSistema(title, text, icon = 'info', options = {}) {
         title,
         text,
         icon: icon || 'info',
+        // Estética Vristo por defecto; el llamador puede sobrescribirla en opts.
+        padding: '2em',
+        customClass: 'sweet-alerts',
         ...swalOptions,
     });
 }

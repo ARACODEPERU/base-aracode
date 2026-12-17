@@ -308,13 +308,13 @@ const errorMessage = (error) => {
 };
 
 const notifyError = (error) => {
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'error',
         title: 'Revisa la plantilla',
         text: errorMessage(error),
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
         buttonsStyling: false,
-    });
+    }));
 };
 
 const save = async () => {
@@ -339,13 +339,13 @@ const save = async () => {
         current.value.versionsCount += 1;
         await loadHistory();
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Plantilla guardada',
             text: 'Los próximos correos de este tipo usarán el contenido guardado.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         notifyError(error);
     } finally {
@@ -354,7 +354,7 @@ const save = async () => {
 };
 
 const restore = async () => {
-    const confirmation = await Swal.fire({
+    const confirmation = await Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: '¿Volver al diseño actual?',
         text: 'Se reemplaza el asunto y el HTML por los de fábrica. Primero se guarda una versión.',
@@ -363,7 +363,7 @@ const restore = async () => {
         cancelButtonText: 'Cancelar',
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-secondary mr-2' },
         buttonsStyling: false,
-    });
+    }));
 
     if (!confirmation.isConfirmed) {
         return;
@@ -375,13 +375,13 @@ const restore = async () => {
         current.value.body = data.body;
         await refreshPreview();
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Diseño restaurado',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         notifyError(error);
     }
@@ -407,13 +407,13 @@ const sendTest = async () => {
             save_first: testForm.saveFirst,
         });
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Prueba enviada',
             html: `${data.message}<br><small class="text-gray-500">Los adjuntos de prueba dicen «Factura de prueba» y el XML va vacío.</small>`,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         notifyError(error);
     } finally {
@@ -447,7 +447,7 @@ const loadHistory = async () => {
 watch(() => history.open, loadHistory);
 
 const restoreVersion = async (version) => {
-    const confirmation = await Swal.fire({
+    const confirmation = await Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: '¿Restaurar esta versión?',
         text: version.created_at,
@@ -456,7 +456,7 @@ const restoreVersion = async (version) => {
         cancelButtonText: 'Cancelar',
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-secondary mr-2' },
         buttonsStyling: false,
-    });
+    }));
 
     if (!confirmation.isConfirmed) {
         return;
@@ -473,13 +473,13 @@ const restoreVersion = async (version) => {
         await refreshPreview();
         await loadHistory();
 
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', 
             icon: 'success',
             title: 'Versión restaurada',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        });
+        }));
     } catch (error) {
         notifyError(error);
     }

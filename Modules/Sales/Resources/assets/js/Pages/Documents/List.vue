@@ -78,7 +78,7 @@
     }
 
     const sendSunatDocument = (document) => {
-        Swal.fire({
+        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
             title: document.serie+'-'+document.number,
             text: 'Enviar documento',
             showCancelButton: true,
@@ -113,7 +113,7 @@
             },
             allowOutsideClick: () => !Swal.isLoading(),
             backdrop: true
-        }).then(async (result) => {
+        })).then(async (result) => {
             const data = result.value && result.value.data;
 
             // Fallo de SUNAT o posible duplicado (1033): el comprobante queda

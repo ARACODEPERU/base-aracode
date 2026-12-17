@@ -311,21 +311,21 @@ const changeTestimonialStatus = (testimony, action) => {
 
         axios.post(url)
             .then(() => {
-                Swal.fire({
+                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'success',
                     title: isApprove ? 'Testimonio aprobado' : 'Testimonio rechazado',
                     timer: 1500,
                     showConfirmButton: false,
-                });
+                }));
                 reloadTestimonials();
             })
             .catch(() => {
-                Swal.fire({
+                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'error',
                     title: 'No se pudo actualizar',
                     text: 'Inténtalo nuevamente.',
                     confirmButtonText: 'Entendido',
-                });
+                }));
             });
     });
 };
@@ -361,24 +361,24 @@ const correctWithIa = (testimony, mode) => {
     axios.post(route('cms_testimonies_ia_correct'), { id: testimony.id, mode: mode })
         .then((response) => {
             if (!response.data.success) {
-                Swal.fire({
+                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                     icon: 'error',
                     title: 'No se pudo corregir',
                     text: response.data.message || 'Inténtalo nuevamente.',
                     confirmButtonText: 'Entendido',
-                });
+                }));
                 return;
             }
 
             openModify(testimony, response.data.corrected, response.data.mode);
         })
         .catch(() => {
-            Swal.fire({
+            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'error',
                 title: 'No se pudo corregir',
                 text: 'Hubo un problema al conectar con la IA.',
                 confirmButtonText: 'Entendido',
-            });
+            }));
         })
         .finally(() => {
             iaLoadingId.value = null;

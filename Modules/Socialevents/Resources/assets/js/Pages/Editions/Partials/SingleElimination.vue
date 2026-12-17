@@ -103,11 +103,11 @@
             displayModalEdit.value = true;
         } else {
             // Assuming showAlertStatus is defined or add a simple alert
-            Swal2.fire({
+            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 title: 'Partido Cerrado',
                 text: 'Este partido ya está cerrado.',
                 icon: 'error'
-            });
+            }));
         }
     }
 

@@ -41,7 +41,7 @@ const openLink = (doctor) => {
 const canOperate = (doctor) => props.canManageAll || doctor.isOwn;
 
 const disconnect = async (doctor) => {
-    const result = await Swal.fire({
+    const result = await Swal.fire(Swal.fire({ padding: '2em', 
         icon: 'warning',
         title: 'Desenlazar la agenda de Google',
         text: `Las citas que ya están en el calendario de ${doctor.name} se quedan ahí, pero ya no se actualizarán.`,
@@ -50,7 +50,7 @@ const disconnect = async (doctor) => {
         cancelButtonText: 'Cancelar',
         customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-outline-secondary' },
         buttonsStyling: false,
-    });
+    }));
 
     if (result.isConfirmed) {
         router.post(route('heal_doctor_google_disconnect', { doctor: doctor.code }), {}, { preserveScroll: true });

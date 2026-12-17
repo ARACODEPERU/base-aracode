@@ -224,14 +224,14 @@ const removeItem = (index) => {
 
 const clearCart = () => {
     if (!form.comandas.length) return;
-    Swal.fire({
+    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
         title: '¿Vaciar pedido?',
         text: 'Se quitarán todos los platos del carrito.',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Sí, vaciar',
         cancelButtonText: 'Cancelar',
-    }).then((result) => {
+    })).then((result) => {
         if (result.isConfirmed) {
             form.comandas = [];
             recalcTotal();
@@ -297,13 +297,13 @@ const saveSale = () => {
                 message.error(res.data.message);
                 return;
             }
-            Swal.fire({
+            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
                 icon: 'success',
                 title: 'Venta registrada',
                 text: res.data.message,
                 timer: 2000,
                 showConfirmButton: false,
-            });
+            }));
             router.visit(route('res_sales_list'));
         })
         .catch((error) => {
