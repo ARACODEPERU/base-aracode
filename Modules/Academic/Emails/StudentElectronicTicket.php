@@ -44,7 +44,7 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address(MailSender::address(), MailSender::name()),
+            from: new Address(MailSender::comprobantesAddress(), MailSender::comprobantesName()),
             replyTo: MailSender::replyTo($this->data['for_mail'] ?? null, $this->data['for_name'] ?? null),
             subject: $this->emailTemplateResult()['subject'] ?? (string) ($this->data['title'] ?? 'Comprobante de pago'),
         );

@@ -49,8 +49,14 @@ class CommercialNegotiationDocumentMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
+        // Con comprobante adjunto sale por la cuenta de comprobantes de pago;
+        // en una negociación gratuita (sin comprobante) usa la cuenta principal.
+        $from = $this->document
+            ? new Address(MailSender::comprobantesAddress('informes@globalcpaperu.com'), MailSender::comprobantesName())
+            : new Address(MailSender::address('informes@globalcpaperu.com'), MailSender::name());
+
         return new Envelope(
-            from: new Address(MailSender::address('informes@globalcpaperu.com'), MailSender::name()),
+            from: $from,
             replyTo: MailSender::replyTo(
                 $this->negotiation->client?->email,
                 $this->negotiation->client?->full_name,

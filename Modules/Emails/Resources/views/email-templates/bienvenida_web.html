@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bienvenidos a {{empresa.nombre}}</title>
+    <style>
+        * { margin: 0; padding: 0; }
+        .bienvenida { padding: 60px 10px; }
+        .banner { width: 100%; background-color: #3498db; }
+        .subTitle { text-align: center; font-size: 25px; color: #808080; }
+        .title { margin-bottom: -5px; text-align: center; font-size: 50px; font-weight: 700; color: #0c161f; }
+        .linea { border: 2px solid #8b0e06; margin: 20px auto; width: 5%; }
+        .lineaCurso { border: 2px solid #8b0e06; width: 8%; }
+        .contenedor { margin: 0px auto; width: 45%; display: flex; flex-wrap: wrap; }
+        .columna { flex: 1; padding: 10px; border: 1px solid #ccc; text-align: center; }
+        .btn { border: none; color: white; padding: 14px 28px; cursor: pointer; border-radius: 5px; }
+        .primary { background-color: #007bff; }
+        footer { padding: 15px; text-align: center; background: #0c161f; color: #fff; }
+        footer a { text-decoration: none; color: yellow; }
+        @media (max-width: 768px) {
+            .contenedor { flex-direction: column; margin: 0px auto; width: 95%; }
+            .columna { flex: 1; margin: 5px; }
+        }
+    </style>
+</head>
+<body>
+    <section>
+        <img class="banner" src="https://academy.globalcpaperu.com/themes/webpage/images/Logo_cpa_modificado.png" alt="{{empresa.nombre}}">
+    </section>
+
+    <section class="bienvenida">
+        <h6 class="subTitle">Bienvenido a</h6>
+        <h1 class="title">CPA Academy</h1>
+        <hr class="linea">
+    </section>
+
+    {{#acuerdo.cursos}}
+    <section style="padding-bottom: 15px;">
+        <div class="contenedor">
+            <div class="columna">
+                <img width="100%;" src="{{imagen}}" alt="">
+            </div>
+            <div class="columna" style="text-align: left; padding: 15px;">
+                <h1 style="margin-bottom: 5px;">{{titulo}}</h1>
+                <hr class="lineaCurso">
+                <br>
+                <p>{{descripcion}}</p>
+                <br>
+            </div>
+        </div>
+    </section>
+    {{/acuerdo.cursos}}
+
+    <section style="padding-bottom: 15px;">
+        <div class="contenedor">
+            <div class="columna" style="text-align: center; padding: 15px; background-color: #F9FAFD;">
+                <p> Hola {{alumno.nombre}}:
+                    Estos son tus accesos al campus virtual:
+                </p>
+                <br>
+                <p style="padding: 1px 0px;">
+                    <b style="color: #8b0e06;">Usuario: </b>{{credenciales.usuario}}
+                </p>
+                <p style="padding: 1px 0px;">
+                    <b style="color: #8b0e06;">Contraseña: </b>{{credenciales.clave}}
+                </p>
+                <br>
+                <button class="btn primary"><a href="{{enlaces.plataforma}}">Ingresar al Campus Virtual</a></button>
+            </div>
+        </div>
+    </section>
+    <footer>
+        <p>
+            &copy; Derechos Reservados a {{empresa.nombre}} | Desarrollado por
+            <a href="https://aracodeperu.com/">Aracode Smart Solutions</a>
+        </p>
+    </footer>
+</body>
+</html>

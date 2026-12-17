@@ -80,6 +80,14 @@ class Kernel extends ConsoleKernel
                     ->withoutOverlapping()
                     ->timezone('America/Lima');
 
+        // Correos: elimina los enviados que superan el plazo de retención del
+        // módulo Emails, respetando las protecciones por correo, dominio,
+        // proveedor o marca manual.
+        $schedule->command('emails:prune')
+                    ->dailyAt('03:30')
+                    ->withoutOverlapping()
+                    ->timezone('America/Lima');
+
         // Tipo de cambio SUNAT (vía Migo) para ventas y facturación en dólares.
         // Corre 1 vez al día (después de las 06:00 cuando Migo ya tiene el dato
         // del día actualizado) y el valor queda activo todo el día.

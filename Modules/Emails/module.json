@@ -1,0 +1,11 @@
+{
+    "name": "Emails",
+    "alias": "emails",
+    "description": "Módulo de correo: registro de enviados, plantillas, IMAP y envío de comprobantes.",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Emails\\Providers\\EmailsServiceProvider"
+    ],
+    "files": []
+}

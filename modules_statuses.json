@@ -18,5 +18,6 @@
     "Commercial": true,
     "Treasury": true,
     "Performance": true,
-    "Ai": true
+    "Ai": true,
+    "Emails": true
 }

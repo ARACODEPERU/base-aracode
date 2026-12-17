@@ -742,18 +742,6 @@ const reportesItem = {
     icom: faChartLine,
 };
 
-/*
- * Correos del modulo: editor de las plantillas de los correos academicos.
- * Solo lo ve el rol admin con el permiso aca_email_templates.
- */
-const emailTemplatesItem = {
-    route: route('aca_email_templates'),
-    status: false,
-    text: 'Correos del módulo',
-    icom: faPaperPlane,
-    permissions: 'aca_email_templates',
-};
-
 /* ------------------------------------------------------------------
  * Armado del menu segun el tipo de negocio:
  * - Colegio (5): solo administracion escolar + tutoriales + reportes.
@@ -768,14 +756,12 @@ if (isColegioConCapacitaciones) {
         capacitacionGroup,
         aulaGroup,
         colegioGroup,
-        emailTemplatesItem,
         tutorialesGroup,
         reportesItem,
     ];
 } else if (isColegio) {
     academicItems = [
         colegioGroup,
-        emailTemplatesItem,
         tutorialesGroup,
         reportesItem,
     ];
@@ -846,7 +832,6 @@ if (isColegioConCapacitaciones) {
             permissions: "aca_certificados_listado",
         },
         aulaGroup,
-        emailTemplatesItem,
         tutorialesGroup,
         reportesItem,
     ];

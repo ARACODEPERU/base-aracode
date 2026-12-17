@@ -49,6 +49,34 @@ class MailSender
     }
 
     /**
+     * Mailer usado para los comprobantes de pago (facturas, boletas y
+     * comprobante electrónico). Devuelve null cuando no hay una cuenta de
+     * comprobantes configurada, para que el envío use el mailer principal.
+     */
+    public static function comprobantesMailer(): ?string
+    {
+        return config('emails.payment_mail.configured') ? 'comprobantes' : null;
+    }
+
+    public static function comprobantesAddress(?string $fallback = null): string
+    {
+        $address = trim((string) config('emails.payment_mail.from_address'));
+
+        if ($address !== '' && filter_var($address, FILTER_VALIDATE_EMAIL)) {
+            return $address;
+        }
+
+        return self::address($fallback);
+    }
+
+    public static function comprobantesName(): string
+    {
+        $name = trim((string) config('emails.payment_mail.from_name'));
+
+        return $name !== '' ? $name : self::name();
+    }
+
+    /**
      * Encabezado Reply-To de un correo, listo para el constructor de Envelope.
      *
      * Varios mailables dejan que quien origina el mensaje reciba las respuestas;

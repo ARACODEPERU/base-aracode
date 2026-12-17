@@ -1,13 +1,14 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 /**
- * Catálogo de los 13 correos del módulo Académico.
+ * Catálogo de las plantillas de correo editables del sistema.
  *
- * Cada entrada fija la clave interna (la que usan los Mailables), el nombre que
- * ve el admin, el Blade de respaldo, el asunto original, las variables
- * permitidas, los adjuntos que lleva y el HTML semilla (el diseño de hoy).
+ * Agrupa por módulo las plantillas que antes estaban en Académico y suma las
+ * de otros módulos (CMS, Integrationhub) y la plantilla de envío de
+ * facturas/boletas. Cada entrada fija la clave interna que usan los Mailables,
+ * el Blade de respaldo, asunto original, variables permitidas y el HTML semilla.
  */
 class EmailTemplateCatalog
 {
@@ -18,6 +19,8 @@ class EmailTemplateCatalog
     {
         return [
             'inscripcion_confirmada' => [
+                'module' => 'Commercial',
+                'module_label' => 'Comercial',
                 'name' => 'Inscripción confirmada (alumno)',
                 'group' => 'Negociación',
                 'description' => 'Se envía al alumno cuando se aprueba su negociación. Lleva credenciales y el comprobante adjunto.',
@@ -40,6 +43,8 @@ class EmailTemplateCatalog
             ],
 
             'negociacion_confirmada_interna' => [
+                'module' => 'Commercial',
+                'module_label' => 'Comercial',
                 'name' => 'Negociación confirmada (equipo)',
                 'group' => 'Negociación',
                 'description' => 'Aviso interno para el asesor y los administradores cuando el cliente acepta la cotización.',
@@ -61,6 +66,8 @@ class EmailTemplateCatalog
             ],
 
             'cotizacion_enviada' => [
+                'module' => 'Commercial',
+                'module_label' => 'Comercial',
                 'name' => 'Cotización enviada',
                 'group' => 'Negociación',
                 'description' => 'Correo con el enlace público de la cotización para que el cliente la revise y acepte.',
@@ -80,6 +87,8 @@ class EmailTemplateCatalog
             ],
 
             'comprobante_electronico' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Comprobante electrónico',
                 'group' => 'Comprobantes',
                 'description' => 'Comprobante de pago al alumno. Lleva el PDF y el XML adjuntos.',
@@ -96,7 +105,29 @@ class EmailTemplateCatalog
                 'seed' => 'comprobante_electronico.html',
             ],
 
+            'factura_boleta_envio' => [
+                'module' => 'Emails',
+                'module_label' => 'Correos',
+                'name' => 'Envío de factura o boleta',
+                'group' => 'Comprobantes',
+                'description' => 'Correo de la pestaña Envío de Facturas/Boletas. Lleva el PDF y el XML del comprobante y, si está disponible, el CDR.',
+                'view' => null,
+                'subject' => '{{comprobante.titulo}} - {{empresa.nombre}}',
+                'tokens' => [
+                    'cliente.nombre', 'cliente.correo',
+                    'empresa.nombre',
+                    'comprobante.titulo', 'comprobante.tipo', 'comprobante.serie', 'comprobante.numero',
+                    'comprobante.fecha', 'comprobante.total', 'comprobante.cursos',
+                    'enlaces.plataforma',
+                ],
+                'loops' => ['comprobante.cursos' => ['titulo', 'monto']],
+                'attachments' => ['comprobante_pdf', 'comprobante_xml', 'comprobante_cdr'],
+                'seed' => 'factura_boleta_envio.html',
+            ],
+
             'compra_curso_gracias' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Gracias por tu compra (curso)',
                 'group' => 'Cursos',
                 'description' => 'Bienvenida al alumno con los datos de acceso y los cursos comprados.',
@@ -114,6 +145,8 @@ class EmailTemplateCatalog
             ],
 
             'suscripcion_gracias' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Gracias por suscribirte',
                 'group' => 'Suscripciones',
                 'description' => 'Confirmación de compra de una suscripción.',
@@ -126,6 +159,8 @@ class EmailTemplateCatalog
             ],
 
             'suscripcion_renovada' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Suscripción renovada',
                 'group' => 'Suscripciones',
                 'description' => 'Aviso de cobro mensual aprobado.',
@@ -143,6 +178,8 @@ class EmailTemplateCatalog
             ],
 
             'suscripcion_cobro_fallido' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Cobro de suscripción rechazado',
                 'group' => 'Suscripciones',
                 'description' => 'Primer intento de cobro rechazado; el acceso sigue activo durante los días de gracia.',
@@ -159,6 +196,8 @@ class EmailTemplateCatalog
             ],
 
             'suscripcion_gracia_vencida' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Suscripción suspendida',
                 'group' => 'Suscripciones',
                 'description' => 'Terminaron los días de reintento sin cobro aprobado.',
@@ -175,6 +214,8 @@ class EmailTemplateCatalog
             ],
 
             'suscripcion_vencida' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Suscripción vencida',
                 'group' => 'Suscripciones',
                 'description' => 'La suscripción llegó a su fecha de fin.',
@@ -190,6 +231,8 @@ class EmailTemplateCatalog
             ],
 
             'acceso_alumno' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Acceso al alumno',
                 'group' => 'Accesos',
                 'description' => 'Credenciales de acceso que envía el equipo desde la ficha del alumno.',
@@ -202,6 +245,8 @@ class EmailTemplateCatalog
             ],
 
             'recuperar_clave' => [
+                'module' => 'Core',
+                'module_label' => 'Sistema',
                 'name' => 'Recuperar contraseña',
                 'group' => 'Accesos',
                 'description' => 'Enlace para crear una contraseña nueva.',
@@ -214,6 +259,8 @@ class EmailTemplateCatalog
             ],
 
             'bienvenida_web' => [
+                'module' => 'Academic',
+                'module_label' => 'Académico',
                 'name' => 'Bienvenida del registro web',
                 'group' => 'Accesos',
                 'description' => 'Correo automático del registro público: cursos y credenciales del campus.',
@@ -228,6 +275,55 @@ class EmailTemplateCatalog
                 'loops' => ['acuerdo.cursos' => ['titulo', 'descripcion', 'imagen']],
                 'attachments' => [],
                 'seed' => 'bienvenida_web.html',
+            ],
+
+            'cms_respuesta_consulta' => [
+                'module' => 'CMS',
+                'module_label' => 'CMS',
+                'name' => 'Respuesta a consulta de contacto',
+                'group' => 'Contacto',
+                'description' => 'Respuesta que el equipo envía desde los mensajes de contacto del sitio web.',
+                'view' => 'cms::emails.contact-message-reply',
+                'subject' => 'Respuesta a tu consulta',
+                'tokens' => [
+                    'contacto.nombre', 'mensaje.contenido',
+                    'consulta.mensaje', 'consulta.servicio', 'consulta.fecha',
+                    'empresa.nombre',
+                ],
+                'loops' => [],
+                'attachments' => [],
+                'seed' => 'cms_respuesta_consulta.html',
+            ],
+
+            'cumpleanos' => [
+                'module' => 'Integrationhub',
+                'module_label' => 'Integración',
+                'name' => 'Saludo de cumpleaños',
+                'group' => 'Fidelización',
+                'description' => 'Saludo automático por el cumpleaños de la persona.',
+                'view' => 'integrationhub::emails.birthday-greeting',
+                'subject' => '🎉 ¡Feliz Cumpleaños!',
+                'tokens' => ['persona.nombre', 'empresa.nombre'],
+                'loops' => [],
+                'attachments' => [],
+                'seed' => 'cumpleanos.html',
+            ],
+
+            'carrito_abandonado' => [
+                'module' => 'Integrationhub',
+                'module_label' => 'Integración',
+                'name' => 'Carrito abandonado',
+                'group' => 'Cursos',
+                'description' => 'Recordatorio de cursos que quedaron en el carrito de compras.',
+                'view' => 'integrationhub::emails.carrito-abandonado',
+                'subject' => '¡Tus cursos te están esperando!',
+                'tokens' => [
+                    'alumno.nombre', 'carrito.items', 'carrito.total',
+                    'enlaces.carrito', 'empresa.nombre',
+                ],
+                'loops' => ['carrito.items' => ['nombre']],
+                'attachments' => [],
+                'seed' => 'carrito_abandonado.html',
             ],
         ];
     }
@@ -251,10 +347,7 @@ class EmailTemplateCatalog
     }
 
     /**
-     * Todas las variables del módulo, sin importar el correo.
-     *
-     * Sirve para distinguir un nombre mal escrito (error) de una variable que
-     * existe pero no tiene datos en el correo elegido (aviso).
+     * Todas las variables del catálogo, sin importar el correo.
      *
      * @return array<int, string>
      */

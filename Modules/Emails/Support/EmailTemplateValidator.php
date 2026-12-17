@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 use DOMDocument;
 use Throwable;
@@ -17,10 +17,6 @@ class EmailTemplateValidator
 {
     private const MAX_BYTES = 400000;
 
-    /**
-     * Etiquetas HTML5 que libxml no conoce (valida como HTML4) y marca como
-     * "Tag X invalid" aunque son correctas. Esos avisos se ignoran.
-     */
     private const HTML5_TAGS = [
         'article', 'aside', 'details', 'figcaption', 'figure', 'footer',
         'header', 'main', 'mark', 'nav', 'picture', 'section', 'summary', 'time',
@@ -117,8 +113,6 @@ class EmailTemplateValidator
     }
 
     /**
-     * Render con datos de prueba: si queda alguna marca, la plantilla está rota.
-     *
      * @return array<int, array{line: int, message: string}>
      */
     public function leftoverErrors(string $key, string $html): array
@@ -183,9 +177,6 @@ class EmailTemplateValidator
     }
 
     /**
-     * Separa los nombres de variable mal escritos (error) de los que existen en
-     * el módulo pero no traen datos en este correo (aviso).
-     *
      * @return array{0: array<int, array{line: int, message: string}>, 1: array<int, array{line: int, message: string}>}
      */
     private function tokenScopeIssues(string $key, string $html): array
@@ -212,8 +203,6 @@ class EmailTemplateValidator
 
             $line = $this->engine->lineOf($html, (int) strpos($html, $token));
 
-            // Un bloque puede abrirse con el nombre del grupo: {{#comprobante}}
-            // se muestra cuando hay datos de ese grupo.
             $isGroupOfAllowed = false;
 
             foreach ($allowed as $allowedToken) {
@@ -228,10 +217,10 @@ class EmailTemplateValidator
                 continue;
             }
 
-            if ($this->existsInModule($token, $globalTokens, $globalLoopFields)) {
+            if ($this->existsInCatalog($token, $globalTokens, $globalLoopFields)) {
                 $warnings[] = [
                     'line' => $line,
-                    'message' => 'La variable {{' . $token . '}} existe, pero este correo no la usa: saldrá vacía al enviarse. Si la necesitas, agrega ese dato al correo.',
+                    'message' => 'La variable {{' . $token . '}} existe, pero este correo no la usa: saldrá vacía al enviarse.',
                 ];
 
                 continue;
@@ -246,11 +235,7 @@ class EmailTemplateValidator
         return [$errors, $warnings];
     }
 
-    /**
-     * @param  array<int, string>  $globalTokens
-     * @param  array<int, string>  $globalLoopFields
-     */
-    private function existsInModule(string $token, array $globalTokens, array $globalLoopFields): bool
+    private function existsInCatalog(string $token, array $globalTokens, array $globalLoopFields): bool
     {
         if (in_array($token, $globalTokens, true)) {
             return true;
@@ -298,7 +283,6 @@ class EmailTemplateValidator
                 continue;
             }
 
-            // Falso positivo: libxml no reconoce las etiquetas HTML5.
             if (preg_match('/^Tag ([a-z0-9]+) invalid$/i', $message, $match)
                 && in_array(strtolower($match[1]), self::HTML5_TAGS, true)) {
                 continue;
