@@ -490,6 +490,7 @@ const closeMobileMenu = () => {
 
 // ===== Asistente de voz para búsqueda rápida de productos =====
 const assistantEnabled = ref(false);
+const assistantStarting = ref(false);
 const assistantStatus = ref('');
 const assistantTranscript = ref('');
 const assistantListening = ref(false);
@@ -500,6 +501,7 @@ let recognition = null;
 let micStream = null;
 let restartTimer = null;
 let assistantWanted = false;
+let voiceSearchSeq = 0;
 
 const normalizeVoiceText = (text) => String(text || '')
     .toLowerCase()
@@ -522,19 +524,11 @@ const matchProductsByVoice = (rawQuery) => {
     });
 };
 
-const assistantSpeak = (message) => {
-    try {
-        window.Aracodito?.speak?.(message);
-    } catch {
-        /* si no hay síntesis de voz, se continúa sin audio */
-    }
-};
-
 const triggerAssistantAlert = (title, text, icon = 'warning') => {
     if (typeof window.alertaSistema === 'function') {
         return window.alertaSistema(title, text, icon, { duration: 4000 });
     }
-    return null;
+    return Swal.fire({ icon, title, text, padding: '2em', customClass: 'sweet-alerts' });
 };
 
 const stopVoiceRecognition = () => {
@@ -561,16 +555,24 @@ const releaseMicrophone = () => {
     }
 };
 
+/** Cada envío es un objeto nuevo para que el hijo reaccione aunque el texto se repita. */
 const applyVoiceSearch = (query) => {
     lastVoiceQuery.value = query;
-    voiceSearch.value = null;
-    requestAnimationFrame(() => {
-        voiceSearch.value = query;
-    });
+    voiceSearch.value = { text: query, id: ++voiceSearchSeq };
+};
+
+/** El vendedor eligió un producto de la lista de coincidencias. */
+const selectVoiceMatch = (product) => {
+    addToCart(product);
+    voiceMatches.value = [];
+    assistantStatus.value = hasPresentations(product)
+        ? `Elige la talla de ${product.description}.`
+        : `Agregado: ${product.description}.`;
 };
 
 /**
- * Interpreta lo que dijo el vendedor:
+ * Interpreta lo que dijo el vendedor (solo respuesta visual: no habla mientras
+ * escucha para evitar que el micrófono capture la propia voz del asistente):
  *  - «agregar» (+ nombre opcional): agrega solo si hay un único resultado.
  *  - cualquier otra frase: busca el producto por nombre o código.
  */
@@ -588,7 +590,6 @@ const handleVoicePhrase = (rawTranscript) => {
 
         if (!query) {
             assistantStatus.value = 'Primero di el nombre o código del producto.';
-            assistantSpeak('Primero di el nombre o código del producto.');
             return;
         }
 
@@ -598,20 +599,15 @@ const handleVoicePhrase = (rawTranscript) => {
 
         if (matches.length === 0) {
             assistantStatus.value = `No encontré productos para «${query}».`;
-            assistantSpeak('No encontré ese producto.');
             return;
         }
 
         if (matches.length === 1) {
-            const product = matches[0];
-            addToCart(product);
-            assistantStatus.value = `Agregado: ${product.description}.`;
-            assistantSpeak('Producto agregado al carrito.');
+            selectVoiceMatch(matches[0]);
             return;
         }
 
         assistantStatus.value = `Hay ${matches.length} resultados para «${query}». Elige cuál agregar en la lista.`;
-        assistantSpeak('Hay varios resultados. Elige cuál agregar.');
         return;
     }
 
@@ -661,19 +657,19 @@ const startRecognition = () => {
 
     recognition.onerror = (event) => {
         const code = event?.error || '';
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
-            disableAssistant();
-            triggerAssistantAlert(
-                'Micrófono no disponible',
-                'No se concedió permiso para usar el micrófono. Activa el permiso en el navegador e intenta de nuevo.',
-                'warning'
-            );
-            return;
-        }
+        // El silencio y el reinicio manual son normales: se ignora y se reintenta en onend.
         if (code === 'no-speech' || code === 'aborted') {
             return;
         }
-        assistantStatus.value = 'El asistente tuvo un problema al escuchar. Se reintentará.';
+        disableAssistant();
+        const denied = code === 'not-allowed' || code === 'service-not-allowed';
+        triggerAssistantAlert(
+            'Micrófono no disponible',
+            denied
+                ? 'No se concedió permiso para usar el micrófono. Activa el permiso en el navegador e intenta de nuevo.'
+                : 'El asistente dejó de escuchar por un error de red o del servicio de voz. Intenta activarlo de nuevo.',
+            'warning'
+        );
     };
 
     recognition.onend = () => {
@@ -693,12 +689,13 @@ const startRecognition = () => {
     try {
         recognition.start();
     } catch {
-        assistantStatus.value = 'No se pudo iniciar el micrófono.';
+        disableAssistant();
+        triggerAssistantAlert('Micrófono no disponible', 'No se pudo iniciar el reconocimiento de voz.', 'warning');
     }
 };
 
 const enableAssistant = async () => {
-    if (assistantEnabled.value) return;
+    if (assistantEnabled.value || assistantStarting.value) return;
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -719,6 +716,7 @@ const enableAssistant = async () => {
         return;
     }
 
+    assistantStarting.value = true;
     try {
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
@@ -731,6 +729,8 @@ const enableAssistant = async () => {
             'warning'
         );
         return;
+    } finally {
+        assistantStarting.value = false;
     }
 
     assistantWanted = true;
@@ -752,10 +752,6 @@ function disableAssistant() {
     assistantTranscript.value = '';
     voiceMatches.value = [];
     lastVoiceQuery.value = '';
-    voiceSearch.value = null;
-    requestAnimationFrame(() => {
-        voiceSearch.value = '';
-    });
 }
 
 const toggleAssistant = () => {
@@ -896,7 +892,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div v-if="voiceMatches.length > 1" class="mt-2 flex flex-wrap gap-2">
                     <button v-for="product in voiceMatches" :key="product.id" type="button"
-                        @click="addToCart(product)"
+                        @click="selectVoiceMatch(product)"
                         class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-zinc-700 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-zinc-600 transition">
                         {{ product.description }} · {{ product.interne }}
                     </button>
