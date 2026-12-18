@@ -11,6 +11,7 @@ use App\Models\SaleDocument;
 use App\Models\SaleDocumentItem;
 use App\Models\SaleProduct;
 use App\Models\User;
+use App\Support\MailSender;
 use App\Support\PersonUserPersistenceVerifier;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -1031,9 +1032,15 @@ class CommercialNegotiationProcessController extends Controller
         try {
             $dataFile = $document ? app(AcaSaleDocumentController::class)->generateBoletaPDF($document->id) : [];
 
-            Mail::to($recipient)->queue(
-                new CommercialNegotiationDocumentMail($negotiation, $document, $dataFile, $credentials)
-            );
+            $mail = new CommercialNegotiationDocumentMail($negotiation, $document, $dataFile, $credentials);
+            $mailer = $document ? MailSender::comprobantesMailer() : null;
+
+            if ($mailer) {
+                // Con comprobante adjunto usa la cuenta configurada para comprobantes de pago.
+                Mail::mailer($mailer)->to($recipient)->queue($mail);
+            } else {
+                Mail::to($recipient)->queue($mail);
+            }
 
             // Se marca al aceptar la cola, no como confirmacion de entrega SMTP.
             $negotiation->update(['email_sent_at' => now()]);

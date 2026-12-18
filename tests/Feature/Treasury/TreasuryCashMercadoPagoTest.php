@@ -79,12 +79,18 @@ class TreasuryCashMercadoPagoTest extends TestCase
         ]);
 
         $yape = BilleteraDigital::create(['short_name' => 'YAPE', 'full_name' => 'Yape', 'status' => true]);
-        CompanyBilletera::create([
+        $companyBilletera = CompanyBilletera::create([
             'billetera_id' => $yape->id,
             'account_name' => 'ARACODE',
             'account_number' => '999888777',
             'status' => true,
         ]);
+
+        // Con Tesorería activa, solo se ofrecen los métodos con cuenta activa.
+        $sync = app(TreasuryAccountSyncService::class);
+        $sync->ensureCash();
+        $sync->ensureForBankAccount($bankAccount);
+        $sync->ensureForWallet($companyBilletera);
 
         PaymentMethod::forceCreate(['description' => 'Efectivo', 'number' => null]);
         PaymentMethod::forceCreate(['description' => 'Yape', 'number' => null]);
@@ -108,6 +114,8 @@ class TreasuryCashMercadoPagoTest extends TestCase
 
         // La ruta exige el permiso invo_documento_nuevo.
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        // El layout comparte la guía de Aracodito y consulta el permiso `roles`.
+        Permission::findOrCreate('roles', 'web');
         Permission::findOrCreate('invo_documento_nuevo', 'web');
         auth()->user()->givePermissionTo('invo_documento_nuevo');
 

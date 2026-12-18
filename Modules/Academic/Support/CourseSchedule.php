@@ -138,6 +138,69 @@ class CourseSchedule
     }
 
     /**
+     * Copia las fechas del curso a su landing (si existe) para que ambas
+     * pantallas muestren siempre el mismo calendario.
+     */
+    public static function syncLandingFromCourse(AcaCourse $course): void
+    {
+        $landing = AcaCourseLanding::where('course_id', $course->getKey())->first();
+
+        if (! $landing) {
+            return;
+        }
+
+        $start = self::start($course);
+        $end = self::end($course);
+        $duration = null;
+
+        if ($start && $end) {
+            $days = (int) $start->diffInDays($end) + 1;
+            $duration = $days > 0 ? $days : null;
+        }
+
+        $landing->fill([
+            'banner_start_date' => $start?->format('Y-m-d'),
+            'banner_end_date' => $end?->format('Y-m-d'),
+            'banner_duration' => $duration,
+        ]);
+
+        if ($landing->isDirty(['banner_start_date', 'banner_end_date', 'banner_duration'])) {
+            $landing->saveQuietly();
+        }
+    }
+
+    /**
+     * Copia las fechas de la landing al curso para mantener ambos lados
+     * sincronizados cuando se guarda la configuración de la landing.
+     */
+    public static function syncCourseFromLanding(AcaCourseLanding $landing): void
+    {
+        $course = AcaCourse::find($landing->course_id);
+
+        if (! $course || (! $landing->banner_start_date && ! $landing->banner_end_date)) {
+            return;
+        }
+
+        if ($landing->banner_start_date) {
+            $start = Carbon::parse($landing->banner_start_date);
+            $course->course_day = $start->format('d');
+            $course->course_month = $start->format('m');
+            $course->course_year = $start->format('Y');
+        }
+
+        // Un curso asincrono no tiene fecha de fin.
+        if (! $course->is_async) {
+            $course->course_end_date = $landing->banner_end_date
+                ? Carbon::parse($landing->banner_end_date)->format('Y-m-d')
+                : null;
+        }
+
+        if ($course->isDirty()) {
+            $course->saveQuietly();
+        }
+    }
+
+    /**
      * Fechas, sesiones y duracion de una landing.
      *
      * El bloque de fechas (textos base D) usa las fechas del curso con año. La

@@ -8,10 +8,12 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Modules\Emails\Support\UsesEmailTemplate;
 
 class CarritoAbandonadoMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     public string $name;
     public array $items;
@@ -27,12 +29,45 @@ class CarritoAbandonadoMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '¡Tus cursos te están esperando!',
+            subject: $this->emailTemplateResult()['subject'] ?? '¡Tus cursos te están esperando!',
         );
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'carrito_abandonado';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        $items = [];
+
+        foreach ($this->items as $item) {
+            $items[] = [
+                'nombre' => (string) (is_array($item) ? ($item['name'] ?? $item['nombre'] ?? 'Curso') : $item),
+            ];
+        }
+
+        return [
+            'alumno' => ['nombre' => $this->name],
+            'carrito' => [
+                'items' => $items,
+                'total' => (string) $this->total,
+            ],
+            'enlaces' => ['carrito' => url('/carrito')],
+            'empresa' => ['nombre' => (string) config('app.name')],
+        ];
     }
 
     public function content(): Content
     {
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
         return new Content(
             view: 'integrationhub::emails.carrito-abandonado',
             with: [

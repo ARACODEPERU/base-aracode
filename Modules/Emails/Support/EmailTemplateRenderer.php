@@ -1,23 +1,22 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 use Illuminate\Support\Facades\Log;
-use Modules\Academic\Entities\AcaEmailTemplate;
+use Modules\Emails\Entities\EmailTemplate;
 use Throwable;
 
 /**
- * Resuelve qué HTML y qué asunto lleva un correo.
+ * Resuelve qué HTML y qué asunto lleva un correo editable.
  *
- * Orden: plantilla guardada y activa → Blade de respaldo (null). Cualquier
- * error al leer o renderizar también cae al Blade: un correo nunca se pierde
- * por una plantilla mal guardada.
+ * Orden: plantilla guardada y activa → null (el Mailable usa su Blade de
+ * respaldo). Cualquier error también devuelve null para no perder el correo.
  */
 class EmailTemplateRenderer
 {
     private EmailTemplateEngine $engine;
 
-    /** @var array<string, AcaEmailTemplate|null> */
+    /** @var array<string, EmailTemplate|null> */
     private array $rows = [];
 
     public function __construct(?EmailTemplateEngine $engine = null)
@@ -32,6 +31,10 @@ class EmailTemplateRenderer
     public function render(string $key, array $data, ?string $fallbackSubject = null): ?array
     {
         try {
+            if (! EmailTemplate::tableExists()) {
+                return null;
+            }
+
             $template = $this->row($key);
 
             if (! $template || ! $template->active || trim((string) $template->body) === '') {
@@ -65,8 +68,6 @@ class EmailTemplateRenderer
     }
 
     /**
-     * Render para la vista previa: siempre devuelve el HTML posible.
-     *
      * @param  array<string, mixed>|null  $data
      * @return array{subject: string, html: string}
      */
@@ -80,12 +81,10 @@ class EmailTemplateRenderer
         ];
     }
 
-    private function row(string $key): ?AcaEmailTemplate
+    private function row(string $key): ?EmailTemplate
     {
         if (! array_key_exists($key, $this->rows)) {
-            $this->rows[$key] = AcaEmailTemplate::tableExists()
-                ? AcaEmailTemplate::query()->where('key', $key)->first()
-                : null;
+            $this->rows[$key] = EmailTemplate::query()->where('key', $key)->first();
         }
 
         return $this->rows[$key];

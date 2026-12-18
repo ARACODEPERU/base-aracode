@@ -302,7 +302,9 @@ class EvenLocalRentalController extends Controller
             'rental' => $rental,
             'eventTypes' => EvenLocalRental::eventTypeOptions(),
             'reservationStatuses' => EvenLocalRental::reservationStatusOptions(),
-            'paymentMethods' => PaymentMethod::orderBy('description')->get(['id', 'description']),
+            'paymentMethods' => app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales()
+                ->map(fn (PaymentMethod $method) => ['id' => $method->id, 'description' => $method->description])
+                ->values(),
         ]);
     }
 
@@ -311,7 +313,9 @@ class EvenLocalRentalController extends Controller
         $rental = EvenLocalRental::findOrFail($id);
 
         return response()->json(array_merge($saleService->buildPaymentsPayload($rental), [
-            'payment_methods' => PaymentMethod::orderBy('description')->get(['id', 'description']),
+            'payment_methods' => app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales()
+                ->map(fn (PaymentMethod $method) => ['id' => $method->id, 'description' => $method->description])
+                ->values(),
         ]));
     }
 

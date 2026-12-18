@@ -43,9 +43,10 @@ class CommercialSaleDocumentController extends Controller
         }
 
         $resolver = app(PaymentAccountResolver::class);
+        $paymentMethods = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
 
         return Inertia::render('Commercial::Documents/Create', [
-            'payments' => PaymentMethod::all()->map(fn (PaymentMethod $method) => [
+            'payments' => $paymentMethods->map(fn (PaymentMethod $method) => [
                 'id' => $method->id,
                 'description' => $method->description,
                 'has_treasury_account' => (bool) $resolver->resolveForMethodModel($method),

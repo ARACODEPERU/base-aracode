@@ -52,7 +52,9 @@ class QuickSaleController extends Controller
             ->where('t1.is_product', 1)
             ->get();
         $client = Person::find(1);
-        $paymentMethods = PaymentMethod::all();
+        // Venta rápida permite elegir moneda: se envía el catálogo con su
+        // moneda y la pantalla filtra según la moneda del comprobante.
+        $paymentMethods = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales(null, null);
         $saleDocumentTypes = DB::table('sale_document_types')
             ->whereIn('sunat_id', ['01', '03', '80'])
             ->get();

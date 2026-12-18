@@ -191,7 +191,9 @@ class SportsOrganizationAdminController extends Controller
             'organizations' => $organizations,
             'recentAlerts' => $recentAlerts,
             'documentTypes' => SaleDocumentType::query()->whereIn('sunat_id', ['80', '01', '03'])->orderBy('id')->get(['id', 'description', 'sunat_id']),
-            'paymentMethods' => PaymentMethod::query()->orderBy('id')->get(['id', 'description']),
+            'paymentMethods' => app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales()
+                ->map(fn (PaymentMethod $method) => ['id' => $method->id, 'description' => $method->description])
+                ->values(),
             'identityTypes' => DB::table('identity_document_type')->get(['id', 'description']),
             'districts' => DB::table('districts')->orderBy('name')->get(['id', 'name']),
             'alerts' => $this->alertSettings(),

@@ -95,7 +95,7 @@ class SaleController extends Controller
      */
     public function create()
     {
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $client = Person::find(1);
         $documentTypes = DB::table('identity_document_type')->get();
         $sizes = (new Product)->getUniqueSizes();

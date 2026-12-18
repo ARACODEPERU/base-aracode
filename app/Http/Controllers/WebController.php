@@ -211,7 +211,12 @@ class WebController extends Controller
 
                     $personInvoice = $request->input('personInvoice');
                     $personInvoice = json_decode($personInvoice);
-                    $payments = [array("type" => 6, "reference" => null, "amount" => $sale->total)];
+                    // El cobro online se hace por MercadoPago: usar su medio de pago.
+                    $mercadoPagoMethodId = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)
+                        ->mercadoPagoMethodId();
+                    $payments = $mercadoPagoMethodId
+                        ? [array("type" => $mercadoPagoMethodId, "reference" => null, "amount" => $sale->total)]
+                        : [];
                     $sale_note = Sale::create([
                         'sale_date' => Carbon::now()->format('Y-m-d'),
                         'user_id' => Auth::id(),

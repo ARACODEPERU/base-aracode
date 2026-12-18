@@ -44,7 +44,7 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address(MailSender::address(), MailSender::name()),
+            from: new Address(MailSender::comprobantesAddress(), MailSender::comprobantesName()),
             replyTo: MailSender::replyTo($this->data['for_mail'] ?? null, $this->data['for_name'] ?? null),
             subject: $this->emailTemplateResult()['subject'] ?? (string) ($this->data['title'] ?? 'Comprobante de pago'),
         );
@@ -103,12 +103,14 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
     {
         $sale = $this->sale();
         $cursos = [];
+        // Símbolo según la moneda del comprobante (PEN por defecto, US$ si es dólar).
+        $simbolo = strtoupper((string) ($sale?->invoice_type_currency ?: 'PEN')) === 'USD' ? 'US$' : 'S/';
 
         if ($sale) {
             foreach ($sale->items as $item) {
                 $cursos[] = [
                     'titulo' => (string) ($item->decription_product ?? ''),
-                    'monto' => (string) ($item->mto_total ?? ''),
+                    'monto' => $simbolo . ' ' . number_format((float) ($item->mto_total ?? 0), 2),
                 ];
             }
         }
@@ -118,7 +120,7 @@ class StudentElectronicTicket extends Mailable implements ShouldQueue
             'empresa' => ['nombre' => (string) config('app.name')],
             'comprobante' => [
                 'titulo' => (string) ($this->data['title'] ?? ''),
-                'total' => (string) ($sale?->overall_total ?? ''),
+                'total' => $sale ? $simbolo . ' ' . number_format((float) $sale->overall_total, 2) : '',
                 'cursos' => $cursos,
             ],
             'enlaces' => ['plataforma' => url('/login')],

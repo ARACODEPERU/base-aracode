@@ -49,6 +49,17 @@ const currencySymbol = computed(() => currentCurrency.value.symbol || 'S/');
 const isBaseCurrency = computed(() => !!currentCurrency.value.base);
 const activeExchangeRate = computed(() => (isBaseCurrency.value ? null : currentCurrency.value.exchange_rate || null));
 
+// Medios de pago según la moneda elegida. Con Tesorería activa cada medio
+// trae su moneda; si no viene (Tesorería desactivada), se muestra igual.
+const availablePaymentMethods = computed(() => {
+    const code = String(selectedCurrency.value || 'PEN').toUpperCase();
+
+    return (props.paymentMethods || []).filter((payment) => {
+        const methodCurrency = payment?.currency_type_id;
+        return !methodCurrency || String(methodCurrency).toUpperCase() === code;
+    });
+});
+
 const onCurrencyChange = () => {
     const next = selectedCurrency.value;
     const prev = previousCurrency.value;
@@ -907,7 +918,7 @@ onBeforeUnmount(() => {
                 :cart="cart"
                 :total="total"
                 :saving="saving"
-                :payment-methods="paymentMethods"
+                :payment-methods="availablePaymentMethods"
                 :currency-symbol="currencySymbol"
                 :exchange-rate="activeExchangeRate"
                 @add-to-cart="addToCart"
@@ -923,7 +934,7 @@ onBeforeUnmount(() => {
                 :cart="cart"
                 :total="total"
                 :saving="saving"
-                :payment-methods="paymentMethods"
+                :payment-methods="availablePaymentMethods"
                 :currency-symbol="currencySymbol"
                 :exchange-rate="activeExchangeRate"
                 @add-to-cart="addToCart"

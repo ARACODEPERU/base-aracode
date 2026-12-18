@@ -5,6 +5,7 @@ namespace Modules\Academic\Entities;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Academic\Support\CourseSchedule;
 
 class AcaCourseLanding extends Model
 {
@@ -49,6 +50,16 @@ class AcaCourseLanding extends Model
         'faq_section' => 'array',
         'utm_config' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (AcaCourseLanding $landing) {
+            // Las fechas del banner y las del curso se mantienen iguales.
+            if ($landing->wasChanged(['banner_start_date', 'banner_end_date'])) {
+                CourseSchedule::syncCourseFromLanding($landing);
+            }
+        });
+    }
 
     public function course(): BelongsTo
     {

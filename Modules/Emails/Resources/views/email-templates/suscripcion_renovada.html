@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Suscripción renovada</title>
+</head>
+<body style="font-family: Arial, Helvetica, sans-serif; color: #1f2937; line-height: 1.6;">
+    <p>¡Hola {{alumno.nombre}}!</p>
+
+    <p>Tu suscripción académica <strong>{{suscripcion.plan}}</strong> se renovó correctamente.</p>
+
+    <p>Estos son los detalles del cobro:</p>
+    <ul>
+        <li><strong>Monto:</strong> {{suscripcion.moneda}} {{suscripcion.monto}}</li>
+        <li><strong>Periodo cubierto:</strong> {{suscripcion.periodo_inicio}} al {{suscripcion.periodo_fin}}</li>
+        <li><strong>Próximo cobro:</strong> {{suscripcion.proximo_cobro}}</li>
+    </ul>
+
+    <p>Tu acceso continúa activo sin interrupciones. ¡Te invitamos a seguir creciendo académicamente con nosotros!</p>
+
+    <p>Puedes revisar el estado de tu suscripción en <a href="{{enlaces.plataforma}}">{{enlaces.plataforma}}</a>.</p>
+
+    <p>Saludos cordiales,</p>
+    <p>El Equipo Académico.</p>
+</body>
+</html>

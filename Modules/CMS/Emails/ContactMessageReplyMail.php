@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Modules\Emails\Support\UsesEmailTemplate;
 
 /**
  * Respuesta que el equipo escribe desde el panel (CMS > Mensajes de Contacto)
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Log;
 class ContactMessageReplyMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     /** @var int Intentos, compatibles con el worker general. */
     public int $tries = 3;
@@ -50,12 +52,18 @@ class ContactMessageReplyMail extends Mailable implements ShouldQueue
                     config('mail.from.name', 'ARACODE Smart Solutions'),
                 ),
             ],
-            subject: $this->subjectLine,
+            subject: $this->emailTemplateResult()['subject'] ?? $this->subjectLine,
         );
     }
 
     public function content(): Content
     {
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
         return new Content(
             view: 'cms::emails.contact-message-reply',
             with: [
@@ -63,6 +71,30 @@ class ContactMessageReplyMail extends Mailable implements ShouldQueue
                 'original' => $this->original,
             ],
         );
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'cms_respuesta_consulta';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        return [
+            'contacto' => [
+                'nombre' => (string) ($this->original['name'] ?? 'estimado(a)'),
+            ],
+            'mensaje' => [
+                'contenido' => (string) $this->body,
+            ],
+            'consulta' => [
+                'mensaje' => (string) ($this->original['message'] ?? ''),
+                'servicio' => ucfirst((string) ($this->original['service'] ?? 'no especificado')),
+                'fecha' => (string) ($this->original['created_at'] ?? ''),
+            ],
+            'empresa' => ['nombre' => (string) config('app.name')],
+        ];
     }
 
     public function attachments(): array

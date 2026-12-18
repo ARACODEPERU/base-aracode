@@ -172,6 +172,18 @@
     const isBaseCurrency = computed(() => !!currentCurrency.value.base);
     const activeExchangeRate = computed(() => (isBaseCurrency.value ? null : currentCurrency.value.exchange_rate || null));
 
+    // Medios de pago según la moneda elegida. Con Tesorería activa cada medio
+    // trae su moneda; si no viene (Tesorería desactivada), se muestra igual.
+    const availablePayments = computed(() => {
+        const code = String(selectedCurrency.value || 'PEN').toUpperCase();
+        const list = Array.isArray(props.payments) ? props.payments : Object.values(props.payments || {});
+
+        return list.filter((payment) => {
+            const methodCurrency = payment?.currency_type_id;
+            return !methodCurrency || String(methodCurrency).toUpperCase() === code;
+        });
+    });
+
     // Convierte un precio entre monedas (rate null = moneda base PEN).
     // Solo redondea a 2 decimales cuando realmente hay conversion.
     const convertPrice = (value, rateFrom, rateTo) => {
@@ -218,6 +230,14 @@
 
         previousCurrency.value = next;
         recalculateAllItems();
+
+        // Si el medio elegido no pertenece a la nueva moneda, se limpia.
+        const validIds = new Set(availablePayments.value.map((payment) => payment.id));
+        formDocument.payments.forEach((pago) => {
+            if (pago.type && !validIds.has(pago.type)) {
+                pago.type = null;
+            }
+        });
     };
 
     const applyHealthBillingDraft = () => {
@@ -1163,7 +1183,7 @@
                                     <td >
                                         <select v-model="row.type" class="form-select text-white-dark py-1.5 text-xs">
                                             <option :value="null" disabled>Seleccione medio de pago</option>
-                                            <template v-for="(payment) in payments">
+                                            <template v-for="(payment) in availablePayments">
                                                 <option :value="payment.id">{{ payment.description }}</option>
                                             </template>
                                         </select>

@@ -1,15 +1,14 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 use Illuminate\Mail\Mailables\Attachment;
 
 /**
  * Adjuntos falsos de los correos de prueba.
  *
- * Nunca lee un archivo real: el PDF dice "Factura de prueba", el XML va vacío y
- * cualquier otro documento dice "Documento de prueba". Así se comprueba que el
- * correo llega completo sin exponer datos de un alumno ni de un comprobante.
+ * Nunca lee un archivo real: sirve para comprobar que el correo llega
+ * completo sin exponer datos de un alumno ni de un comprobante.
  */
 class EmailTemplateAttachments
 {
@@ -17,6 +16,7 @@ class EmailTemplateAttachments
     public const LABELS = [
         'comprobante_pdf' => 'Comprobante PDF (dice «Factura de prueba»)',
         'comprobante_xml' => 'XML del comprobante (vacío)',
+        'comprobante_cdr' => 'CDR del comprobante (ZIP de prueba)',
         'documento' => 'Documento genérico (dice «Documento de prueba»)',
     ];
 
@@ -30,8 +30,10 @@ class EmailTemplateAttachments
 
         foreach (array_unique($kinds) as $kind) {
             if ($kind === 'comprobante_pdf') {
-                $attachments[] = Attachment::fromData(fn () => TestPdf::factura(), 'comprobante-de-prueba.pdf')
-                    ->withMime('application/pdf');
+                $attachments[] = Attachment::fromData(
+                    fn () => "%PDF-1.4\n% Factura de prueba\n",
+                    'comprobante-de-prueba.pdf'
+                )->withMime('application/pdf');
 
                 continue;
             }
@@ -39,15 +41,24 @@ class EmailTemplateAttachments
             if ($kind === 'comprobante_xml') {
                 $attachments[] = Attachment::fromData(
                     fn () => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
-                    'comprobante-de-prueba.xml',
+                    'comprobante-de-prueba.xml'
                 )->withMime('text/xml');
+
+                continue;
+            }
+
+            if ($kind === 'comprobante_cdr') {
+                $attachments[] = Attachment::fromData(
+                    fn () => "PK\x03\x04CDR de prueba",
+                    'CDR-comprobante-de-prueba.zip'
+                )->withMime('application/zip');
 
                 continue;
             }
 
             $attachments[] = Attachment::fromData(
                 fn () => 'Documento de prueba',
-                'documento-de-prueba.txt',
+                'documento-de-prueba.txt'
             )->withMime('text/plain');
         }
 

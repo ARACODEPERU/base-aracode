@@ -1102,11 +1102,16 @@ class WebPageController extends Controller
 
     private function createCartSaleNote(OnliSale $onliSale, Person $person, array $data): Sale
     {
-        $payments = [[
-            'type' => 6,
+        // El carrito se cobra por MercadoPago: se usa su medio de pago vinculado
+        // a la billetera/cuenta de MercadoPago en Tesorería.
+        $mercadoPagoMethodId = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)
+            ->mercadoPagoMethodId();
+
+        $payments = $mercadoPagoMethodId ? [[
+            'type' => $mercadoPagoMethodId,
             'reference' => $onliSale->mercado_payment_id,
             'amount' => (float) $onliSale->total
-        ]];
+        ]] : [];
 
         $invoiceType = $data['invoice_type'] === 'factura' ? 1 : 2;
         $invoiceName = $data['invoice_type'] === 'factura'

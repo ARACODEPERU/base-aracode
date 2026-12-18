@@ -8,10 +8,12 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Modules\Emails\Support\UsesEmailTemplate;
 
 class BirthdayGreetingMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+    use UsesEmailTemplate;
 
     public string $personName;
 
@@ -29,8 +31,22 @@ class BirthdayGreetingMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '🎉 ¡Feliz Cumpleaños!',
+            subject: $this->emailTemplateResult()['subject'] ?? '🎉 ¡Feliz Cumpleaños!',
         );
+    }
+
+    protected function emailTemplateKey(): string
+    {
+        return 'cumpleanos';
+    }
+
+    /** @return array<string, mixed> */
+    protected function emailTemplateData(): array
+    {
+        return [
+            'persona' => ['nombre' => $this->personName],
+            'empresa' => ['nombre' => (string) config('app.name')],
+        ];
     }
 
     /**
@@ -38,6 +54,12 @@ class BirthdayGreetingMail extends Mailable implements ShouldQueue
      */
     public function content(): Content
     {
+        $template = $this->emailTemplateResult();
+
+        if ($template) {
+            return new Content(htmlString: $template['html']);
+        }
+
         return new Content(
             view: 'integrationhub::emails.birthday-greeting',
             with: [

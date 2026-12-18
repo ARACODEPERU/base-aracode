@@ -179,7 +179,12 @@ class StudentSubscription
                 );
             }
 
-            $payments = [array("type" => 6, "reference" => null, "amount" => floatval($amount))];
+            // El cobro online se hace por MercadoPago: usar su medio de pago.
+            $mercadoPagoMethodId = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)
+                ->mercadoPagoMethodId();
+            $payments = $mercadoPagoMethodId
+                ? [array("type" => $mercadoPagoMethodId, "reference" => null, "amount" => floatval($amount))]
+                : [];
 
             $sale_note = Sale::create([
                 'sale_date' => Carbon::now()->format('Y-m-d'),

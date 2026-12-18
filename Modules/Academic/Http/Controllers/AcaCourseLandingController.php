@@ -12,6 +12,7 @@ use Inertia\Inertia;
 use Modules\Academic\Entities\AcaCourse;
 use Modules\Academic\Entities\AcaCourseLanding;
 use Modules\Academic\Entities\AcaTeacher;
+use Modules\Academic\Support\CourseSchedule;
 use Modules\CMS\Entities\CmsSubscriber;
 use Modules\CMS\Entities\CmsTestimony;
 use Modules\Onlineshop\Entities\OnliItem;
@@ -28,12 +29,28 @@ class AcaCourseLandingController extends Controller
         $landing = AcaCourseLanding::where('course_id', $courseId)->first();
 
         if (! $landing) {
+            $start = CourseSchedule::start($course);
+            $end = CourseSchedule::end($course);
+            $duration = null;
+
+            if ($start && $end) {
+                $days = (int) $start->diffInDays($end) + 1;
+                $duration = $days > 0 ? $days : null;
+            }
+
             $landing = AcaCourseLanding::create([
                 'course_id' => $courseId,
                 'url_slug' => AcaCourseLanding::generateSlug($course->description),
+                'banner_start_date' => $start?->format('Y-m-d'),
+                'banner_end_date' => $end?->format('Y-m-d'),
+                'banner_duration' => $duration,
                 'banner_language' => 'es',
                 'is_published' => false,
             ]);
+        } elseif (! $landing->banner_start_date && ! $landing->banner_end_date) {
+            // Landing antigua sin fechas: toma las del curso al abrirla.
+            CourseSchedule::syncLandingFromCourse($course);
+            $landing->refresh();
         }
 
         $teachers = AcaTeacher::with('person')->get()->map(function ($teacher) {
@@ -153,6 +170,7 @@ class AcaCourseLandingController extends Controller
             [
                 'banner_start_date' => 'required|date',
                 'banner_end_date' => 'required|date|after_or_equal:banner_start_date',
+                'sessions_count' => 'nullable|integer|min:0|max:32767',
                 'banner_language' => 'required|in:es,en,zh',
                 'banner_video_link' => 'nullable|string',
             ]
@@ -171,6 +189,21 @@ class AcaCourseLandingController extends Controller
             'banner_language' => $request->banner_language,
             'banner_video_link' => $request->banner_video_link ?? '',
         ]);
+
+        $course = AcaCourse::find($courseId);
+
+        if ($course) {
+            // Las fechas de la landing se copian al curso y el número de
+            // sesiones en vivo se comparte con Editar Curso.
+            CourseSchedule::syncCourseFromLanding($landing->fresh());
+
+            if ($request->has('sessions_count')) {
+                $course->sessions_count = $request->filled('sessions_count')
+                    ? (int) $request->input('sessions_count')
+                    : null;
+                $course->saveQuietly();
+            }
+        }
     }
 
     public function updateProfessional(Request $request, $courseId)

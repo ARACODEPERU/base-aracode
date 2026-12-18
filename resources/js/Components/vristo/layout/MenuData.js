@@ -22,6 +22,7 @@ import menuCommercial from 'Modules/Commercial/Resources/assets/js/Menu.js';
 import menuTreasury from 'Modules/Treasury/Resources/assets/js/Menu.js';
 import menuPerformance from 'Modules/Performance/Resources/assets/js/Menu.js';
 import menuAi from 'Modules/Ai/Resources/assets/js/Menu.js';
+import menuEmails from 'Modules/Emails/Resources/assets/js/Menu.js';
 
 const MenuData = ref([
     {
@@ -66,6 +67,7 @@ const MenuData = ref([
     menuCommercial,
     menuTreasury,
     menuPerformance,
-    menuAi
+    menuAi,
+    menuEmails
 ]);
 export default MenuData;

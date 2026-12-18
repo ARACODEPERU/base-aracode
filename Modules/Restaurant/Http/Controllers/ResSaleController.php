@@ -69,7 +69,7 @@ class ResSaleController extends Controller
             ->with('comandas.presentation')
             ->whereNull('category_id')
             ->get();
-        $paymentMethods = PaymentMethod::all();
+        $paymentMethods = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $documentTypes = DB::table('identity_document_type')->get();
         $saleDocumentTypes = DB::table('sale_document_types')
             ->whereIn('sunat_id', ['01', '03', '80'])

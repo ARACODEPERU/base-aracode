@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
+use Modules\Academic\Support\CourseSchedule;
 use Modules\Onlineshop\Entities\OnliItem;
 
 class AcaCourse extends Model
@@ -76,6 +77,11 @@ class AcaCourse extends Model
         static::updated(function (AcaCourse $course) {
             if ($course->wasChanged('status')) {
                 $course->syncWebProductStatus();
+            }
+
+            // Fechas y tipo de dictado del curso: se reflejan en su landing.
+            if ($course->wasChanged(['course_day', 'course_month', 'course_year', 'course_end_date', 'is_async'])) {
+                CourseSchedule::syncLandingFromCourse($course);
             }
         });
     }

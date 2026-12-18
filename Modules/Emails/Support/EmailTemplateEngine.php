@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 /**
  * Motor mínimo de las plantillas de correo.
@@ -8,17 +8,12 @@ namespace Modules\Academic\Support;
  * Solo entiende dos marcas, para que el HTML guardado no pueda ejecutar código:
  *   {{grupo.campo}}                  valor escapado
  *   {{#grupo.lista}} ... {{/grupo.lista}}   repite el bloque con cada elemento
- *
- * Dentro de un bloque, los valores se escriben con su ruta relativa
- * (`{{titulo}}`) o con la ruta completa (`{{acuerdo.cursos.titulo}}`).
  */
 class EmailTemplateEngine
 {
     public const MAX_DEPTH = 5;
 
     /**
-     * Reemplaza bloques y valores de la plantilla con los datos recibidos.
-     *
      * @param  array<string, mixed>  $data
      */
     public function render(string $html, array $data): string
@@ -85,7 +80,6 @@ class EmailTemplateEngine
         return $errors;
     }
 
-    /** Número de línea (desde 1) de una posición del texto. */
     public function lineOf(string $html, int $offset): int
     {
         if ($offset <= 0) {
@@ -106,16 +100,10 @@ class EmailTemplateEngine
         return preg_replace_callback($pattern, function (array $match) use ($context, $depth) {
             $value = data_get($context, $match[1]);
 
-            // Solo se repite una lista de elementos. Un arreglo asociativo (un
-            // grupo con campos, como {{#comprobante}}) es una seccion y se
-            // muestra una vez; antes se repetia una vez por cada campo.
             if ($this->isList($value)) {
                 $out = '';
 
                 foreach ($value as $item) {
-                    // Se conserva el contexto padre para que una ruta completa
-                    // (por ejemplo {{alumno.nombre}}) siga funcionando dentro de
-                    // una lista, junto a los campos relativos del elemento.
                     $itemContext = array_merge($context, is_array($item) ? $item : (array) $item);
                     $chunk = $this->renderBlocks($match[2], $itemContext, $depth + 1);
                     $out .= $this->renderValues($chunk, $itemContext);
@@ -125,8 +113,6 @@ class EmailTemplateEngine
             }
 
             if (is_array($value) && $value !== []) {
-                // Sección con datos: se suman los del grupo al contexto padre
-                // para que valgan tanto {{comprobante.tipo}} como {{tipo}}.
                 $sectionContext = array_merge($context, $value);
                 $chunk = $this->renderBlocks($match[2], $sectionContext, $depth + 1);
 

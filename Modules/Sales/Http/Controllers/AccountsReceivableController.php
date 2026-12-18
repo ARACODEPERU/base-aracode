@@ -64,7 +64,7 @@ class AccountsReceivableController extends Controller
 
     public function index()
     {
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
 
         return Inertia::render('Sales::AccountsReceivable/List', [
             'payments' => $payments,
@@ -182,7 +182,7 @@ class AccountsReceivableController extends Controller
 
         $countries = Country::orderBy('description')->get();
 
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
 
         $igv = Parameter::where('parameter_code', 'P000001')->value('value_default');
@@ -566,7 +566,7 @@ class AccountsReceivableController extends Controller
     public function spaceSalesCreate($id, $fromId)
     {
 
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
 
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
 
@@ -649,7 +649,7 @@ class AccountsReceivableController extends Controller
 
     public function getFeeDocumentData($id)
     {
-        $payments = PaymentMethod::all();
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
         $standardIdentityDocument = DB::table('identity_document_type')->get();
 

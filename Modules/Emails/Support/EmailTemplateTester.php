@@ -1,15 +1,15 @@
 <?php
 
-namespace Modules\Academic\Support;
+namespace Modules\Emails\Support;
 
 use App\Mail\EmailTemplateTestMail;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Envía un correo de prueba con los adjuntos de relleno.
+ * Envía un correo de prueba con adjuntos de relleno.
  *
- * No toca ninguna marca del sistema (email_sent, pasos de la negociación,
+ * No toca ninguna marca del sistema (email_sent, pasos de negociación,
  * historial de envíos): solo manda el HTML al correo elegido.
  */
 class EmailTemplateTester

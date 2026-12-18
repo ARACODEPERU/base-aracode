@@ -2,6 +2,7 @@
 
 namespace Modules\Academic\Jobs;
 
+use App\Support\MailSender;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -39,7 +40,14 @@ class SendStudentElectronicTicketJob implements ShouldQueue
             throw new \InvalidArgumentException('El destinatario del comprobante no es válido.');
         }
 
-        Mail::to($recipient)->send(new StudentElectronicTicket($this->data));
+        $mailer = MailSender::comprobantesMailer();
+        $mailable = new StudentElectronicTicket($this->data);
+
+        if ($mailer) {
+            Mail::mailer($mailer)->to($recipient)->send($mailable);
+        } else {
+            Mail::to($recipient)->send($mailable);
+        }
 
         if ($this->onliSaleId) {
             OnliSale::whereKey($this->onliSaleId)->update(['email_sent' => true]);

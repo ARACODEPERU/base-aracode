@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPA Academy - Business School</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; }
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; background-color: white; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); border-radius: 8px; }
+        h1 { text-align: center; color: #333; }
+        p { line-height: 22px; text-align: justify; }
+        .card-container { display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 20px; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); margin: 10px; padding: 20px; flex: 1 1 calc(33% - 40px); box-sizing: border-box; }
+        .card h4 { margin-top: 0; color: #333; }
+        .boton-degradado-campus { width: 100%; padding: 10px 20px; border: none; border-radius: 10px; background: linear-gradient(45deg, #3c4a99, #4f46e5); color: white; font-size: 16px; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); }
+        footer { padding: 2px 15px; text-align: center; background: #000; color: #fff; }
+        footer a { text-decoration: none; color: yellow; }
+        @media (max-width: 480px) { .card { flex: 1 1 100%; } }
+    </style>
+</head>
+<body>
+    <br>
+    <div class="container">
+        <img style="width: 100%;" src="https://academy.globalcpaperu.com/img/banner-email.jpg" alt="Encabezado">
+        <br>
+        <h1>
+            <img style="width: 25px;" alt="🎉" src="https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/32.png">
+            &nbsp; ¡Bienvenido(a) a CPA Academy! &nbsp;
+            <img style="width: 25px;" alt="🎉" src="https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/32.png">
+        </h1>
+        <p>{{alumno.nombre}},
+            Has tomado una decisión valiosa al invertir en tu crecimiento profesional, y estamos aquí para acompañarte
+            en este camino de aprendizaje y desarrollo. ¡Felicidades por dar este importante paso hacia tus metas!
+        </p>
+        <p>
+            Para comenzar, aquí tienes tus datos de acceso a nuestra plataforma
+        </p>
+        <div class="card-container">
+            {{#acuerdo.cursos}}
+            <div class="card">
+                <img width="100%" src="{{imagen}}" alt="product" />
+                <h4 style="margin-top: 5px;">{{titulo}}</h4>
+            </div>
+            {{/acuerdo.cursos}}
+        </div>
+        <div class="card-container">
+            <p>
+                👤 Usuario: {{alumno.correo}}
+                <br>
+                🔑
+            </p>
+            <a href="{{enlaces.plataforma}}" style="margin-top: 20px;">
+                <button class="boton-degradado-campus">Ingresar a la plataforma</button>
+            </a>
+        </div>
+        <br>
+        <p>
+            En nuestra plataforma encontrarás todo lo necesario para aprovechar al máximo esta experiencia: material de
+            estudio, foros de interacción y acceso directo a nuestros instructores. Te invitamos a iniciar sesión cuanto antes y
+            familiarizarte con las herramientas que hemos preparado para ti.
+        </p>
+        <p style="line-height: 22px;">
+            Estamos seguros de que este será un paso transformador para tu desarrollo. <br>
+            <b>¡Te deseamos mucho éxito en esta nueva etapa con nosotros!</b>
+        </p>
+        <p>
+            <b>Atentamente,</b><br>
+            Equipo de CPA Academy
+        </p>
+        <p style="text-align: center; font-size: 14px;">
+            CPA Academy, Jirón Pedro Conde Nro. 514, Oficina 203., Distrito de Lince, Provincia de Lima,
+            Perú, +51 967052506
+        </p>
+        <br>
+        <footer>
+            <p style="text-align: center; font-size: 15px;">
+                &copy; Derechos Reservados {{empresa.nombre}} | Desarrollado por
+                <a href="https://aracodeperu.com/">Aracode Smart Solutions</a>
+            </p>
+        </footer>
+    </div>
+</body>
+</html>
