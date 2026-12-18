@@ -1082,7 +1082,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                                     @endif
                                 </td>
                                 <td class="border-b py-2 pl-2 pr-3 text-right">
-                                    {{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}
+                                    {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
+                                    {{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}
                                 </td>
                             </tr>
                         @endforeach
@@ -1326,6 +1327,12 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                 @php
                     $moImVe = $document->getMtoImpVenta();
                     $moDeta = $document->getDetraccion()->getMount();
+                    // La detraccion se expresa en soles; si la factura esta en
+                    // dolares se convierte al TC del comprobante para el neto.
+                    $tipoCambio = (float) ($exchangeRate ?? 0);
+                    $detraccionEnMoneda = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0
+                        ? $moDeta / $tipoCambio
+                        : $moDeta;
                 @endphp
                 <div class="px-14 py-2 text-xs text-neutral-700">
                     <table style="width: 100%">
@@ -1333,7 +1340,7 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                             <tr>
                                 <td class="align-top text-left" style="width: 50%">
                                     <p style="font-size: 10px">
-                                        Monto neto de pago : {{ $currencySymbol }} {{ number_format($moImVe - $moDeta, 2, '.', ',') }}
+                                        Monto neto de pago : {{ $currencySymbol }} {{ number_format($moImVe - $detraccionEnMoneda, 2, '.', ',') }}
                                     </p>
                                 </td>
                                 <td class="align-top text-right" style="width: 50%">
@@ -1376,7 +1383,7 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                                                 </td>
                                                 <td
                                                     style="border: 1px solid #5c6ac4;border-collapse: collapse; padding: 4px">
-                                                    {{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}
+                                                    S/ {{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}
                                                 </td>
                                             </tr>
                                             <tr>

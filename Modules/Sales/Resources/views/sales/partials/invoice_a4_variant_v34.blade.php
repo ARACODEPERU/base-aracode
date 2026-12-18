@@ -466,6 +466,10 @@
                                         <td class="label">FECHA DE VENCIMIENTO</td>
                                         <td class="value">{{ $document->getFecVencimiento() ? $document->getFecVencimiento()->format('d/m/Y') : $document->getFechaEmision()->format('d/m/Y') }}</td>
                                     </tr>
+                                    <tr>
+                                        <td class="label">MONEDA</td>
+                                        <td class="value">{{ $document->getTipoMoneda() ?: 'PEN' }}</td>
+                                    </tr>
                                 </table>
                             </td>
                         </tr>
@@ -513,7 +517,8 @@
                                     </td>
                                     <td class="unit">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
                                     <td class="qty">{{ $item->getCantidad() }}</td>
-                                    <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
+                                    {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
+                                    <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}</td>
                                 </tr>
                             @endforeach
                             <tr>
@@ -560,7 +565,7 @@
                         <div><span>FECHA</span>{{ $document->getFechaEmision()->format('d/m/Y') }}</div>
                         <div><span>VENCE</span>{{ $document->getFecVencimiento() ? $document->getFecVencimiento()->format('d/m/Y') : '-' }}</div>
                         <div><span>DIR.</span>{{ $clientAddressText ?: '-' }}</div>
-                        <div><span>MONEDA</span>PEN</div>
+                        <div><span>MONEDA</span>{{ $document->getTipoMoneda() ?: 'PEN' }}</div>
                     </div>
                 </header>
 
@@ -592,7 +597,8 @@
                                     </td>
                                     <td class="unit">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
                                     <td class="qty">{{ $item->getCantidad() }}</td>
-                                    <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
+                                    {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
+                                    <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}</td>
                                 </tr>
                             @endforeach
                             <tr>
@@ -690,7 +696,13 @@
 
                         @if ($document->getMtoImpVenta() > 0 && $document->getDetraccion())
                             @php
-                                $netPayment = $document->getMtoImpVenta() - $document->getDetraccion()->getMount();
+                                $moDeta = $document->getDetraccion()->getMount();
+                                // La detraccion va en soles; en factura USD se convierte al TC.
+                                $tipoCambio = (float) ($exchangeRate ?? 0);
+                                $detraccionEnMoneda = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0
+                                    ? $moDeta / $tipoCambio
+                                    : $moDeta;
+                                $netPayment = $document->getMtoImpVenta() - $detraccionEnMoneda;
                             @endphp
                             <div class="support-box">
                                 <div class="support-title">Detracción</div>
@@ -709,7 +721,7 @@
                                         </tr>
                                         <tr>
                                             <td>Monto</td>
-                                            <td>{{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
+                                            <td>S/ {{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
                                         </tr>
                                         <tr>
                                             <td>Porcentaje</td>

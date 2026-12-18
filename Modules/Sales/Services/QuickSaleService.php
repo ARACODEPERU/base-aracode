@@ -167,9 +167,9 @@ class QuickSaleService
         // El TC lo resuelve el servidor y se aplica a cada linea del carrito.
         [$currency, $exchangeRate] = $this->resolveDocumentCurrency(null, $data);
 
-        // Umbral de detraccion (S/ 700) evaluado en soles: el carrito llega
-        // en soles y $total aun no ha sido convertido a la moneda del comprobante.
-        $typeOperation = $total > 700 ? '1001' : $this->top;
+        // Umbral de detraccion (S/ 700) evaluado en soles: si el comprobante
+        // esta en dolares se convierte con el TC resuelto por el servidor.
+        $typeOperation = $this->totalInSoles($total, $exchangeRate) > 700 ? '1001' : $this->top;
         $numberLetters = new NumberLetter;
 
         $document = SaleDocument::create([
@@ -215,14 +215,8 @@ class QuickSaleService
             $line = $this->resolveSaleLineItem($item);
             $produc = $this->mapCartItemToDocumentLine($line);
 
-            // Conversion de moneda: el carrito llega en soles; si el comprobante
-            // es USD se convierte el precio unitario con el TC del servidor.
-            if ($exchangeRate !== null) {
-                $produc['unit_price'] = $this->convertUnitPrice((float) $produc['unit_price'], $exchangeRate);
-                if (isset($produc['discount'])) {
-                    $produc['discount'] = $this->convertUnitPrice((float) $produc['discount'], $exchangeRate);
-                }
-            }
+            // El frontend envia los precios en la moneda del comprobante
+            // (ya convertidos en pantalla con el TC vigente).
 
             $tax = $this->calculator->calculateTaxedLine(
                 $produc,
@@ -267,7 +261,8 @@ class QuickSaleService
 
         $totalTaxes = $mtoIgv + $totalIcbper;
         $subtotal = $totalTaxes + $mtoOperTaxed;
-        $ttotal = round($documentTotal, 1);
+        // Total con dos decimales para que cuadre con las lineas y el XML.
+        $ttotal = round($documentTotal, 2);
         $difference = abs($ttotal - $subtotal);
         $rounding = number_format($difference, 2);
 
@@ -281,6 +276,9 @@ class QuickSaleService
         $document->invoice_rounding = $rounding;
         $document->invoice_mto_imp_sale = $ttotal;
         $document->overall_total = $ttotal;
+        // La leyenda en letras se arma con el total final ya en la moneda del
+        // comprobante (no con el total previo del carrito).
+        $document->invoice_legend_description = $numberLetters->convertToLetter($ttotal, $this->currencyLetterDescription($currency));
         $document->save();
 
         $sale->update([

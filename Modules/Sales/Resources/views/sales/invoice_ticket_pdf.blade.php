@@ -286,6 +286,10 @@
                     <strong>Fecha Emisión: </strong>
                     {{ $document->getFechaEmision()->format('Y-m-d H:i:s') }}
                 </div>
+                <div class="detail" style="font-size: 12px">
+                    <strong>Moneda: </strong>
+                    {{ $document->getTipoMoneda() ?: 'PEN' }}
+                </div>
             </div>
             <div class="transactionDetails" style="font-size: 12px">
                 @foreach ($params['user']['extras'] as $extra)
@@ -334,7 +338,8 @@
                                 @endif
                             </td>
                             <td align="right" style="padding: 4px 0px 4px 0px">
-                                {{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}
+                                {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
+                                {{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}
                             </td>
                         </tr>
                     @endforeach

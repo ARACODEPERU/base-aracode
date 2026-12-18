@@ -328,7 +328,7 @@ class Factura
                 }
             }
 
-            $invoice->setFormaPago(new FormaPagoCredito($document->overall_total))
+            $invoice->setFormaPago(new FormaPagoCredito($document->invoice_mto_imp_sale ?: $document->overall_total))
                 ->setCuotas($cuotasGreenter); // FormaPago: Credito
         }
 
@@ -398,11 +398,25 @@ class Factura
 
 
         if ($document->invoice_type_operation == '1001') {
-            $valuePercent = 0.12; // 12% del total de la venta
-            $percent = 12;
-            $totalV = $document->invoice_mto_imp_sale;
+            // El porcentaje puede venir guardado en el documento; si no, 12 %.
+            $percent = (float) ($document->detraccion_percent ?? 0);
+            if ($percent <= 0) {
+                $percent = 12;
+            }
+            $valuePercent = $percent / 100;
+            $totalV = (float) $document->invoice_mto_imp_sale;
 
-            $montoUnoRaw  = $totalV * $valuePercent;
+            // SUNAT exige el monto de la detracción siempre en soles (PEN),
+            // aunque la factura esté en dólares. Se convierte con el TC guardado.
+            $monedaDetraccion = strtoupper((string) ($document->invoice_type_currency ?: 'PEN'));
+            if ($monedaDetraccion !== 'PEN') {
+                $tipoCambio = (float) ($document->exchange_rate ?? 0);
+                if ($tipoCambio > 0) {
+                    $totalV *= $tipoCambio;
+                }
+            }
+
+            $montoUnoRaw = $totalV * $valuePercent;
             //$detMount = round($montoUnoRaw  * 2) / 2;
             $detMount = ceil($montoUnoRaw);
 

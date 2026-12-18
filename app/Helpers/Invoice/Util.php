@@ -221,6 +221,15 @@ final class Util
         $filename = $document->getName().'.pdf';
         $filePath = $fileDir.DIRECTORY_SEPARATOR.$filename;
 
+        // Tipo de cambio guardado del comprobante (solo se usa en la vista para
+        // convertir el monto de detraccion, que SUNAT exige en soles).
+        $documentModel = \App\Models\SaleDocument::query()
+            ->where('invoice_type_doc', $document->getTipoDoc())
+            ->where('invoice_serie', $document->getSerie())
+            ->where('invoice_correlative', $document->getCorrelativo())
+            ->first();
+        $exchangeRate = $documentModel?->exchange_rate;
+
         if ($format == 'A4') {
             $pdf = Pdf::loadView(
                 SalesA4Template::electronicView($document->getTipoDoc()),
@@ -229,6 +238,7 @@ final class Util
                     'params' => $params,
                     'qr_path' => $qr_path,
                     'status' => $status,
+                    'exchangeRate' => $exchangeRate,
                 ]
             );
 
@@ -239,6 +249,7 @@ final class Util
                 'params' => $params,
                 'qr_path' => $qr_path,
                 'status' => $status,
+                'exchangeRate' => $exchangeRate,
             ]);
             $pdf->setPaper([0, 0, 273, 1000], 'portrait');
         } else {

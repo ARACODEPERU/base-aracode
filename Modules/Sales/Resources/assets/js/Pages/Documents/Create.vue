@@ -177,11 +177,16 @@
     const availablePayments = computed(() => {
         const code = String(selectedCurrency.value || 'PEN').toUpperCase();
         const list = Array.isArray(props.payments) ? props.payments : Object.values(props.payments || {});
-
-        return list.filter((payment) => {
+        const forCurrency = list.filter((payment) => {
             const methodCurrency = payment?.currency_type_id;
             return !methodCurrency || String(methodCurrency).toUpperCase() === code;
         });
+
+        // Si Tesorería no tiene cuentas en la moneda elegida (por ejemplo USD),
+        // se ofrecen los medios activos igual: el cobro se registra en soles al
+        // tipo de cambio del comprobante. Sin esto, el contado en dólares queda
+        // bloqueado porque el selector aparece vacío.
+        return forCurrency.length ? forCurrency : list;
     });
 
     // Convierte un precio entre monedas (rate null = moneda base PEN).
@@ -433,12 +438,21 @@
     // Factura desde S/ 700: hay que preguntar quién hará la detracción.
     const detractionThreshold = 700;
     const detractionPercent = 12;
+    // El umbral y el monto de detracción se evalúan en soles: SUNAT exige la
+    // detracción en PEN aunque la factura esté en dólares.
+    const totalEnSoles = computed(() => {
+        const total = Number(formDocument.total || 0);
+        const rate = Number(activeExchangeRate.value || 0);
+        return rate > 0 ? total * rate : total;
+    });
     const requiresDetraction = computed(() =>
         Number(formDocument.sale_documenttype_id) === 1
-        && Number(formDocument.total) >= detractionThreshold
+        && totalEnSoles.value >= detractionThreshold
     );
+    // Igual que el XML de SUNAT: la detracción en soles se redondea hacia
+    // arriba al sol (300 USD x 3.425 x 12 % = S/ 124.00).
     const detractionAmount = computed(() =>
-        Math.round(Number(formDocument.total || 0) * detractionPercent) / 100
+        Math.ceil(Number((totalEnSoles.value * detractionPercent / 100).toFixed(6)))
     );
 
     const saveDocument = () => {
@@ -461,7 +475,7 @@
         if (requiresDetraction.value && formDocument.detraccion_auto === null) {
             window.alertaSistema(
                 'Falta decidir la detracción',
-                `La factura supera S/ ${detractionThreshold} y está sujeta al ${detractionPercent} % (${currencySymbol.value} ${detractionAmount.value.toFixed(2)}). Indica si el cliente depositará la detracción o si la empresa hará la auto-detracción después.`,
+                `La factura supera S/ ${detractionThreshold} y está sujeta al ${detractionPercent} % (S/ ${detractionAmount.value.toFixed(2)}). Indica si el cliente depositará la detracción o si la empresa hará la auto-detracción después.`,
                 'warning'
             );
             formDocument.processing = false;
@@ -1123,7 +1137,7 @@
                         <p class="text-sm font-semibold text-warning">Factura sujeta a detracción</p>
                         <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
                             El total supera S/ {{ detractionThreshold }}. Se detraerá el {{ detractionPercent }} %:
-                            <b>{{ currencySymbol }} {{ detractionAmount.toFixed(2) }}</b>. ¿Quién hará la detracción?
+                            <b>S/ {{ detractionAmount.toFixed(2) }}</b>. ¿Quién hará la detracción?
                         </p>
                         <div class="mt-3 flex flex-col gap-2 sm:flex-row">
                             <label class="flex flex-1 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm"
@@ -1201,6 +1215,10 @@
                                 </tr>
                             </tbody>
                         </table>
+                        <p v-if="multiCurrency.enabled && !isBaseCurrency && availablePayments.length && !availablePayments.some((payment) => payment.currency_type_id && String(payment.currency_type_id).toUpperCase() === String(selectedCurrency).toUpperCase())"
+                            class="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                            Tesorería no tiene cuentas en {{ selectedCurrency }}: el cobro se registrará en soles con el tipo de cambio del comprobante.
+                        </p>
                     </div>
                     <div class="grid grid-cols-4 gap-4">
                         <div class="col-span-4 sm:col-span-3">

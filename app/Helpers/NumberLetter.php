@@ -52,6 +52,19 @@ class NumberLetter
         'novecientos '
     ];
 
+    // Nombres propios del 21 al 29 (VEINTIUNO, VEINTIDOS, ...)
+    private static $VEINTI = [
+        21 => 'veintiuno ',
+        22 => 'veintidos ',
+        23 => 'veintitres ',
+        24 => 'veinticuatro ',
+        25 => 'veinticinco ',
+        26 => 'veintiseis ',
+        27 => 'veintisiete ',
+        28 => 'veintiocho ',
+        29 => 'veintinueve ',
+    ];
+
     public static function convertToLetter($number, $currency = '', $format = false, $decimals = '')
     {
         $base_number = $number;
@@ -110,23 +123,14 @@ class NumberLetter
             $converted = 'Cero ';
         }
 
+        // Se limpian los espacios sobrantes para no dejar dobles espacios
+        // entre el número y "con" (p. ej. "Ochenta y seis con 20/100").
+        $converted = ucfirst(trim($converted));
+
         if ($format) {
-            if (empty($decimales)) {
-                $valor_convertido = number_format($number, 2, ',', '.') . ' (' . ucfirst($converted) . '00/100 ' . $currency . ')';
-            } else {
-                $valor_convertido = number_format($number, 2, ',', '.') . ' (' . ucfirst($converted) . $decNumberStr . '/100 ' . $currency . ')';
-            }
+            $valor_convertido = number_format($number, 2, ',', '.') . ' (' . $converted . ' ' . $decNumberStr . '/100 ' . trim($currency) . ')';
         } else {
-            //            if(empty($decimales)){
-            //                $valor_convertido = ucfirst($converted) . $currency;
-            //            } else {
-            //                $valor_convertido = ucfirst($converted) . $currency. ' con ' . $decimales . $decimals;
-            //            }
-            if (empty($decimales)) {
-                $valor_convertido = ucfirst($converted) . 'con ' . '00/100 ' . $currency;
-            } else {
-                $valor_convertido = ucfirst($converted) . 'con ' . $decNumberStr . '/100 ' . $currency;
-            }
+            $valor_convertido = $converted . ' con ' . $decNumberStr . '/100 ' . trim($currency);
         }
 
         return $valor_convertido;
@@ -144,7 +148,9 @@ class NumberLetter
 
         $k = intval(substr($n, 1));
 
-        if ($k <= 20) {
+        if ($k >= 21 && $k <= 29) {
+            $output .= self::$VEINTI[$k];
+        } elseif ($k <= 20) {
             $output .= self::$UNIDADES[$k];
         } else {
             if (($k > 30) && ($n[2] !== '0')) {

@@ -46,6 +46,13 @@ const getProductPrice = (product) => {
     return 0;
 };
 
+// El catálogo está en soles: en comprobante USD se muestra convertido.
+const getDisplayPrice = (product) => {
+    const base = getProductPrice(product);
+    const rate = Number(props.exchangeRate || 0);
+    return rate > 0 ? Math.round((base / rate) * 100) / 100 : base;
+};
+
 const hasProductImage = (product) => {
     const image = product?.image;
     return typeof image === 'string'
@@ -90,7 +97,7 @@ const getItemTotal = (item) => Math.max(0, (Number(item?.price ?? 0) - getItemDi
                     </div>
                     <div class="text-center flex-1 flex flex-col justify-between">
                         <div class="text-2xl font-bold text-primary mb-3">
-                            {{ currencySymbol }} {{ getProductPrice(product) }}
+                            {{ currencySymbol }} {{ getDisplayPrice(product) }}
                         </div>
                         <div class="text-base text-gray-700 dark:text-gray-300 line-clamp-2 min-h-[3rem]">{{ product.description }}</div>
                         <div v-if="product.presentations == 1 || product.presentations === true" class="text-xs text-primary font-medium mt-1">

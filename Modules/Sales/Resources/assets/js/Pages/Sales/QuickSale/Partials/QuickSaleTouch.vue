@@ -48,6 +48,13 @@ const getProductPrice = (product) => {
     return 0;
 };
 
+// El catálogo está en soles: en comprobante USD se muestra convertido.
+const getDisplayPrice = (product) => {
+    const base = getProductPrice(product);
+    const rate = Number(props.exchangeRate || 0);
+    return rate > 0 ? Math.round((base / rate) * 100) / 100 : base;
+};
+
 const getItemDiscount = (item) => {
     const discount = Number(item?.discount ?? 0);
     if (!Number.isFinite(discount) || discount < 0) return 0;
@@ -97,7 +104,7 @@ const openCartCheckout = () => {
                 </div>
                 <div class="text-center flex-1 flex flex-col justify-between">
                     <div class="text-lg md:text-xl font-bold text-primary mb-2">
-                        {{ currencySymbol }} {{ getProductPrice(product) }}
+                        {{ currencySymbol }} {{ getDisplayPrice(product) }}
                     </div>
                     <div class="text-sm text-gray-700 dark:text-gray-300 line-clamp-2 min-h-[2.5rem]">{{ product.description }}</div>
                     <div v-if="product.presentations == 1 || product.presentations === true" class="text-xs text-primary font-medium mt-1">

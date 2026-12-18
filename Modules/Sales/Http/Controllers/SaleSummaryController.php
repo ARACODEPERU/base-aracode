@@ -63,49 +63,68 @@ class SaleSummaryController extends Controller
 
         try {
             $res = DB::transaction(function () use ($documents, $generation_date) {
+                // El resumen diario de SUNAT es por moneda (PEN o USD): se agrupan
+                // los comprobantes seleccionados y se crea un resumen por moneda.
+                $ids = collect($documents)->pluck('id')->filter()->all();
+                $documentsDb = SaleDocument::whereIn('id', $ids)->get()->keyBy('id');
 
-                $summary = SaleSummary::create([
-                    'generation_date' => $generation_date.' '.Carbon::now()->format('H:i:s'),
-                    'summary_date' => Carbon::now()->format('Y-m-d H:i:s'),
-                    'status' => 'registrado',
-                    'user_id' => Auth::id(),
-                ]);
+                $groups = collect($documents)->groupBy(function ($doc) use ($documentsDb) {
+                    $real = $documentsDb->get($doc['id'] ?? null);
 
-                foreach ($documents as $document) {
-                    SaleSummaryDetail::create([
-                        'document_id' => $document['id'],
-                        'summary_id' => $summary->id,
-                        'model_name' => SaleDocument::class,
-                        'invoice_type_doc' => $document['invoice_type_doc'],
-                        'invoice_serie' => $document['invoice_serie'],
-                        'invoice_document_name' => $document['invoice_serie'].'-'.$document['number'],
-                        'invoice_correlative' => $document['invoice_correlative'],
-                        'status' => $document['status'],
-                        'total' => $document['invoice_mto_imp_sale'],
+                    return strtoupper((string) ($real?->invoice_type_currency ?: ($doc['invoice_type_currency'] ?? 'PEN')));
+                });
+
+                $results = [];
+
+                foreach ($groups as $currency => $groupDocs) {
+                    $summary = SaleSummary::create([
+                        'generation_date' => $generation_date.' '.Carbon::now()->format('H:i:s'),
+                        'summary_date' => Carbon::now()->format('Y-m-d H:i:s'),
+                        'status' => 'registrado',
+                        'user_id' => Auth::id(),
                     ]);
-                }
 
-                $factura = new Resumen;
-                $result = $factura->create($summary, $documents);
+                    foreach ($groupDocs as $document) {
+                        SaleSummaryDetail::create([
+                            'document_id' => $document['id'],
+                            'summary_id' => $summary->id,
+                            'model_name' => SaleDocument::class,
+                            'invoice_type_doc' => $document['invoice_type_doc'],
+                            'invoice_serie' => $document['invoice_serie'],
+                            'invoice_document_name' => $document['invoice_serie'].'-'.$document['number'],
+                            'invoice_correlative' => $document['invoice_correlative'],
+                            'status' => $document['status'],
+                            'total' => $document['invoice_mto_imp_sale'],
+                        ]);
+                    }
 
-                // Marcar documentos como Enviada solo si el envío fue exitoso o ya fue enviado antes
-                $shouldMarkSent = $result['success']
-                    || ($result['is_already_sent'] ?? false);
+                    $factura = new Resumen;
+                    $result = $factura->create($summary, $groupDocs->values()->all());
+                    $results[] = $result;
 
-                if ($shouldMarkSent) {
-                    foreach ($documents as $document) {
-                        SaleDocument::where('id', $document['id'])
-                            ->update(['invoice_status' => 'Enviada']);
+                    // Marcar documentos como Enviada solo si el envío fue exitoso o ya fue enviado antes
+                    $shouldMarkSent = $result['success']
+                        || ($result['is_already_sent'] ?? false);
+
+                    if ($shouldMarkSent) {
+                        foreach ($groupDocs as $document) {
+                            SaleDocument::where('id', $document['id'])
+                                ->update(['invoice_status' => 'Enviada']);
+                        }
                     }
                 }
 
-                return [
-                    'success' => $result['success'],
-                    'code' => $result['code'],
-                    'message' => $result['message'],
-                    'notes' => $result['notes'],
-                    'is_sunat_unavailable' => $result['is_sunat_unavailable'] ?? false,
-                    'is_already_sent' => $result['is_already_sent'] ?? false,
+                $failure = collect($results)->first(fn ($result) => empty($result['success']));
+
+                if ($failure) {
+                    return $failure;
+                }
+
+                return $results[0] ?? [
+                    'success' => false,
+                    'code' => null,
+                    'message' => 'No hay comprobantes para enviar.',
+                    'notes' => null,
                 ];
             });
 

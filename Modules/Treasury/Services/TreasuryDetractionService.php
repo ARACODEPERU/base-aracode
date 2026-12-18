@@ -108,7 +108,17 @@ class TreasuryDetractionService
             return false;
         }
 
-        return $this->documentTotal($document) >= (float) config('treasury.detraction_threshold', 700);
+        // El umbral (S/ 700 por defecto) se evalúa en soles: una factura en
+        // dólares se convierte con su tipo de cambio congelado.
+        $total = $this->documentTotal($document);
+        if ($this->currency->normalize((string) $document->invoice_type_currency) !== 'PEN') {
+            $rate = (float) ($document->exchange_rate ?? 0);
+            if ($rate > 0) {
+                $total *= $rate;
+            }
+        }
+
+        return $total >= (float) config('treasury.detraction_threshold', 700);
     }
 
     /**
@@ -122,10 +132,18 @@ class TreasuryDetractionService
     }
 
     /**
-     * Importe detraído de la factura, en su moneda.
+     * Importe detraído de la factura, en la moneda del comprobante.
+     *
+     * En dólares se parte del monto en soles que exige SUNAT (redondeado
+     * hacia arriba) y se convierte con el TC congelado para que el neto
+     * coincida con el XML: 300 USD - 124.00 / 3.425 = 263.80 USD.
      */
     public function amount(SaleDocument $document): float
     {
+        if ($this->currency->normalize((string) $document->invoice_type_currency) !== 'PEN') {
+            return $this->computedAmount($document);
+        }
+
         $guardado = (float) ($document->detraccion_amount ?? 0);
 
         if ($guardado > 0) {
@@ -133,6 +151,30 @@ class TreasuryDetractionService
         }
 
         return round($this->documentTotal($document) * $this->percent($document) / 100, 2);
+    }
+
+    /**
+     * Importe detraído en soles, tal como se informa a SUNAT.
+     *
+     * En factura en dólares se calcula sobre el total convertido a soles con
+     * el TC del comprobante y se redondea hacia arriba al sol (S/ 124.00 para
+     * 300 USD con TC 3.425 y 12 %).
+     */
+    public function amountInPEN(SaleDocument $document): float
+    {
+        if ($this->currency->normalize((string) $document->invoice_type_currency) === 'PEN') {
+            return $this->amount($document);
+        }
+
+        $rate = (float) ($document->exchange_rate ?? 0);
+
+        if ($rate <= 0) {
+            return 0.0;
+        }
+
+        $totalSoles = $this->documentTotal($document) * $rate;
+
+        return (float) ceil(round($totalSoles * $this->percent($document) / 100, 6));
     }
 
     /**
@@ -157,7 +199,7 @@ class TreasuryDetractionService
         }
 
         $percent = $this->percent($document);
-        $amount = round($this->documentTotal($document) * $percent / 100, 2);
+        $amount = $this->computedAmount($document);
 
         if (! $force && (bool) $document->detraccion && (float) $document->detraccion_amount > 0) {
             return;
@@ -274,7 +316,16 @@ class TreasuryDetractionService
             return;
         }
 
-        DB::transaction(function () use ($document, $source, $account, $amount, $date, $userId) {
+        // La cuenta de detracción es en soles; si el cobro entró a una cuenta
+        // en otra moneda, el egreso sale en la moneda de esa cuenta.
+        $sourceCurrency = strtoupper($this->currency->accountCurrency($source));
+        $expenseAmount = $sourceCurrency === 'PEN' ? $amount : $this->amount($document);
+
+        if ($expenseAmount <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($document, $source, $account, $amount, $expenseAmount, $date, $userId) {
             $reference = $this->documentNumber($document);
             // Movimiento de ida y vuelta: en la cuenta de la empresa sale como
             // transferencia y en la de detracción entra como auto-detracción.
@@ -283,7 +334,7 @@ class TreasuryDetractionService
             $this->ledger->registerExpense(
                 $source,
                 $date,
-                $amount,
+                $expenseAmount,
                 $this->ledger->systemCategoryId('Detracción'),
                 self::ORIGIN_AUTO_MOVE,
                 (int) $document->id,
@@ -465,10 +516,11 @@ class TreasuryDetractionService
                     'client' => $factura?->client_rzn_social,
                     'percent' => $factura ? $this->percent($factura) : null,
                     'amount' => (float) $movement->amount,
-                    'invoice_total' => $factura ? $this->documentTotal($factura) : null,
-                    // Lo que queda libre para la empresa: total menos detracción.
+                    'invoice_total' => $factura ? $this->totalInAccountCurrency($factura) : null,
+                    // Lo que queda libre para la empresa: total en soles (moneda
+                    // de la cuenta) menos la detracción registrada.
                     'net_to_company' => $factura
-                        ? round(max(0, $this->documentTotal($factura) - (float) $movement->amount), 2)
+                        ? round(max(0, $this->totalInAccountCurrency($factura) - (float) $movement->amount), 2)
                         : null,
                     'auto' => (bool) ($factura?->detraccion_auto),
                     'status' => (string) ($factura?->invoice_status ?: '—'),
@@ -727,20 +779,43 @@ class TreasuryDetractionService
 
     /**
      * Importe detraído llevado a la moneda de la cuenta (PEN por defecto).
-     * Una factura en dólares se convierte con su tipo de cambio congelado.
+     * En factura en dólares es el mismo monto en soles que informa SUNAT.
      */
     private function amountInAccountCurrency(SaleDocument $document): float
     {
-        $amount = $this->amount($document);
-        $currency = $this->currency->normalize((string) $document->invoice_type_currency);
+        return $this->amountInPEN($document);
+    }
 
-        if ($currency === 'PEN') {
-            return $amount;
+    /**
+     * Total del comprobante llevado a la moneda de la cuenta (PEN).
+     */
+    private function totalInAccountCurrency(SaleDocument $document): float
+    {
+        $total = $this->documentTotal($document);
+
+        if ($this->currency->normalize((string) $document->invoice_type_currency) !== 'PEN') {
+            $rate = (float) ($document->exchange_rate ?? 0);
+            if ($rate > 0) {
+                $total *= $rate;
+            }
         }
 
-        $rate = $document->exchange_rate !== null ? (float) $document->exchange_rate : null;
+        return round($total, 2);
+    }
 
-        return $rate && $rate > 0 ? round($amount * $rate, 2) : 0.0;
+    /**
+     * Detracción calculada según el total y el porcentaje actuales, en la
+     * moneda del comprobante. No usa el importe guardado (útil al cambiar %).
+     */
+    private function computedAmount(SaleDocument $document): float
+    {
+        if ($this->currency->normalize((string) $document->invoice_type_currency) !== 'PEN') {
+            $rate = (float) ($document->exchange_rate ?? 0);
+
+            return $rate > 0 ? round($this->amountInPEN($document) / $rate, 2) : 0.0;
+        }
+
+        return round($this->documentTotal($document) * $this->percent($document) / 100, 2);
     }
 
     private function documentTotal(SaleDocument $document): float

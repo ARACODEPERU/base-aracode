@@ -10,8 +10,9 @@ use Modules\Sales\Services\ExchangeRateService;
  * Resuelve la moneda del comprobante y la conversion de precios.
  *
  * Reglas:
- * - La moneda base del sistema es PEN: todos los precios de productos se
- *   guardan en soles y llegan del frontend en soles.
+ * - La moneda base del sistema es PEN: los precios de catalogo se guardan en
+ *   soles. El frontend convierte lo que muestra al cambiar de moneda y envia
+ *   los importes ya en la moneda del comprobante (el servidor no reconvierte).
  * - El interruptor PTM0004 (tabla parameters) define si se permite vender
  *   en otra moneda. Si esta desactivado y llega currency != PEN se rechaza
  *   con error de validacion (el frontend tampoco lo permite).
