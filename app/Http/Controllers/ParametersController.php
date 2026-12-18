@@ -17,8 +17,13 @@ class ParametersController extends Controller
     {
         $parameters = (new Parameter())->newQuery();
 
-        if (request()->has('search')) {
-            $parameters->where('description', 'Like', '%' . request()->input('search') . '%');
+        // La búsqueda cubre el código y la descripción; un término vacío no filtra.
+        $search = trim((string) request()->input('search', ''));
+        if ($search !== '') {
+            $parameters->where(function ($query) use ($search) {
+                $query->where('description', 'like', '%' . $search . '%')
+                    ->orWhere('parameter_code', 'like', '%' . $search . '%');
+            });
         }
         // Orden por prefijo del codigo (IA, P, PC, SC, ...) y luego por numero,
         // para que los grupos queden juntos aunque cambien los prefijos.
@@ -53,7 +58,8 @@ class ParametersController extends Controller
         }
         //dd($formatted);
         return Inertia::render('Parameters/List', [
-            'parameters' => $formatted
+            'parameters' => $formatted,
+            'filters' => ['search' => $search],
         ]);
     }
 

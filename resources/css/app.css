@@ -270,51 +270,52 @@ html.theme-torneos .dark .main-content > .p-6.animation {
 }
 
 
-/* El editor de permisos conserva la paleta de cancha también al desplazarse. */
-html.theme-torneos .permissions-search-sticky {
+/* El editor de permisos y la barra de Parámetros conservan la paleta de cancha
+   también al desplazarse. */
+html.theme-torneos :is(.permissions-search-sticky, .parameters-toolbar-sticky) {
     background-color: rgb(240 253 244 / 96%);
     border-color: #bbf7d0;
     box-shadow: 0 8px 20px rgb(6 78 59 / 8%);
 }
 
-html.theme-torneos .permissions-search-sticky input {
+html.theme-torneos :is(.permissions-search-sticky, .parameters-toolbar-sticky) input {
     background-color: #fff;
     border-color: #a7f3d0;
 }
 
-html.theme-torneos .permissions-search-sticky button[aria-pressed="true"] {
+html.theme-torneos :is(.permissions-search-sticky, .parameters-toolbar-sticky) button[aria-pressed="true"] {
     background-color: #047857;
     border-color: #047857;
     color: #fff;
 }
 
-html.theme-torneos .permissions-search-sticky button[aria-pressed="false"] {
+html.theme-torneos :is(.permissions-search-sticky, .parameters-toolbar-sticky) button[aria-pressed="false"] {
     background-color: #dcfce7;
     border-color: #a7f3d0;
     color: #064e3b;
 }
 
-html.theme-torneos .permissions-search-sticky button[aria-pressed="false"]:hover {
+html.theme-torneos :is(.permissions-search-sticky, .parameters-toolbar-sticky) button[aria-pressed="false"]:hover {
     background-color: #bbf7d0;
 }
 
-html.theme-torneos .dark .permissions-search-sticky {
+html.theme-torneos .dark :is(.permissions-search-sticky, .parameters-toolbar-sticky) {
     background-color: rgb(5 46 36 / 96%);
     border-color: #047857;
 }
 
-html.theme-torneos .dark .permissions-search-sticky input {
+html.theme-torneos .dark :is(.permissions-search-sticky, .parameters-toolbar-sticky) input {
     background-color: #0b2f27;
     border-color: #047857;
 }
 
-html.theme-torneos .dark .permissions-search-sticky button[aria-pressed="false"] {
+html.theme-torneos .dark :is(.permissions-search-sticky, .parameters-toolbar-sticky) button[aria-pressed="false"] {
     background-color: #064e3b;
     border-color: #047857;
     color: #d1fae5;
 }
 
-html.theme-torneos .dark .permissions-search-sticky button[aria-pressed="false"]:hover {
+html.theme-torneos .dark :is(.permissions-search-sticky, .parameters-toolbar-sticky) button[aria-pressed="false"]:hover {
     background-color: #047857;
 }
 

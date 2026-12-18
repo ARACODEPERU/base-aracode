@@ -5,8 +5,11 @@
     import Keypad from '@/Components/Keypad.vue';
     import { Link, router, useForm } from '@inertiajs/vue3';
     import { Dropdown, Menu, MenuItem, Input, Select, Textarea, message } from 'ant-design-vue';
-    import { computed, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import Navigation from '@/Components/vristo/layout/Navigation.vue';
+    import iconSearch from '@/Components/vristo/icon/icon-search.vue';
+    import iconPlus from '@/Components/vristo/icon/icon-plus.vue';
+    import iconX from '@/Components/vristo/icon/icon-x.vue';
     // Ayuda de las credenciales de Google Calendar (boton "?" + guia).
     import GoogleCalendarCredentialHelp from 'Modules/Health/Resources/assets/js/Components/GoogleCalendarCredentialHelp.vue';
     import { agruparPorPrefijo, filtrarPorPrefijo, ordenarPorCodigo } from '@/utils/agruparParametros';
@@ -64,6 +67,52 @@
         });
     }
 
+    // La barra de búsqueda queda fija debajo de la cabecera principal (que
+    // también es fija) para no tapar el listado al desplazarse.
+    const stickyTop = ref(0);
+    let observadorCabecera = null;
+
+    const medirCabecera = () => {
+        const cabecera = document.querySelector('.main-content > header');
+
+        if (!cabecera) {
+            stickyTop.value = 0;
+            return;
+        }
+
+        const posicion = window.getComputedStyle(cabecera).position;
+        const esFija = posicion === 'sticky' || posicion === 'fixed';
+
+        stickyTop.value = esFija ? Math.ceil(cabecera.getBoundingClientRect().height) : 0;
+    };
+
+    onMounted(() => {
+        medirCabecera();
+        window.addEventListener('resize', medirCabecera);
+
+        const cabecera = document.querySelector('.main-content > header');
+        if (cabecera && typeof ResizeObserver !== 'undefined') {
+            observadorCabecera = new ResizeObserver(medirCabecera);
+            observadorCabecera.observe(cabecera);
+        }
+    });
+
+    onBeforeUnmount(() => {
+        window.removeEventListener('resize', medirCabecera);
+        observadorCabecera?.disconnect();
+    });
+
+    // Envía la búsqueda al servidor (código o descripción).
+    const buscar = () => {
+        form.get(route('parameters'), { preserveState: true });
+    };
+
+    // Vacía el buscador y recarga el listado completo.
+    const limpiarBusqueda = () => {
+        form.search = '';
+        buscar();
+    };
+
     /*
      * Orden y pestañas de la lista.
      *
@@ -116,67 +165,112 @@
             <div class="flex flex-col gap-10">
                 <!-- ====== Table One Start -->
                 <div class="panel p-0">
-                    <div class="w-full p-4">
-                        <div class="grid grid-cols-3">
-                            <div class="col-span-3 sm:col-span-1">
-                                <form @submit.prevent="form.get(route('parameters'))">
-                                <label for="table-search" class="sr-only">Search</label>
-                                    <div class="relative">
-                                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                                            <svg class="w-5 h-5 text-gray-500 dark:text-gray-400" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path></svg>
-                                        </div>
-                                        <input v-model="form.search" type="text" id="table-search-users" class="block p-2 pl-10 text-sm text-gray-900 border border-gray-300 rounded-lg w-80 bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Buscar por cliente">
+                    <!-- Barra fija: búsqueda, acciones, orden y vista siempre visibles -->
+                    <div
+                        class="parameters-toolbar-sticky sticky z-30 rounded-t-2xl border-b border-gray-200/80 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-700/60 dark:bg-[#0e1726]/95"
+                        :style="{ top: `${stickyTop}px` }"
+                    >
+                        <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                            <form class="w-full xl:max-w-xl" role="search" @submit.prevent="buscar">
+                                <label for="parameters-search" class="sr-only">Buscar parámetro por código o descripción</label>
+                                <div class="flex items-stretch gap-2">
+                                    <div class="relative min-w-0 flex-1">
+                                        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 dark:text-gray-400">
+                                            <icon-search class="h-4 w-4" />
+                                        </span>
+                                        <input
+                                            id="parameters-search"
+                                            v-model="form.search"
+                                            type="text"
+                                            autocomplete="off"
+                                            class="form-input w-full ltr:pl-9 ltr:pr-9"
+                                            placeholder="Buscar por código o descripción"
+                                        >
+                                        <button
+                                            v-if="form.search"
+                                            type="button"
+                                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 transition hover:text-gray-600 dark:hover:text-gray-200"
+                                            aria-label="Limpiar búsqueda"
+                                            title="Limpiar búsqueda"
+                                            @click="limpiarBusqueda"
+                                        >
+                                            <icon-x class="h-4 w-4" />
+                                        </button>
                                     </div>
-                                </form>
-                            </div>
-                            <div class="col-span-3 sm:col-span-2">
+                                    <button
+                                        type="submit"
+                                        class="btn btn-primary shrink-0 gap-2 whitespace-nowrap px-3 sm:px-5"
+                                        aria-label="Buscar"
+                                        :disabled="form.processing"
+                                    >
+                                        <icon-search class="h-4 w-4" />
+                                        <span class="hidden sm:inline">Buscar</span>
+                                    </button>
+                                </div>
+                            </form>
+                            <div class="xl:shrink-0">
                                 <Keypad>
                                     <template #botones>
-                                        <Link :href="route('parameters_create')" class="inline-block px-6 py-2.5 bg-blue-900 text-white font-medium text-xs leading-tight uppercase rounded shadow-md hover:bg-blue-700 hover:shadow-lg focus:bg-blue-700 focus:shadow-lg focus:outline-none focus:ring-0 active:bg-blue-800 active:shadow-lg transition duration-150 ease-in-out">Nuevo</Link>
+                                        <Link :href="route('parameters_create')" class="btn btn-primary gap-2 whitespace-nowrap text-xs uppercase">
+                                            <icon-plus class="h-4 w-4" />
+                                            Nuevo
+                                        </Link>
                                     </template>
                                 </Keypad>
                             </div>
                         </div>
-                    </div>
-                    <!-- Orden y vista: por prefijo (IA, SC, PO...) o por código completo -->
-                    <div class="flex flex-wrap items-center gap-2 px-4 pb-4">
-                        <span class="text-sm text-gray-500 dark:text-gray-400">Ordenar:</span>
-                        <button
-                            type="button"
-                            class="btn"
-                            :class="criterio === 'prefijo' ? 'btn-primary' : 'btn-outline-primary'"
-                            @click="criterio = 'prefijo'"
-                        >
-                            Por prefijo
-                        </button>
-                        <button
-                            type="button"
-                            class="btn"
-                            :class="criterio === 'codigo' ? 'btn-primary' : 'btn-outline-primary'"
-                            @click="criterio = 'codigo'"
-                        >
-                            Por código
-                        </button>
-                        <span class="mx-2 h-5 w-px bg-gray-300 dark:bg-gray-600"></span>
-                        <button
-                            type="button"
-                            class="btn"
-                            :class="vista === 'lista' ? 'btn-primary' : 'btn-outline-primary'"
-                            @click="vista = 'lista'"
-                        >
-                            Lista
-                        </button>
-                        <button
-                            type="button"
-                            class="btn"
-                            :class="vista === 'pestanas' ? 'btn-primary' : 'btn-outline-primary'"
-                            @click="verPestanas"
-                        >
-                            Pestañas
-                        </button>
+                        <!-- Orden y vista: por prefijo (IA, SC, PO...) o por código completo -->
+                        <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-100 pt-3 dark:border-white-light/10">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Ordenar</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        :class="criterio === 'prefijo' ? 'btn-primary' : 'btn-outline-primary'"
+                                        :aria-pressed="criterio === 'prefijo'"
+                                        @click="criterio = 'prefijo'"
+                                    >
+                                        Por prefijo
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        :class="criterio === 'codigo' ? 'btn-primary' : 'btn-outline-primary'"
+                                        :aria-pressed="criterio === 'codigo'"
+                                        @click="criterio = 'codigo'"
+                                    >
+                                        Por código
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Vista</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        :class="vista === 'lista' ? 'btn-primary' : 'btn-outline-primary'"
+                                        :aria-pressed="vista === 'lista'"
+                                        @click="vista = 'lista'"
+                                    >
+                                        Lista
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        :class="vista === 'pestanas' ? 'btn-primary' : 'btn-outline-primary'"
+                                        :aria-pressed="vista === 'pestanas'"
+                                        @click="verPestanas"
+                                    >
+                                        Pestañas
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <!-- Pestañas por prefijo: una por cómo empiezan los códigos de ese momento -->
-                    <div v-if="vista === 'pestanas'" class="flex flex-wrap gap-2 px-4 pb-4">
+                    <div v-if="vista === 'pestanas'" class="flex flex-wrap gap-2 px-4 pb-2 pt-3">
                         <button
                             type="button"
                             class="btn"
