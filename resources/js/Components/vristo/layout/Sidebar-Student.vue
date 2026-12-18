@@ -25,7 +25,11 @@
     const activeSection = ref('courses');
     const expandedSections = ref({});
     const isChatExpanded = ref(false);
+    const isSupportExpanded = ref(false);
     const teachers = ref([]);
+
+    // Enlace de WhatsApp del parámetro PE. Si no hay enlace, el botón no se muestra.
+    const supportWhatsappUrl = computed(() => page.props.supportWhatsappUrl || '');
 
     // Menú de navegación del estudiante
     const studentMenu = ref([
@@ -335,6 +339,10 @@
         localStorage.setItem('studentChatExpanded', isChatExpanded.value);
     };
 
+    const toggleSupport = () => {
+        isSupportExpanded.value = !isSupportExpanded.value;
+    };
+
 </script>
 <template>
     <div :class="{ 'dark text-white-dark': store.semidark }">
@@ -403,6 +411,54 @@
                             </div>
                         </div>
                         <template v-for="menuItem in visibleStudentMenu" :key="menuItem.id">
+                            <!-- Botón de soporte: se muestra encima del chatbot solo si hay enlace de WhatsApp -->
+                            <li v-if="menuItem.id === 'chat' && supportWhatsappUrl" class="menu nav-item">
+                                <button
+                                    @click="toggleSupport"
+                                    class="nav-link group w-full px-4 py-3 text-sm font-medium rounded-xl transition-all duration-200 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                    :class="{ 'bg-emerald-50 dark:bg-emerald-900/20': isSupportExpanded }"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-3">
+                                            <i class="ri-customer-service-2-line text-xl text-emerald-600 dark:text-emerald-400"></i>
+                                            <span class="font-medium">Necesito Ayuda/Soporte</span>
+                                        </div>
+                                        <svg
+                                            class="w-4 h-4 transition-transform duration-200"
+                                            :class="{ 'rotate-180': isSupportExpanded }"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </div>
+                                </button>
+
+                                <transition
+                                    enter-active-class="transition-all duration-200 ease-out"
+                                    enter-from-class="opacity-0 max-h-0"
+                                    enter-to-class="opacity-100 max-h-96"
+                                    leave-active-class="transition-all duration-200 ease-in"
+                                    leave-from-class="opacity-100 max-h-96"
+                                    leave-to-class="opacity-0 max-h-0"
+                                >
+                                    <div v-if="isSupportExpanded" class="overflow-hidden">
+                                        <div class="mt-2 ml-4">
+                                            <a
+                                                :href="supportWhatsappUrl"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200 bg-gradient-to-r from-gray-50 to-transparent dark:from-gray-800 dark:to-transparent hover:from-emerald-50 hover:to-transparent dark:hover:from-emerald-900/30 dark:hover:to-transparent text-gray-700 dark:text-gray-300 hover:text-emerald-700 dark:hover:text-emerald-300"
+                                            >
+                                                <i class="ri-whatsapp-line text-xl text-emerald-600 dark:text-emerald-400"></i>
+                                                <span class="font-medium">Escribir por WhatsApp</span>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </transition>
+                            </li>
+
                             <li v-if="!menuItem.expandable" class="menu nav-item">
                                 <!-- Sin suscripción o acceso: se muestra el ícono pero bloqueado con tooltip -->
                                 <div
