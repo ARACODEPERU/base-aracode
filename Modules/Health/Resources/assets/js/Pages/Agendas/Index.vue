@@ -5,7 +5,6 @@ import { Dialog, DialogOverlay, DialogPanel, TransitionChild, TransitionRoot } f
 import { Head, router, useForm } from '@inertiajs/vue3';
 import Multiselect from '@suadelabs/vue3-multiselect';
 import '@suadelabs/vue3-multiselect/dist/vue3-multiselect.css';
-import Swal from 'sweetalert2';
 import InputError from '@/Components/InputError.vue';
 import IconCalendar from '@/Components/vristo/icon/icon-calendar.vue';
 import IconClock from '@/Components/vristo/icon/icon-clock.vue';
@@ -453,9 +452,12 @@ const selectTime = (slot) => {
     form.time_appointmen = slot.start;
 };
 
-const submitWithAxios = () => {
+// Guarda la cita y devuelve el mensaje de exito; si falla, lanza el error
+// para que la confirmacion lo muestre en el mismo canal.
+const saveAppointment = () => new Promise((resolve, reject) => {
     form.clearErrors();
-    axios.post(route('heal_agendas_appointments_store'), form.data()).then((response) => {
+
+    axios.post(route('heal_agendas_appointments_store'), form.data()).then(() => {
         const savedDoctorId = form.doctor_id?.code;
         const savedDate = form.date_appointmen;
         const mustMoveAgenda = selectedDoctor.value?.code !== savedDoctorId || selectedDate.value !== savedDate;
@@ -468,57 +470,56 @@ const submitWithAxios = () => {
         }
 
         closeAppointmentModal();
-        showMessage('La cita se registró correctamente.');
+        resolve('La cita se registró correctamente.');
     }).catch((error) => {
         if (error.response?.status === 422) {
-            form.setError(error.response.data.errors || {});
-            const message = Object.values(error.response.data.errors || {}).flat().join(' ');
-            showMessage(message || 'Revisa los datos de la cita.', 'error');
+            form.setError(error.response?.data?.errors || {});
             loadAvailability();
         }
+
+        const errors = error.response?.data?.errors || {};
+        const message = Object.values(errors).flat().filter(Boolean).join(' ');
+
+        reject(new Error(message || 'No se pudo registrar la cita.'));
     });
-};
+});
 
 const confirmAndSave = async () => {
     if (isOutsideNormalHours(form.time_appointmen)) {
-        const result = await Swal.fire({
-            icon: 'warning',
-            title: 'Fuera del horario normal',
-            text: `Se está agendando fuera del horario normal (${formatTimeLabel(props.normalStart)} a ${formatTimeLabel(props.normalEnd)}).`,
-            showCancelButton: true,
-            confirmButtonText: 'Agendar de todos modos',
-            cancelButtonText: 'Cancelar',
-            customClass: {
-                popup: 'sweet-alerts',
-                confirmButton: 'btn btn-warning',
-                cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
-            },
-            buttonsStyling: false,
-            reverseButtons: true,
-            padding: '2em',
-        });
+        const result = await window.alertaSistema(
+            'Fuera del horario normal',
+            `Se está agendando fuera del horario normal (${formatTimeLabel(props.normalStart)} a ${formatTimeLabel(props.normalEnd)}).`,
+            'warning',
+            {
+                duration: 0,
+                showCancelButton: true,
+                confirmButtonText: 'Agendar de todos modos',
+                cancelButtonText: 'Cancelar',
+                loadingText: 'Guardando cita...',
+                showLoaderOnConfirm: true,
+                onConfirm: saveAppointment,
+                preConfirm: saveAppointment,
+            }
+        );
 
-        if (!result.isConfirmed) {
+        if (!result?.isConfirmed) {
             return;
         }
+
+        if (window.alertaSistema.enAracodito?.()) {
+            return;
+        }
+
+        if (result.value) {
+            window.alertaSistema('Cita registrada', result.value, 'success');
+        }
+
+        return;
     }
 
-    submitWithAxios();
-};
-
-const showMessage = (msg = '', type = 'success') => {
-    const toast = Swal.mixin({
-        toast: true,
-        position: 'top',
-        showConfirmButton: false,
-        timer: 3000,
-        customClass: { container: 'toast' },
-    });
-    toast.fire({
-        icon: type,
-        title: msg,
-        padding: '10px 20px',
-    });
+    saveAppointment()
+        .then((message) => window.alertaSistema('Cita registrada', message, 'success'))
+        .catch((error) => window.alertaSistema('No se pudo guardar', error.message, 'error'));
 };
 
 const isWithinWorkingHours = (timeMinutes) => {
@@ -743,53 +744,58 @@ const onDrop = (dateStr, time) => {
         return eventOverlapsSlot(event, targetMinutes);
     });
 
-    let swalTitle = '';
-    let swalHtml = '';
-    let swalIcon = '';
+    let dialogTitle = '';
+    let dialogText = '';
+    let dialogIcon = '';
 
     if (hasOccupiedSlot && durationWillReduce) {
-        swalIcon = 'warning';
-        swalTitle = 'Atención';
-        swalHtml = `
-            El horario <strong>${formatTimeLabel(time)}</strong> del <strong>${dateStr}</strong> ya tiene un evento y solo hay espacio para <strong>${durationLabel(finalDuration)}</strong> (la cita original dura ${durationLabel(originalDuration)}).
-            <br><br><small class="text-white-dark">La cita se reubicará con ${durationLabel(finalDuration)} de duración, reemplazando la existente.</small>
-        `;
+        dialogIcon = 'warning';
+        dialogTitle = 'Atención';
+        dialogText = `El horario ${formatTimeLabel(time)} del ${dateStr} ya tiene un evento y solo hay espacio para ${durationLabel(finalDuration)} (la cita original dura ${durationLabel(originalDuration)}). La cita se reubicará con ${durationLabel(finalDuration)} de duración, reemplazando la existente.`;
     } else if (hasOccupiedSlot) {
-        swalIcon = 'warning';
-        swalTitle = 'Slot ocupado';
-        swalHtml = `El horario <strong>${formatTimeLabel(time)}</strong> del <strong>${dateStr}</strong> ya tiene un evento. ¿Reagendar de todos modos?<br><br><small class="text-white-dark">La cita existente se reemplazará.</small>`;
+        dialogIcon = 'warning';
+        dialogTitle = 'Slot ocupado';
+        dialogText = `El horario ${formatTimeLabel(time)} del ${dateStr} ya tiene un evento. ¿Reagendar de todos modos? La cita existente se reemplazará.`;
     } else if (durationWillReduce) {
-        swalIcon = 'info';
-        swalTitle = 'Duración reducida';
-        swalHtml = `La cita original dura <strong>${durationLabel(originalDuration)}</strong>, pero en ese horario solo hay espacio para <strong>${durationLabel(finalDuration)}</strong>. La duración se reducirá automáticamente.`;
+        dialogIcon = 'info';
+        dialogTitle = 'Duración reducida';
+        dialogText = `La cita original dura ${durationLabel(originalDuration)}, pero en ese horario solo hay espacio para ${durationLabel(finalDuration)}. La duración se reducirá automáticamente.`;
     }
 
-    if (swalTitle) {
-        Swal.fire({
-            icon: swalIcon,
-            title: swalTitle,
-            html: swalHtml,
+    if (dialogTitle) {
+        const reagendar = async () => ({
+            message: await moveAppointment(sourceId, dateStr, time, finalDuration),
+            type: 'success',
+        });
+
+        window.alertaSistema(dialogTitle, dialogText, dialogIcon, {
+            duration: 0,
             showCancelButton: true,
             confirmButtonText: hasOccupiedSlot ? 'Sí, reagendar' : 'Reducir y reagendar',
             cancelButtonText: 'Cancelar',
-            customClass: {
-                popup: 'sweet-alerts',
-                confirmButton: 'btn btn-warning',
-                cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
-            },
-            buttonsStyling: false,
-            reverseButtons: true,
-            padding: '2em',
+            loadingText: 'Reagendando cita...',
+            showLoaderOnConfirm: true,
+            onConfirm: reagendar,
+            preConfirm: reagendar,
         }).then((result) => {
-            if (result.isConfirmed) {
-                moveAppointment(sourceId, dateStr, time, finalDuration);
-            } else {
+            if (!result?.isConfirmed) {
                 draggedEvent.value = null;
                 dragOverTarget.value = null;
+                return;
+            }
+
+            if (window.alertaSistema.enAracodito?.()) {
+                return;
+            }
+
+            if (result.value?.message) {
+                window.alertaSistema('Cita reagendada', result.value.message, 'success');
             }
         });
     } else {
-        moveAppointment(sourceId, dateStr, time, finalDuration);
+        moveAppointment(sourceId, dateStr, time, finalDuration)
+            .then((message) => window.alertaSistema('Cita reagendada', message, 'success'))
+            .catch((error) => window.alertaSistema('No se pudo reagendar', error.message, 'error'));
     }
 };
 
@@ -866,20 +872,22 @@ const moveAppointment = (appointmentId, targetDate, targetTime, durationMinutes)
     requestAnimationFrame(() => scrollToSlot(targetDate, targetTime));
 
     moveLoading.value = true;
-    axios.post(route('heal_agendas_appointments_move'), {
+
+    return axios.post(route('heal_agendas_appointments_move'), {
         appointment_id: appointmentId,
         doctor_id: selectedDoctor.value?.code,
         date: targetDate,
         time: targetTime,
         duration_minutes: durationMinutes,
     }).then(() => {
-        showMessage('Cita reagendada correctamente.');
         loadAgenda({ silent: true });
+        return 'Cita reagendada correctamente.';
     }).catch((error) => {
         daysData.value = previousDaysData;
         const errors = error.response?.data?.errors || {};
-        const message = Object.values(errors).flat().join(' ');
-        showMessage(message || 'No se pudo reagendar la cita.', 'error');
+        const message = Object.values(errors).flat().filter(Boolean).join(' ');
+
+        throw new Error(message || 'No se pudo reagendar la cita.');
     }).finally(() => {
         moveLoading.value = false;
         draggedEvent.value = null;
@@ -1379,7 +1387,8 @@ onBeforeUnmount(() => {
                                             </div>
                                             <div>
                                                 <label class="mb-1 block font-semibold">Hora</label>
-                                                <input v-model="form.time_appointmen" type="time" class="form-input" step="900" />
+                                                <!-- step=60: los horarios libres pueden caer en cualquier minuto (p. ej. 07:54) y con step=900 el navegador bloquea el envio -->
+                                                <input v-model="form.time_appointmen" type="time" class="form-input" step="60" />
                                                 <InputError :message="form.errors.time_appointmen" class="mt-1" />
                                             </div>
                                             <div>

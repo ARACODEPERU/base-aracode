@@ -1,9 +1,8 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import Navigation from '@/Components/vristo/layout/Navigation.vue';
-import Swal from 'sweetalert2';
 
 const props = defineProps({
     channel: {
@@ -133,30 +132,25 @@ const expiredGrant = computed(() => {
 });
 
 const flash = (icon, title, text) => {
-    Swal.fire(Swal.fire({ padding: '2em', 
-        icon,
-        title,
-        text,
-        customClass: { popup: 'sweet-alerts', confirmButton: icon === 'error' ? 'btn btn-danger' : 'btn btn-success' },
-        buttonsStyling: false,
-    }));
+    window.alertaSistema(title, text, icon);
 };
 
 // Enlazar la agenda principal expone las citas de TODOS los doctores en esa
 // cuenta de Google: se pide confirmación clara antes de salir a Google.
 const confirmPrincipalConnect = async (url) => {
-    const result = await Swal.fire(Swal.fire({ padding: '2em', 
-        icon: 'warning',
-        title: 'Vas a enlazar la agenda principal',
-        html: 'Esta cuenta de Google es la <strong>agenda principal del consultorio</strong>. Las citas de <strong>todos los doctores</strong> se verán en ese calendario.<br><br>Si solo quieres enlazar la agenda de un doctor, hazlo desde su propia agenda (Agendas › Conectar mi Google Calendar).',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, enlazar agenda principal',
-        cancelButtonText: 'Cancelar',
-        customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-outline-secondary' },
-        buttonsStyling: false,
-    }));
+    const result = await window.alertaSistema(
+        'Vas a enlazar la agenda principal',
+        'Esta cuenta de Google es la agenda principal del consultorio. Las citas de todos los doctores se verán en ese calendario. Si solo quieres enlazar la agenda de un doctor, hazlo desde su propia agenda (Agendas › Conectar mi Google Calendar).',
+        'warning',
+        {
+            duration: 0,
+            showCancelButton: true,
+            confirmButtonText: 'Sí, enlazar agenda principal',
+            cancelButtonText: 'Cancelar',
+        }
+    );
 
-    if (result.isConfirmed) {
+    if (result?.isConfirmed) {
         window.location.href = url;
     }
 };
@@ -395,21 +389,39 @@ const testConnection = () => {
     post('heal_google_calendar_test');
 };
 
-const disconnect = () => {
-    Swal.fire(Swal.fire({ padding: '2em', 
-        icon: 'warning',
-        title: '¿Desconectar la cuenta de Google?',
-        text: 'Se revoca el permiso en tu cuenta de Google y se olvida la conexión. Las citas ya sincronizadas no se tocan.',
-        showCancelButton: true,
-        confirmButtonText: 'Desconectar',
-        cancelButtonText: 'Cancelar',
-        customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-secondary' },
-        buttonsStyling: false,
-    })).then((result) => {
-        if (result.isConfirmed) {
-            post('heal_google_calendar_disconnect');
-        }
+const disconnect = async () => {
+    const desconectar = () => new Promise((resolve, reject) => {
+        router.post(route('heal_google_calendar_disconnect'), {}, {
+            preserveScroll: true,
+            onSuccess: () => resolve({
+                message: 'La cuenta de Google se desconectó correctamente.',
+                type: 'success',
+            }),
+            onError: () => reject(new Error('No se pudo desconectar la cuenta de Google.')),
+        });
     });
+
+    const result = await window.alertaSistema(
+        '¿Desconectar la cuenta de Google?',
+        'Se revoca el permiso en tu cuenta de Google y se olvida la conexión. Las citas ya sincronizadas no se tocan.',
+        'warning',
+        {
+            duration: 0,
+            showCancelButton: true,
+            confirmButtonText: 'Desconectar',
+            cancelButtonText: 'Cancelar',
+            loadingText: 'Desconectando cuenta...',
+            showLoaderOnConfirm: true,
+            onConfirm: desconectar,
+            preConfirm: desconectar,
+        }
+    );
+
+    if (!result?.isConfirmed) return;
+    if (window.alertaSistema.enAracodito?.()) return;
+    if (result.value) {
+        window.alertaSistema('Cuenta desconectada', result.value.message, 'success');
+    }
 };
 
 const review = (item) => {
@@ -437,6 +449,9 @@ const discard = (item) => {
 
 <template>
     <AppLayout title="Google Calendar">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <Navigation>
             <li class="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
                 <span>Salud</span>

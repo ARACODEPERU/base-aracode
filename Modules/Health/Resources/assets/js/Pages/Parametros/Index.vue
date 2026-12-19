@@ -1,8 +1,7 @@
 <script setup>
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import { ref } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
-import Swal from 'sweetalert2';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import DoctorGoogleLinkModal from '../../Components/DoctorGoogleLinkModal.vue';
 
 const props = defineProps({
@@ -41,19 +40,37 @@ const openLink = (doctor) => {
 const canOperate = (doctor) => props.canManageAll || doctor.isOwn;
 
 const disconnect = async (doctor) => {
-    const result = await Swal.fire(Swal.fire({ padding: '2em', 
-        icon: 'warning',
-        title: 'Desenlazar la agenda de Google',
-        text: `Las citas que ya están en el calendario de ${doctor.name} se quedan ahí, pero ya no se actualizarán.`,
-        showCancelButton: true,
-        confirmButtonText: 'Desenlazar',
-        cancelButtonText: 'Cancelar',
-        customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-outline-secondary' },
-        buttonsStyling: false,
-    }));
+    const desenlazar = () => new Promise((resolve, reject) => {
+        router.post(route('heal_doctor_google_disconnect', { doctor: doctor.code }), {}, {
+            preserveScroll: true,
+            onSuccess: () => resolve({
+                message: `La agenda de ${doctor.name} quedó desenlazada de Google.`,
+                type: 'success',
+            }),
+            onError: () => reject(new Error('No se pudo desenlazar la agenda. Inténtalo de nuevo.')),
+        });
+    });
 
-    if (result.isConfirmed) {
-        router.post(route('heal_doctor_google_disconnect', { doctor: doctor.code }), {}, { preserveScroll: true });
+    const result = await window.alertaSistema(
+        'Desenlazar la agenda de Google',
+        `Las citas que ya están en el calendario de ${doctor.name} se quedan ahí, pero ya no se actualizarán.`,
+        'warning',
+        {
+            duration: 0,
+            showCancelButton: true,
+            confirmButtonText: 'Desenlazar',
+            cancelButtonText: 'Cancelar',
+            loadingText: 'Desenlazando agenda...',
+            showLoaderOnConfirm: true,
+            onConfirm: desenlazar,
+            preConfirm: desenlazar,
+        }
+    );
+
+    if (!result?.isConfirmed) return;
+    if (window.alertaSistema.enAracodito?.()) return;
+    if (result.value) {
+        window.alertaSistema('Agenda desenlazada', result.value.message, 'success');
     }
 };
 
@@ -71,6 +88,9 @@ const saveOptions = () => {
 
 <template>
     <AppLayout title="Parámetros">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <ul class="flex space-x-2 rtl:space-x-reverse">
             <li>
                 <a href="javascript:;" class="text-primary hover:underline">Salud</a>

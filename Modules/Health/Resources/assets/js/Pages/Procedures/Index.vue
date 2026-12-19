@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import Navigation from '@/Components/vristo/layout/Navigation.vue';
 import Pagination from '@/Components/Pagination.vue';
@@ -15,7 +15,6 @@ import IconPlus from '@/Components/vristo/icon/icon-plus.vue';
 import IconSearch from '@/Components/vristo/icon/icon-search.vue';
 import IconTooth from '@/Components/vristo/icon/icon-tooth.vue';
 import IconTrash from '@/Components/vristo/icon/icon-trash.vue';
-import Swal from 'sweetalert2';
 import PendingSignatureReminder from '../../Components/PendingSignatureReminder.vue';
 
 const props = defineProps({
@@ -181,13 +180,6 @@ const statusClass = (charge) => {
     }[charge.status] || 'bg-secondary');
 };
 
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#039;',
-}[character]));
 
 const saleDocumentLabel = (document) => {
     if (!document) {
@@ -312,7 +304,7 @@ const addChargeRow = (procedure, data = {}) => {
 
 const addManualChargeRow = () => {
     if (!selectedProcedure.value) {
-        Swal.fire({ icon: 'info', title: 'Selecciona procedimiento', text: 'Elige un procedimiento para agregarlo al cobro.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Selecciona procedimiento', 'Elige un procedimiento para agregarlo al cobro.', 'info');
         return;
     }
 
@@ -338,7 +330,7 @@ const addTreatmentAsCharge = (treatment) => {
     const procedure = procedureById(treatment.suggested_procedure_id);
 
     if (!procedure) {
-        Swal.fire({ icon: 'info', title: 'Sin procedimiento sugerido', text: 'Elige manualmente un procedimiento del catálogo para este tratamiento.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Sin procedimiento sugerido', 'Elige manualmente un procedimiento del catálogo para este tratamiento.', 'info');
         return;
     }
 
@@ -350,7 +342,7 @@ const addTreatmentAsCharge = (treatment) => {
 
 const addTreatmentsFromAttention = () => {
     if (!attentionSearch.selected?.treatments?.length) {
-        Swal.fire({ icon: 'info', title: 'Sin tratamientos', text: 'La atención seleccionada no tiene tratamientos realizados para sugerir.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Sin tratamientos', 'La atención seleccionada no tiene tratamientos realizados para sugerir.', 'info');
         return;
     }
 
@@ -386,7 +378,7 @@ const saveProcedure = () => {
         preserveScroll: true,
         onSuccess: () => {
             resetProcedureForm();
-            Swal.fire({ icon: 'success', title: 'Guardado', text: 'Procedimiento guardado correctamente.', customClass: 'sweet-alerts', padding: '2em' });
+            window.alertaSistema('Guardado', 'Procedimiento guardado correctamente.', 'success');
         },
     };
 
@@ -400,7 +392,7 @@ const saveProcedure = () => {
 
 const saveCharge = () => {
     if (!chargeForm.charges.length) {
-        Swal.fire({ icon: 'info', title: 'Agrega procedimientos', text: 'Selecciona tratamientos de una atención o agrega procedimientos manualmente.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Agrega procedimientos', 'Selecciona tratamientos de una atención o agrega procedimientos manualmente.', 'info');
         return;
     }
 
@@ -420,7 +412,7 @@ const saveCharge = () => {
             patientSearch.term = '';
             attentionSearch.selected = null;
             attentionSearch.options = [];
-            Swal.fire({ icon: 'success', title: 'Cobro registrado', text: 'El procedimiento quedó pendiente de facturación.', customClass: 'sweet-alerts', padding: '2em' });
+            window.alertaSistema('Cobro registrado', 'El procedimiento quedó pendiente de facturación.', 'success');
         },
     });
 };
@@ -438,91 +430,85 @@ const changeStatus = (charge, status) => {
 };
 
 const confirmReleaseCharge = (charge) => {
-    Swal.fire({
-        icon: 'question',
-        title: '¿Liberar cobro?',
-        html: `<p class="text-sm">El cobro <strong>${escapeHtml(charge.name_snapshot || 'seleccionado')}</strong> volverá a la lista de pendientes por documentar.</p>`,
-        showCancelButton: true,
-        confirmButtonText: 'Sí, liberar',
-        cancelButtonText: 'Cancelar',
-        padding: '2em',
-        customClass: 'sweet-alerts',
-    }).then((result) => {
-        if (!result.isConfirmed) {
-            return;
-        }
-
+    const chargeName = charge.name_snapshot || 'seleccionado';
+    const liberar = () => new Promise((resolve, reject) => {
         router.put(route('heal_patient_charges_release', charge.id), {}, {
             preserveScroll: true,
             onSuccess: () => {
                 router.reload({ only: ['charges'] });
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Cobro liberado',
-                    text: 'El cobro vuelve a estar pendiente por documentar.',
-                    padding: '2em',
-                    customClass: 'sweet-alerts',
-                });
+                resolve('El cobro vuelve a estar pendiente por documentar.');
             },
             onError: (errors) => {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'No se pudo liberar',
-                    text: errors.status || 'El cobro no está en preparación.',
-                    padding: '2em',
-                    customClass: 'sweet-alerts',
-                });
+                reject(new Error(errors.status || 'El cobro no está en preparación.'));
             },
         });
+    });
+
+    window.alertaSistema(
+        '¿Liberar cobro?',
+        `El cobro ${chargeName} volverá a la lista de pendientes por documentar.`,
+        'question',
+        {
+            duration: 0,
+            showCancelButton: true,
+            confirmButtonText: 'Sí, liberar',
+            cancelButtonText: 'Cancelar',
+            loadingText: 'Liberando cobro...',
+            showLoaderOnConfirm: true,
+            onConfirm: liberar,
+            preConfirm: liberar,
+        }
+    ).then((result) => {
+        if (!result?.isConfirmed || window.alertaSistema.enAracodito?.()) {
+            return;
+        }
+
+        if (result.value) {
+            window.alertaSistema('Cobro liberado', result.value, 'success');
+        }
     });
 };
 
 const confirmCancelCharge = (charge) => {
     const documentWarning = saleDocumentWarning(charge);
-    const chargeName = escapeHtml(charge.name_snapshot || 'seleccionado');
-
-    Swal.fire({
-        title: '¿Anular procedimiento/cobro?',
-        html: `
-            <div class="flex flex-col items-center gap-3 text-center">
-                <div class="flex h-20 w-20 items-center justify-center rounded-full bg-danger/10 text-danger">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 6h18" />
-                        <path d="M8 6V4h8v2" />
-                        <path d="M19 6l-1 14H6L5 6" />
-                        <path d="M10 11v5" />
-                        <path d="M14 11v5" />
-                    </svg>
-                </div>
-                <div>
-                    <p class="mb-2 text-sm">Se marcará como <strong>Anulado</strong> el cobro <strong>${chargeName}</strong>.</p>
-                    ${documentWarning ? `<p class="rounded bg-warning/10 p-3 text-sm text-warning">${documentWarning}</p>` : '<p class="text-sm text-white-dark">Esta acción no elimina el registro, solo cambia su estado.</p>'}
-                </div>
-            </div>
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Sí, anular',
-        cancelButtonText: 'Cancelar',
-        padding: '2em',
-        customClass: 'sweet-alerts',
-    }).then((result) => {
-        if (!result.isConfirmed) {
-            return;
-        }
-
+    const chargeName = charge.name_snapshot || 'seleccionado';
+    const text = `Se marcará como Anulado el cobro ${chargeName}. ${documentWarning || 'Esta acción no elimina el registro, solo cambia su estado.'}`;
+    const anular = () => new Promise((resolve, reject) => {
         router.put(route('heal_patient_charges_status', charge.id), { status: 'cancelled' }, {
             preserveScroll: true,
             onSuccess: () => {
                 router.reload({ only: ['charges'] });
-                Swal.fire({
-                    icon: documentWarning ? 'warning' : 'success',
-                    title: 'Cobro anulado',
-                    text: documentWarning || 'El procedimiento/cobro fue anulado correctamente.',
-                    padding: '2em',
-                    customClass: 'sweet-alerts',
+                resolve({
+                    message: documentWarning || 'El procedimiento/cobro fue anulado correctamente.',
+                    type: documentWarning ? 'warning' : 'success',
                 });
             },
+            onError: () => reject(new Error('No se pudo anular el procedimiento/cobro.')),
         });
+    });
+
+    window.alertaSistema(
+        '¿Anular procedimiento/cobro?',
+        text,
+        documentWarning ? 'warning' : 'question',
+        {
+            duration: 0,
+            showCancelButton: true,
+            confirmButtonText: 'Sí, anular',
+            cancelButtonText: 'Cancelar',
+            loadingText: 'Anulando cobro...',
+            showLoaderOnConfirm: true,
+            onConfirm: anular,
+            preConfirm: anular,
+        }
+    ).then((result) => {
+        if (!result?.isConfirmed || window.alertaSistema.enAracodito?.()) {
+            return;
+        }
+
+        if (result.value?.message) {
+            window.alertaSistema('Cobro anulado', result.value.message, result.value.type || 'success');
+        }
     });
 };
 
@@ -530,7 +516,7 @@ const openSalesReviewModal = (group) => {
     const pendingCharges = group.charges.filter((charge) => needsSaleDocument(charge));
 
     if (!pendingCharges.length) {
-        Swal.fire({ icon: 'info', title: 'Sin cobros por documentar', text: 'Este paciente no tiene cobros pendientes o pagados sin documento para enviar a Sales.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Sin cobros por documentar', 'Este paciente no tiene cobros pendientes o pagados sin documento para enviar a Sales.', 'info');
         return;
     }
 
@@ -557,12 +543,12 @@ const prepareSalesReview = (chargeIds = null) => {
     const uniquePatientIds = [...new Set(patientIds)];
 
     if (!idsToReview.length) {
-        Swal.fire({ icon: 'info', title: 'Sin cobros por documentar', text: 'Registra cobros pendientes o pagados sin documento antes de revisar en Sales.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Sin cobros por documentar', 'Registra cobros pendientes o pagados sin documento antes de revisar en Sales.', 'info');
         return;
     }
 
     if (uniquePatientIds.length > 1) {
-        Swal.fire({ icon: 'info', title: 'Elige un solo paciente', text: 'Marca solo los cobros pendientes del mismo paciente para enviarlos a Sales.', customClass: 'sweet-alerts', padding: '2em' });
+        window.alertaSistema('Elige un solo paciente', 'Marca solo los cobros pendientes del mismo paciente para enviarlos a Sales.', 'info');
         return;
     }
 
@@ -572,34 +558,21 @@ const prepareSalesReview = (chargeIds = null) => {
         preserveScroll: true,
         onStart: () => {
             reviewingSales.value = true;
-            Swal.fire({
-                title: 'Preparando Sales',
-                text: 'Estamos llevando los cobros al documento de venta.',
-                allowOutsideClick: false,
-                backdrop: true,
-                didOpen: () => Swal.showLoading(),
-                customClass: 'sweet-alerts',
-                padding: '2em',
-            });
         },
         onError: (errors) => {
             reviewingSales.value = false;
-            Swal.fire({
-                icon: 'error',
-                title: 'No se pudo revisar en Sales',
-                text: errors.charges || errors.charge_ids || 'Revisa que los cobros esten pendientes y sean del mismo paciente.',
-                customClass: 'sweet-alerts',
-                padding: '2em',
-            });
+            window.alertaSistema(
+                'No se pudo revisar en Sales',
+                errors.charges || errors.charge_ids || 'Revisa que los cobros esten pendientes y sean del mismo paciente.',
+                'error'
+            );
         },
         onSuccess: () => {
             reviewingSales.value = false;
-            Swal.close();
             closeSalesReviewModal();
         },
         onFinish: () => {
             reviewingSales.value = false;
-            Swal.close();
         },
     });
 };
@@ -611,6 +584,9 @@ const prepareSelectedSalesReview = () => {
 
 <template>
     <AppLayout title="Procedimientos/cobros">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <PendingSignatureReminder :items="pendingSignatures" />
 
         <Navigation :routeModule="route('health_dashboard')" :titleModule="'Salud'">

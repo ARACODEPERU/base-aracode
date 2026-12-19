@@ -1,9 +1,9 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import Modal from '@/Components/Modal.vue';
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import Navigation from '@/Components/vristo/layout/Navigation.vue';
-import Swal from 'sweetalert2';
 
 const props = defineProps({
     settings: {
@@ -79,13 +79,7 @@ const addTimeRange = () => {
 
 const removeTimeRange = (index) => {
     if (workingHours.value.length <= 1) {
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'warning',
-            title: 'Debe haber al menos un rango',
-            text: 'Se requiere al menos un rango de horario de atención.',
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-warning' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('Debe haber al menos un rango', 'Se requiere al menos un rango de horario de atención.', 'warning');
         return;
     }
     workingHours.value.splice(index, 1);
@@ -100,23 +94,11 @@ const submit = () => {
         .post(route('heal_settings_update'), {
             preserveScroll: true,
             onSuccess: () => {
-                Swal.fire(Swal.fire({ padding: '2em', 
-                    icon: 'success',
-                    title: 'Configuración guardada',
-                    text: 'Los cambios se aplicarán en toda la aplicación.',
-                    customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-                    buttonsStyling: false,
-                }));
+                window.alertaSistema('Configuración guardada', 'Los cambios se aplicarán en toda la aplicación.', 'success');
             },
             onError: (errors) => {
                 const message = Object.values(errors).flat().join(' ');
-                Swal.fire(Swal.fire({ padding: '2em', 
-                    icon: 'error',
-                    title: 'Error',
-                    text: message || 'No se pudo guardar la configuración.',
-                    customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-                    buttonsStyling: false,
-                }));
+                window.alertaSistema('Error', message || 'No se pudo guardar la configuración.', 'error');
             },
         });
 };
@@ -132,24 +114,11 @@ const handleLogoUpload = (event) => {
     axios.post(route('heal_settings_upload_logo'), formData)
         .then((response) => {
             establishmentLogo.value = response.data.logo_url;
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'success',
-                title: 'Logo actualizado',
-                timer: 2000,
-                showConfirmButton: false,
-                customClass: { popup: 'sweet-alerts' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Logo actualizado', 'El logo se actualizó correctamente.', 'success');
         })
         .catch((error) => {
             const message = error.response?.data?.message || 'No se pudo subir el logo.';
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'error',
-                title: 'Error',
-                text: message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Error', message, 'error');
         })
         .finally(() => {
             uploadingLogo.value = false;
@@ -163,13 +132,7 @@ const removeLogo = () => {
         })
         .catch((error) => {
             const message = error.response?.data?.message || 'No se pudo eliminar el logo.';
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'error',
-                title: 'Error',
-                text: message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Error', message, 'error');
         });
 };
 
@@ -191,38 +154,49 @@ const refreshTestDataSummary = () => {
         });
 };
 
-const confirmPassword = async (title, text, confirmButtonText, confirmButtonClass) => {
-    const result = await Swal.fire(Swal.fire({ padding: '2em', 
-        icon: 'warning',
+// Formulario propio de confirmación con contraseña (Aracodito no admite
+// campos de entrada). Se usa antes de generar o eliminar datos de prueba.
+const passwordDialog = reactive({
+    show: false,
+    title: '',
+    text: '',
+    confirmButtonText: '',
+    tone: 'btn-primary',
+    password: '',
+    error: '',
+    resolve: null,
+});
+
+const confirmPassword = (title, text, confirmButtonText, confirmButtonClass) => new Promise((resolve) => {
+    Object.assign(passwordDialog, {
+        show: true,
         title,
         text,
-        input: 'password',
-        inputLabel: 'Confirma con tu contraseña',
-        inputPlaceholder: 'Contraseña',
-        inputAttributes: {
-            autocomplete: 'current-password',
-        },
-        showCancelButton: true,
         confirmButtonText,
-        cancelButtonText: 'Cancelar',
-        customClass: {
-            popup: 'sweet-alerts',
-            confirmButton: `btn ${confirmButtonClass}`,
-            cancelButton: 'btn btn-outline-dark ltr:mr-3 rtl:ml-3',
-        },
-        buttonsStyling: false,
-        reverseButtons: true,
-        preConfirm: (password) => {
-            if (!password) {
-                Swal.showValidationMessage('Ingresa tu contraseña.');
-                return false;
-            }
+        tone: confirmButtonClass,
+        password: '',
+        error: '',
+        resolve,
+    });
+});
 
-            return password;
-        },
-    }));
+const closePasswordDialog = () => {
+    passwordDialog.show = false;
+    passwordDialog.resolve?.(null);
+    passwordDialog.resolve = null;
+};
 
-    return result.isConfirmed ? result.value : null;
+const submitPasswordDialog = () => {
+    if (!passwordDialog.password) {
+        passwordDialog.error = 'Ingresa tu contraseña.';
+        return;
+    }
+
+    const resolve = passwordDialog.resolve;
+    passwordDialog.show = false;
+    passwordDialog.resolve = null;
+    resolve?.(passwordDialog.password);
+    passwordDialog.password = '';
 };
 
 const generateTestData = async () => {
@@ -239,25 +213,13 @@ const generateTestData = async () => {
     axios.post(route('heal_test_data_generate'), { password })
         .then((response) => {
             testDataSummary.value = response.data.summary;
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'success',
-                title: 'Datos generados',
-                text: response.data.message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Datos generados', response.data.message, 'success');
         })
         .catch((error) => {
             const message = error.response?.data?.message
                 || Object.values(error.response?.data?.errors || {}).flat().join(' ')
                 || 'No se pudieron generar los datos de prueba.';
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'error',
-                title: 'Error',
-                text: message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Error', message, 'error');
         })
         .finally(() => {
             testDataProcessing.value = false;
@@ -278,25 +240,13 @@ const destroyTestData = async () => {
     axios.delete(route('heal_test_data_destroy'), { data: { password } })
         .then((response) => {
             testDataSummary.value = response.data.summary;
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'success',
-                title: 'Datos eliminados',
-                text: response.data.message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Datos eliminados', response.data.message, 'success');
         })
         .catch((error) => {
             const message = error.response?.data?.message
                 || Object.values(error.response?.data?.errors || {}).flat().join(' ')
                 || 'No se pudieron eliminar los datos de prueba.';
-            Swal.fire(Swal.fire({ padding: '2em', 
-                icon: 'error',
-                title: 'Error',
-                text: message,
-                customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-                buttonsStyling: false,
-            }));
+            window.alertaSistema('Error', message, 'error');
         })
         .finally(() => {
             testDataProcessing.value = false;
@@ -318,6 +268,9 @@ refreshTestDataSummary();
 
 <template>
     <AppLayout title="Configuración">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <Navigation :routeModule="route('health_dashboard')" :titleModule="'Salud'">
             <li class="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
                 <span>Configuración</span>
@@ -653,5 +606,43 @@ refreshTestDataSummary();
                 </div>
             </form>
         </div>
+        <!-- Confirmación con contraseña para los datos de prueba -->
+        <Modal :show="passwordDialog.show" max-width="md" @close="closePasswordDialog">
+            <form class="p-5" @submit.prevent="submitPasswordDialog">
+                <div class="flex items-start gap-3">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 9v4" />
+                            <path d="M12 17h.01" />
+                            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-base font-semibold">{{ passwordDialog.title }}</h3>
+                        <p class="mt-1 text-sm text-white-dark">{{ passwordDialog.text }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <label class="mb-1 block text-sm font-medium" for="settings-confirm-password">Confirma con tu contraseña</label>
+                    <input
+                        id="settings-confirm-password"
+                        v-model="passwordDialog.password"
+                        type="password"
+                        autocomplete="current-password"
+                        placeholder="Contraseña"
+                        class="form-input"
+                        :class="{ 'border-danger': passwordDialog.error }"
+                        @input="passwordDialog.error = ''"
+                    />
+                    <p v-if="passwordDialog.error" class="mt-1 text-xs text-danger">{{ passwordDialog.error }}</p>
+                </div>
+
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" class="btn btn-outline-dark" @click="closePasswordDialog">Cancelar</button>
+                    <button type="submit" class="btn" :class="passwordDialog.tone">{{ passwordDialog.confirmButtonText }}</button>
+                </div>
+            </form>
+        </Modal>
     </AppLayout>
 </template>

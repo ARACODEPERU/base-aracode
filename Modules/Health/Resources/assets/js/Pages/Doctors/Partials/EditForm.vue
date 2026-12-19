@@ -9,7 +9,6 @@ import Keypad from '@/Components/Keypad.vue';
 import DoctorProfessionalFields from '@/Components/Health/DoctorProfessionalFields.vue';
 import CropperImage from '@/Components/CropperImage.vue';
 import SelectCities from '@/Components/SelectCities.vue';
-import Swal2 from 'sweetalert2';
 import { ref, watch } from 'vue';
 
 const props = defineProps({
@@ -90,11 +89,7 @@ const updatePatient = () => {
         errorBag: 'updatePatient',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
-                title: 'Enhorabuena',
-                text: 'Se Actualizó correctamente',
-                icon: 'success',
-            }));
+            window.alertaSistema('Enhorabuena', 'Se actualizó correctamente', 'success');
             //form.reset()
         },
     });

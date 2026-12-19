@@ -1,9 +1,8 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import Navigation from '@/Components/vristo/layout/Navigation.vue';
-import Swal from 'sweetalert2';
 
 const props = defineProps({
     notices: {
@@ -124,24 +123,12 @@ const save = async () => {
             notices: blocks.value,
         });
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'success',
-            title: 'Avisos guardados',
-            text: data.message,
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('Avisos guardados', data.message, 'success');
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'error',
-            title: 'No se pudo guardar',
-            text: firstError || error.response?.data?.message || 'Revisa los datos e inténtalo de nuevo.',
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('No se pudo guardar', firstError || error.response?.data?.message || 'Revisa los datos e inténtalo de nuevo.', 'error');
     } finally {
         saving.value = false;
     }
@@ -162,13 +149,7 @@ const toggleChannel = async () => {
         savedChannelActive.value = channelActive.value;
     } catch (error) {
         channelActive.value = savedChannelActive.value;
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'error',
-            title: 'Error',
-            text: 'No se pudo cambiar el estado del canal.',
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('Error', 'No se pudo cambiar el estado del canal.', 'error');
     }
 };
 
@@ -179,24 +160,12 @@ const sendTest = async () => {
             key: testForm.key,
         });
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'success',
-            title: 'Prueba encolada',
-            text: data.message,
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('Prueba encolada', data.message, 'success');
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'error',
-            title: 'No se pudo enviar',
-            text: firstError || error.response?.data?.message || 'Revisa el número e inténtalo de nuevo.',
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('No se pudo enviar', firstError || error.response?.data?.message || 'Revisa el número e inténtalo de nuevo.', 'error');
     }
 };
 
@@ -206,26 +175,14 @@ const retry = async (delivery) => {
     try {
         const { data } = await axios.post(route('heal_appointment_notices_retry', [delivery.id]));
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'success',
-            title: 'Aviso encolado',
-            text: data.message,
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('Aviso encolado', data.message, 'success');
 
         reloadDeliveries();
     } catch (error) {
         const messages = error.response?.data?.errors || {};
         const firstError = Object.values(messages).flat().join(' ');
 
-        Swal.fire(Swal.fire({ padding: '2em', 
-            icon: 'error',
-            title: 'No se pudo reintentar',
-            text: firstError || error.response?.data?.message || 'Revisa el canal e inténtalo de nuevo.',
-            customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
-            buttonsStyling: false,
-        }));
+        window.alertaSistema('No se pudo reintentar', firstError || error.response?.data?.message || 'Revisa el canal e inténtalo de nuevo.', 'error');
     } finally {
         retrying.value = null;
     }
@@ -236,6 +193,9 @@ const channelReady = computed(() => Boolean(props.channel.configured) && channel
 
 <template>
     <AppLayout title="Avisos">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <Navigation>
             <li class="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
                 <span>Salud</span>

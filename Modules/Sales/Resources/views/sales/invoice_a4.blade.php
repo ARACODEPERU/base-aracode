@@ -1327,12 +1327,16 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                 @php
                     $moImVe = $document->getMtoImpVenta();
                     $moDeta = $document->getDetraccion()->getMount();
+                    $porcDeta = (float) $document->getDetraccion()->getPercent();
                     // La detraccion se expresa en soles; si la factura esta en
                     // dolares se convierte al TC del comprobante para el neto.
                     $tipoCambio = (float) ($exchangeRate ?? 0);
-                    $detraccionEnMoneda = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0
-                        ? $moDeta / $tipoCambio
-                        : $moDeta;
+                    $esDolar = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0;
+                    $totalEnSoles = $esDolar ? $moImVe * $tipoCambio : $moImVe;
+                    $detraccionEnMoneda = $esDolar ? $moDeta / $tipoCambio : $moDeta;
+                    // Importe sin redondear, para explicar como se obtuvo la detraccion.
+                    $detraccionSinRedondear = $totalEnSoles * $porcDeta / 100;
+                    $redondeoDetraccion = abs($moDeta - $detraccionSinRedondear) > 0.000001;
                 @endphp
                 <div class="px-14 py-2 text-xs text-neutral-700">
                     <table style="width: 100%">
@@ -1342,6 +1346,25 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
                                     <p style="font-size: 10px">
                                         Monto neto de pago : {{ $currencySymbol }} {{ number_format($moImVe - $detraccionEnMoneda, 2, '.', ',') }}
                                     </p>
+                                    <p style="font-size: 9px; margin-top: 6px"><strong>Cómo se obtuvo la detracción:</strong></p>
+                                    @if ($esDolar)
+                                        <p style="font-size: 9px">
+                                            Tipo de cambio aplicado: S/ {{ number_format($tipoCambio, 3, '.', ',') }} por US$ 1.
+                                        </p>
+                                        <p style="font-size: 9px">
+                                            Total en soles: {{ $currencySymbol }} {{ number_format($moImVe, 2, '.', ',') }} × {{ number_format($tipoCambio, 3, '.', ',') }} = S/ {{ number_format($totalEnSoles, 2, '.', ',') }}.
+                                        </p>
+                                        <p style="font-size: 9px">
+                                            Detracción ({{ rtrim(rtrim(number_format($porcDeta, 2, '.', ''), '0'), '.') }} %): S/ {{ number_format($totalEnSoles, 2, '.', ',') }} × {{ rtrim(rtrim(number_format($porcDeta, 2, '.', ''), '0'), '.') }} % = S/ {{ number_format($detraccionSinRedondear, 2, '.', ',') }}@if ($redondeoDetraccion); redondeada al sol superior @endif = S/ {{ number_format($moDeta, 2, '.', ',') }}.
+                                        </p>
+                                        <p style="font-size: 9px">
+                                            Se deposita en soles: S/ {{ number_format($moDeta, 2, '.', ',') }} (equivale a {{ $currencySymbol }} {{ number_format($detraccionEnMoneda, 2, '.', ',') }}).
+                                        </p>
+                                    @else
+                                        <p style="font-size: 9px">
+                                            Detracción ({{ rtrim(rtrim(number_format($porcDeta, 2, '.', ''), '0'), '.') }} %): S/ {{ number_format($totalEnSoles, 2, '.', ',') }} × {{ rtrim(rtrim(number_format($porcDeta, 2, '.', ''), '0'), '.') }} % = S/ {{ number_format($detraccionSinRedondear, 2, '.', ',') }}@if ($redondeoDetraccion); redondeada al sol superior @endif = S/ {{ number_format($moDeta, 2, '.', ',') }}.
+                                        </p>
+                                    @endif
                                 </td>
                                 <td class="align-top text-right" style="width: 50%">
                                     <p style="font-size: 10px">Operación sujeta al Sistema de Pago de Obligaciones

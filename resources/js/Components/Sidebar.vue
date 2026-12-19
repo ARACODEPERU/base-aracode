@@ -120,7 +120,11 @@ const xasset = assetUrl;
                                 <div v-show="item.status" v-if="item.items && item.items.length > 0" class="overflow-hidden transition-opacity duration-500">
                                     <ul class="mt-4 mb-5.5 flex flex-col gap-2.5 pl-6">
                                         <template v-for="(subItem, subIndex) in item.items" :key="subIndex">
-                                            <li v-if="!(sportsMode && subItem.sportsHidden)" v-can="subItem.permissions">
+                                            <!-- Etiqueta de sección: separa grupos de accesos sin ser un enlace. -->
+                                            <li v-if="subItem.section" v-can="subItem.permissions" class="mt-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-bodydark2">
+                                                {{ subItem.text }}
+                                            </li>
+                                            <li v-else-if="!(sportsMode && subItem.sportsHidden)" v-can="subItem.permissions">
                                                 <a v-if="subItem.route == null"
                                                     href="#"
                                                     @click.prevent="subItem.status = !subItem.status"

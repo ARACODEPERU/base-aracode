@@ -199,6 +199,9 @@ class SaleDocumentController extends Controller
             'electronicDiscountMode' => $this->electronicDiscountMode,
             'healthBillingDraft' => $healthBillingDraft,
             'multiCurrency' => $this->getCurrencyContext(),
+            // El header muestra el botón "Cambio de moneda" con esta bandera;
+            // sin ella el botón no aparecía al crear una boleta o factura.
+            'multiCurrencyEnabled' => $this->exchangeRateService->isMultiCurrencyEnabled(),
         ]);
     }
 
@@ -1034,6 +1037,7 @@ class SaleDocumentController extends Controller
                 'icbper' => $this->icbper,
             ],
             'electronicDiscountMode' => $this->electronicDiscountMode,
+            'multiCurrencyEnabled' => $this->exchangeRateService->isMultiCurrencyEnabled(),
         ]);
     }
 
