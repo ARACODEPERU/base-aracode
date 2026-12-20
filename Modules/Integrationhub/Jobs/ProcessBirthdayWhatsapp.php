@@ -8,7 +8,9 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Integrationhub\Emails\BirthdayGreetingMail;
+use Modules\Integrationhub\Entities\IntegrationBirthdaySend;
 use Modules\Integrationhub\Entities\IntegrationError;
 use Modules\Integrationhub\Http\Controllers\IntegrationhubController;
 use Modules\Integrationhub\Entities\IntegrationFlowId;
@@ -17,20 +19,25 @@ class ProcessBirthdayWhatsapp implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** Un solo intento: un reintento duplicaría el saludo. */
+    public $tries = 1;
+
     public string $phone;
     public string $email;
     public string $name;
     public ?string $role;
+    public ?int $personId = null;
 
     /**
      * Create a new job instance.
      */
-    public function __construct(string $phone, string $email, string $name, ?string $role = null)
+    public function __construct(string $phone, string $email, string $name, ?string $role = null, ?int $personId = null)
     {
         $this->phone = $phone;
         $this->email = $email;
         $this->name = $name;
         $this->role = $role;
+        $this->personId = $personId;
     }
 
     /**
@@ -39,6 +46,28 @@ class ProcessBirthdayWhatsapp implements ShouldQueue
     public function handle(): void
     {
         $hub = app(IntegrationhubController::class);
+
+        // Control de envío único por persona y día. Si el job llega repetido
+        // (reintento, doble despacho), se descarta antes de llamar a la API.
+        $send = null;
+
+        if ($this->personId !== null) {
+            $send = IntegrationBirthdaySend::firstOrCreate(
+                [
+                    'person_id' => $this->personId,
+                    'sent_on' => now()->toDateString(),
+                ],
+                ['status' => 'queued']
+            );
+
+            $claimed = IntegrationBirthdaySend::where('id', $send->id)
+                ->where('status', 'queued')
+                ->update(['status' => 'sending', 'updated_at' => now()]);
+
+            if ($claimed === 0) {
+                return;
+            }
+        }
 
         try {
             // 1. Enviar correo de felicitación de cumpleaños
@@ -53,7 +82,7 @@ class ProcessBirthdayWhatsapp implements ShouldQueue
             }
 
             // 2. Crear contacto en la API externa e Iniciar flujo de WhatsApp de cumpleaños
-            $hub->runEndpoint('create_contact', [
+            $response = $hub->runEndpoint('create_contact', [
                 'phone' => $this->phone,
                 'email' => $this->email,
                 'first_name' => $this->name,
@@ -70,14 +99,24 @@ class ProcessBirthdayWhatsapp implements ShouldQueue
                 ],
             ], [], true);
 
+            $data = $response->getData(true);
+            $statusCode = $data['status_code'] ?? $response->getStatusCode();
 
-            // 3. Iniciar flujo de WhatsApp de cumpleaños
+            if ($statusCode < 200 || $statusCode >= 300) {
+                throw new \RuntimeException('create_contact respondió HTTP ' . $statusCode);
+            }
 
-            // $hub->runEndpoint('Inicio_contacto_con_flow_id', [
-            //     'flow_id'    => $flowId,
-            //     'contact_id' => ltrim($this->phone, '+'),
-            // ], [], false);
+            if ($send) {
+                $send->update(['status' => 'sent', 'error_message' => null]);
+            }
         } catch (\Throwable $th) {
+            if ($send) {
+                $send->update([
+                    'status' => 'failed',
+                    'error_message' => Str::limit($th->getMessage(), 500),
+                ]);
+            }
+
             IntegrationError::create([
                 'message' => 'ProcessBirthdayWhatsapp: ' . $th->getMessage(),
                 'source' => 'ProcessBirthdayWhatsapp',
