@@ -39,7 +39,7 @@ class TreasuryBulkPaymentService
     {
         return TreasuryPaymentOrder::query()
             ->open()
-            ->with(['supplier.bankAccount.bank', 'account'])
+            ->with(['supplier.bank', 'supplier.bankAccount.bank', 'account'])
             ->orderBy('due_date')
             ->orderBy('id')
             ->limit(400)
@@ -50,7 +50,9 @@ class TreasuryBulkPaymentService
                 'description' => $order->description,
                 'supplier' => $order->supplier?->name ?? 'Sin proveedor',
                 'document' => $order->supplier?->documentLabel(),
-                'bank_account' => $order->supplier?->bankAccount?->number,
+                'bank' => $order->supplier?->bankName(),
+                'bank_account' => $order->supplier?->accountNumber(),
+                'cci' => $order->supplier?->cci(),
                 'amount' => (float) $order->amount,
                 'currency' => strtoupper((string) ($order->currency ?: 'PEN')) ?: 'PEN',
                 'due_date' => $order->due_date?->format('Y-m-d'),
@@ -86,7 +88,7 @@ class TreasuryBulkPaymentService
 
         $orders = TreasuryPaymentOrder::query()
             ->open()
-            ->with(['supplier.bankAccount.bank', 'account.bankAccount'])
+            ->with(['supplier.bank', 'supplier.bankAccount.bank', 'account.bankAccount'])
             ->whereIn('id', $ids)
             ->orderBy('id')
             ->get();
@@ -127,7 +129,7 @@ class TreasuryBulkPaymentService
             $warnings[] = 'Las órdenes no tienen cuenta de pago asignada: el archivo sale sin cuenta de origen.';
         }
 
-        $missingBank = $orders->filter(fn (TreasuryPaymentOrder $order) => blank($order->supplier?->bankAccount?->number));
+        $missingBank = $orders->filter(fn (TreasuryPaymentOrder $order) => blank($order->supplier?->accountNumber()));
 
         if ($missingBank->isNotEmpty()) {
             $warnings[] = $missingBank->count() . ' orden(es) no tienen cuenta bancaria del proveedor: revisa el archivo antes de subirlo.';
@@ -198,14 +200,14 @@ class TreasuryBulkPaymentService
         ];
 
         foreach ($orders as $order) {
-            $bank = $order->supplier?->bankAccount;
+            $supplier = $order->supplier;
 
             $rows[] = implode(';', [
                 $this->text($order->supplier?->doc_type),
                 $this->text($order->supplier?->doc_number),
                 $this->text($order->supplier?->name ?: 'Sin proveedor'),
-                $this->text($bank?->number),
-                $this->text($bank?->cci),
+                $this->text($supplier?->accountNumber()),
+                $this->text($supplier?->cci()),
                 $currency,
                 $this->amount($order->amount),
                 $this->text($order->code),
@@ -228,14 +230,14 @@ class TreasuryBulkPaymentService
         ];
 
         foreach ($orders as $order) {
-            $bank = $order->supplier?->bankAccount;
+            $supplier = $order->supplier;
 
             $rows[] = implode(';', [
                 $this->text($order->supplier?->doc_type),
                 $this->text($order->supplier?->doc_number),
                 $this->text($order->supplier?->name ?: 'Sin proveedor'),
-                $this->text($bank?->number),
-                $this->text($bank?->cci),
+                $this->text($supplier?->accountNumber()),
+                $this->text($supplier?->cci()),
                 $this->amount($order->amount),
                 $this->text($order->code),
                 $this->text($order->description),
@@ -261,14 +263,14 @@ class TreasuryBulkPaymentService
         ];
 
         foreach ($orders as $order) {
-            $bank = $order->supplier?->bankAccount;
+            $supplier = $order->supplier;
 
             $document = trim((string) ($order->supplier?->doc_type ?: '') . (string) ($order->supplier?->doc_number ?: ''));
 
             $rows[] = '2'
                 . $this->fixed($document, 15)
                 . $this->fixed($order->supplier?->name ?: 'Sin proveedor', 40)
-                . $this->fixed($bank?->number, 20)
+                . $this->fixed($supplier?->accountNumber(), 20)
                 . str_pad($this->amount($order->amount), 15, '0', STR_PAD_LEFT)
                 . $this->fixed($order->code, 15);
         }
@@ -288,14 +290,14 @@ class TreasuryBulkPaymentService
         ];
 
         foreach ($orders as $order) {
-            $bank = $order->supplier?->bankAccount;
+            $supplier = $order->supplier;
 
             $rows[] = implode('|', [
                 $this->text($order->supplier?->doc_type),
                 $this->text($order->supplier?->doc_number),
                 $this->text($order->supplier?->name ?: 'Sin proveedor'),
-                $this->text($bank?->number),
-                $this->text($bank?->cci),
+                $this->text($supplier?->accountNumber()),
+                $this->text($supplier?->cci()),
                 $currency,
                 $this->amount($order->amount),
                 $this->text($order->code),

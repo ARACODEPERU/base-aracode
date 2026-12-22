@@ -50,6 +50,13 @@ class TreasuryPaymentOrderService
         }
 
         $currency = $this->currency->normalize($data['currency'] ?? null);
+
+        // El dolar solo se permite si el sistema tiene habilitado el modo multi-moneda (PTM0004).
+        if ($currency !== 'PEN'
+            && ! app(\Modules\Sales\Services\ExchangeRateService::class)->isMultiCurrencyEnabled()) {
+            throw new TreasuryOperationException('El uso de moneda extranjera no esta habilitado en el sistema.');
+        }
+
         $account = ! empty($data['treasury_account_id'])
             ? TreasuryAccount::query()->active()->find($data['treasury_account_id'])
             : null;
@@ -111,6 +118,8 @@ class TreasuryPaymentOrderService
             return $order;
         }
 
+        $this->assertAdminApprover($userId);
+
         if (! $order->canBeApproved()) {
             throw TreasuryOperationException::invalidStatus($order->statusLabel(), 'aprobar');
         }
@@ -135,6 +144,8 @@ class TreasuryPaymentOrderService
 
     public function reject(TreasuryPaymentOrder $order, string $reason, ?int $userId = null): TreasuryPaymentOrder
     {
+        $this->assertAdminApprover($userId);
+
         if (! $order->canBeApproved()) {
             throw TreasuryOperationException::invalidStatus($order->statusLabel(), 'rechazar');
         }
@@ -148,6 +159,18 @@ class TreasuryPaymentOrderService
         $this->audit->log('payment_order', $order->id, 'rejected', [], ['reason' => $reason]);
 
         return $order;
+    }
+
+    /**
+     * Solo el rol Administrador (o admin) puede aprobar o rechazar una orden de pago.
+     */
+    private function assertAdminApprover(?int $userId): void
+    {
+        $user = $userId ? \App\Models\User::find($userId) : null;
+
+        if (! $user || ! $user->hasAnyRole(['Administrador', 'admin'])) {
+            throw new TreasuryOperationException('Solo un usuario con rol Administrador puede aprobar o rechazar ordenes de pago.');
+        }
     }
 
     /**
@@ -212,7 +235,48 @@ class TreasuryPaymentOrderService
             source: 'manual',
         );
 
-        $bridge = $this->integration->register($movement);
+        // Un intento anterior pudo quedar fallido (por fecha, cuenta o saldo). Se
+        // reutiliza esa fila con los datos del pago actual para que el reintento no
+        // quede bloqueado por el error viejo.
+        $bridge = TreasurySourceMovement::query()
+            ->where('module', 'treasury')
+            ->where('source_type', 'payment_order')
+            ->where('source_id', $order->id)
+            ->where('operation', 'paid')
+            ->whereNull('reversal_of_id')
+            ->first();
+
+        if ($bridge && $bridge->status !== TreasurySourceMovement::STATUS_PROCESSED) {
+            $bridge->update([
+                'type' => TreasurySourceMovement::TYPE_EXPENSE,
+                'status' => TreasurySourceMovement::STATUS_PENDING,
+                'amount' => (float) $order->amount,
+                'currency' => $currency,
+                'exchange_rate' => $currency === 'PEN' ? null : $rate,
+                'amount_base' => $currency === 'PEN'
+                    ? (float) $order->amount
+                    : (($rate !== null && $rate > 0) ? round((float) $order->amount * (float) $rate, 2) : (float) $order->amount),
+                'movement_date' => $payDate,
+                'payment_method_id' => $order->payment_method_id,
+                'treasury_account_id' => $account->id,
+                'reference' => $order->code,
+                'description' => $order->description,
+                'source' => 'manual',
+                'meta' => [
+                    'category_id' => $order->treasury_category_id,
+                    'cost_center_id' => $order->cost_center_id,
+                    'supplier_id' => $order->supplier_id,
+                    'payment_order_code' => $order->code,
+                ],
+                'error_message' => null,
+                'processed_at' => null,
+                'user_id' => $userId,
+            ]);
+
+            $bridge = $this->integration->process($bridge->refresh());
+        } elseif (! $bridge) {
+            $bridge = $this->integration->register($movement);
+        }
 
         if ($bridge->status !== TreasurySourceMovement::STATUS_PROCESSED) {
             throw new TreasuryOperationException(

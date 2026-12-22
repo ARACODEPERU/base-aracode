@@ -3,6 +3,7 @@
 namespace Modules\Commercial\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanyBilletera;
 use App\Models\IdentityDocumentType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +85,10 @@ class CommercialNegotiationController extends Controller
             ]));
 
             $this->syncItems($negotiation, $data['items']);
-            $this->syncCompanyBilleteras($negotiation, $data['company_billetera_ids'] ?? []);
+            $this->syncCompanyBilleteras(
+                $negotiation,
+                ($data['payment_method'] ?? null) === 'billetera_digital' ? ($data['company_billetera_ids'] ?? []) : []
+            );
 
             DB::commit();
         } catch (\Exception $e) {
@@ -137,7 +141,10 @@ class CommercialNegotiationController extends Controller
             }
 
             $this->syncItems($negotiation, $data['items']);
-            $this->syncCompanyBilleteras($negotiation, $data['company_billetera_ids'] ?? []);
+            $this->syncCompanyBilleteras(
+                $negotiation,
+                ($data['payment_method'] ?? null) === 'billetera_digital' ? ($data['company_billetera_ids'] ?? []) : []
+            );
 
             DB::commit();
         } catch (\Exception $e) {
@@ -492,6 +499,18 @@ class CommercialNegotiationController extends Controller
 
     private function formData(): array
     {
+        // Moneda configurada en Tesorería para cada billetera (cuenta tipo wallet).
+        $walletCurrencies = [];
+
+        foreach (DB::table('treasury_accounts')
+            ->where('type', 'wallet')
+            ->where('status', true)
+            ->whereNotNull('company_billetera_id')
+            ->orderBy('id')
+            ->get(['company_billetera_id', 'currency_type_id']) as $row) {
+            $walletCurrencies[$row->company_billetera_id] ??= $row->currency_type_id;
+        }
+
         return [
             'courses' => AcaCourse::where('status', 1)
                 ->orderBy('description')
@@ -547,7 +566,9 @@ class CommercialNegotiationController extends Controller
             'paymentMethods' => $this->paymentMethods(),
             'contactChannels' => $this->contactChannels(),
             // Todas las billeteras activas: el QR y el enlace de pago son opcionales.
-            'companyBilleteras' => \App\Models\CompanyBilletera::with('billetera')
+            // La moneda de cada billetera sale de su cuenta de tesorería (tipo wallet);
+            // si no la tiene, de la cuenta bancaria asociada; si tampoco, es PEN.
+            'companyBilleteras' => CompanyBilletera::with(['billetera', 'bankAccount'])
                 ->where('status', true)
                 ->get()
                 ->map(fn ($cb) => [
@@ -559,6 +580,7 @@ class CommercialNegotiationController extends Controller
                     'qr_url' => $cb->qr_image ? asset('storage/' . $cb->qr_image) : null,
                     // Si la billetera permite pago mediante enlace; el enlace se guarda en cada negociacion.
                     'tiene_enlace_pago' => (bool) $cb->has_payment_link,
+                    'currency' => $this->walletCurrency($cb, $walletCurrencies),
                 ])
                 ->values(),
             // Cuentas bancarias activas para elegir la recomendada en la transferencia.
@@ -571,6 +593,7 @@ class CommercialNegotiationController extends Controller
                     'descripcion' => $ba->description,
                     'numero' => $ba->number,
                     'cci' => $ba->cci,
+                    'currency' => strtoupper((string) ($ba->currency_type_id ?: 'PEN')),
                 ])
                 ->values(),
         ];
@@ -698,14 +721,51 @@ class CommercialNegotiationController extends Controller
             // editar se conserva el asesor guardado, sin poder cambiarlo.
             'email' => $data['email'] ?? null,
             'payment_method' => $isFree ? 'gratis' : ($data['payment_method'] ?? null),
-            // El enlace solo se guarda para pagos por enlace o por billetera (que lo permita); en otros medios queda vacio.
-            'payment_link' => $isFree || ! in_array(($data['payment_method'] ?? null), ['enlace', 'billetera_digital'], true)
+            // El enlace solo se guarda para pagos por enlace o por una billetera que lo permita; en otros medios queda vacio.
+            'payment_link' => $isFree || ! $this->paymentLinkAllowed($data)
                 ? null
                 : ($data['payment_link'] ?? null),
             'recommended_bank_account_id' => $isFree || ($data['payment_method'] ?? null) !== 'transferencia'
                 ? null
                 : ($data['recommended_bank_account_id'] ?? null),
         ];
+    }
+
+    /**
+     * Indica si el medio de pago elegido admite guardar un enlace de pago:
+     * el medio legado 'enlace' o una billetera digital marcada como "permite enlace".
+     */
+    private function paymentLinkAllowed(array $data): bool
+    {
+        $method = $data['payment_method'] ?? null;
+
+        if ($method === 'enlace') {
+            return true;
+        }
+
+        if ($method !== 'billetera_digital') {
+            return false;
+        }
+
+        $ids = array_values(array_filter(array_map('intval', (array) ($data['company_billetera_ids'] ?? []))));
+
+        return $ids !== []
+            && CompanyBilletera::query()->whereIn('id', $ids)->where('has_payment_link', true)->exists();
+    }
+
+    /**
+     * Moneda de una billetera de la empresa: la de su cuenta de tesorería
+     * (tipo wallet) o, si no existe, la de su cuenta bancaria asociada.
+     *
+     * @param  array<int, string>  $walletCurrencies  moneda por company_billetera_id
+     */
+    private function walletCurrency(CompanyBilletera $cb, array $walletCurrencies): string
+    {
+        $currency = $walletCurrencies[$cb->id]
+            ?? $cb->bankAccount?->currency_type_id
+            ?? 'PEN';
+
+        return strtoupper((string) $currency);
     }
 
     private function syncItems(CommercialNegotiation $negotiation, array $items): void

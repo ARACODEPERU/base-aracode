@@ -267,6 +267,22 @@ class TreasuryTransactionOriginService
             ['label' => 'Monto transferido', 'value' => $this->money($transfer->amount, $currency)],
         ];
 
+        if (($transfer->arrival_mode ?? 'immediate') !== 'immediate') {
+            $meta[] = [
+                'label' => 'Fecha de llegada',
+                'value' => $transfer->arrival_date?->format('d/m/Y'),
+            ];
+            $meta[] = [
+                'label' => 'Estado de llegada',
+                'value' => match ($transfer->arrival_status) {
+                    'pending' => 'Pendiente de llegada',
+                    'failed' => 'Error al registrar la llegada',
+                    'cancelled' => 'Anulada',
+                    default => 'Llegó',
+                },
+            ];
+        }
+
         $received = (float) $transfer->amount_destination ?: (float) $transfer->net_received;
 
         if ($received > 0 && round($received, 2) !== round((float) $transfer->amount, 2)) {
@@ -404,13 +420,18 @@ class TreasuryTransactionOriginService
     private function paymentOrderDetail(TreasurySourceMovement $bridge): array
     {
         $order = TreasuryPaymentOrder::query()
-            ->with('supplier')
+            ->with(['supplier.bank', 'supplier.bankAccount.bank'])
             ->find((int) $bridge->source_id);
+
+        $supplier = $order?->supplier;
 
         $meta = [
             ['label' => 'Código de orden', 'value' => $order?->code ?: $bridge->reference],
             ['label' => 'Tipo', 'value' => $order?->typeLabel()],
-            ['label' => 'Proveedor / beneficiario', 'value' => $order?->supplier?->name],
+            ['label' => 'Proveedor / beneficiario', 'value' => $supplier?->name],
+            ['label' => 'Banco del proveedor', 'value' => $supplier?->bankName()],
+            ['label' => 'Cuenta del proveedor', 'value' => $supplier?->accountNumber()],
+            ['label' => 'CCI del proveedor', 'value' => $supplier?->cci()],
             ['label' => 'Vencimiento', 'value' => $order?->due_date?->format('d/m/Y')],
             ['label' => 'Estado de la orden', 'value' => $order?->statusLabel()],
         ];

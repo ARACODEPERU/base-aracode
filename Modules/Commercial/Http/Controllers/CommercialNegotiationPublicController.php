@@ -80,7 +80,11 @@ class CommercialNegotiationPublicController extends Controller
             'countries' => Country::where('status', true)->orderBy('description')->get(['id', 'description']),
             'ubigeo' => $this->ubigeo(),
             'paymentMethodCatalog' => PaymentMethod::with('bankAccount.bank')->get(),
-            'bankAccounts' => BankAccount::with('bank')->where('status', 1)->get(),
+            // Solo las cuentas de la misma moneda de la negociacion.
+            'bankAccounts' => BankAccount::with('bank')
+                ->where('status', 1)
+                ->whereRaw('UPPER(currency_type_id) = ?', [strtoupper((string) ($negotiation->currency ?: 'PEN'))])
+                ->get(),
             // Casillas legales visibles, editadas en Configuraciones > Textos base
             // (bloque F): llegan con su texto, su enlace ya resuelto y en el orden
             // en que se muestran en la ficha, filtradas por el curso cuando la

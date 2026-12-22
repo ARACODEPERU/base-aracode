@@ -1116,7 +1116,10 @@ const saveSocialNetworks = () => {
                     <TextInput id="description" v-model="formAccount.description" ></TextInput>
                 </div>
                 <div>
-                    <InputLabel for="number" value="Número de cuenta soles" />
+                    <InputLabel
+                        for="number"
+                        :value="String(formAccount.currency_type_id).toUpperCase() === 'USD' ? 'Número de cuenta en dólares' : 'Número de cuenta en soles'"
+                    />
                     <TextInput id="number" v-model="formAccount.number" ></TextInput>
                 </div>
                 <div>

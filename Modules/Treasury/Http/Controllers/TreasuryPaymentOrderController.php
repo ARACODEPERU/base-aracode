@@ -2,6 +2,7 @@
 
 namespace Modules\Treasury\Http\Controllers;
 
+use App\Models\BankAccount;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +14,7 @@ use Modules\Treasury\Entities\TreasuryPaymentOrder;
 use Modules\Treasury\Entities\TreasuryRecurringExpense;
 use Modules\Treasury\Entities\TreasurySupplier;
 use Modules\Treasury\Exceptions\TreasuryOperationException;
+use Modules\Treasury\Services\TreasuryAccountSyncService;
 use Modules\Treasury\Services\TreasuryBulkPaymentService;
 use Modules\Treasury\Services\TreasuryPaymentOrderService;
 
@@ -33,12 +35,20 @@ class TreasuryPaymentOrderController extends Controller
     ) {
     }
 
-    public function index()
+    public function index(TreasuryAccountSyncService $sync)
     {
         $this->authorizePermission('treasury_pagos');
 
+        // Cada cuenta bancaria activa de la empresa necesita su cuenta de tesorería
+        // para poder ser origen de una orden de pago (se crea si falta, sin duplicar).
+        $sync->ensureCash();
+        BankAccount::query()
+            ->where('status', 1)
+            ->get()
+            ->each(fn (BankAccount $bankAccount) => $sync->ensureForBankAccount($bankAccount));
+
         $orders = TreasuryPaymentOrder::query()
-            ->with(['supplier', 'category', 'costCenter', 'account', 'approver', 'creator'])
+            ->with(['supplier.bank', 'supplier.bankAccount.bank', 'category', 'costCenter', 'account', 'approver', 'creator'])
             ->orderByDesc('id')
             ->limit(200)
             ->get()
@@ -48,6 +58,7 @@ class TreasuryPaymentOrderController extends Controller
                 'type' => $order->type,
                 'type_label' => $order->typeLabel(),
                 'supplier' => $order->supplier?->name,
+                'supplier_account' => $order->supplier?->bankAccountLabel(),
                 'description' => $order->description,
                 'category' => $order->category?->name,
                 'cost_center' => $order->costCenter?->name,
@@ -56,6 +67,7 @@ class TreasuryPaymentOrderController extends Controller
                 'issue_date' => $order->issue_date?->format('Y-m-d'),
                 'due_date' => $order->due_date?->format('Y-m-d'),
                 'scheduled_date' => $order->scheduled_date?->format('Y-m-d'),
+                'treasury_account_id' => $order->treasury_account_id,
                 'account' => $order->account?->displayName(),
                 'status' => $order->status,
                 'status_label' => $order->statusLabel(),
@@ -72,6 +84,7 @@ class TreasuryPaymentOrderController extends Controller
             ]);
 
         $suppliers = TreasurySupplier::query()
+            ->with(['bank', 'bankAccount.bank'])
             ->withCount('orders')
             ->orderBy('name')
             ->get()
@@ -83,8 +96,15 @@ class TreasuryPaymentOrderController extends Controller
                 'trade_name' => $supplier->trade_name,
                 'email' => $supplier->email,
                 'phone' => $supplier->phone,
+                'address' => $supplier->address,
+                'notes' => $supplier->notes,
                 'payment_terms_days' => $supplier->payment_terms_days,
                 'bank_account_id' => $supplier->bank_account_id,
+                'bank_id' => $supplier->bank_id,
+                'bank_name' => $supplier->bankName(),
+                'bank_account_number' => $supplier->accountNumber(),
+                'bank_cci' => $supplier->cci(),
+                'bank_account_label' => $supplier->bankAccountLabel(),
                 'status' => (bool) $supplier->status,
                 'orders_count' => $supplier->orders_count,
             ]);
@@ -129,22 +149,29 @@ class TreasuryPaymentOrderController extends Controller
             ->get()
             ->map(fn (TreasuryAccount $account) => [
                 'id' => $account->id,
+                // Solo cuentas de banco o caja pueden ser origen de un pago (no detracción ni billeteras).
+                'type' => $account->type,
                 'label' => $account->displayName(),
                 'currency' => strtoupper((string) ($account->currency_type_id ?: 'PEN')) ?: 'PEN',
             ]);
 
         return Inertia::render('Treasury::Payments/Index', [
+            // Fecha de hoy segun el servidor (America/Lima): evita que el navegador
+            // proponga un dia futuro por diferencia de zona horaria.
+            'today' => now()->toDateString(),
             'orders' => $orders,
             'suppliers' => $suppliers,
             'recurring' => $recurring,
             'categories' => $categories,
             'accounts' => $accounts,
-            'costCenters' => TreasuryCostCenter::query()->orderBy('code')->get(['id', 'code', 'name']),
+            'costCenters' => TreasuryCostCenter::query()->active()->orderBy('code')->get(['id', 'code', 'name']),
             'paymentMethods' => \App\Models\PaymentMethod::query()->orderBy('description')->get(['id', 'description']),
-            'bankAccounts' => \App\Models\BankAccount::query()->with('bank')->get()->map(fn ($item) => [
-                'id' => $item->id,
-                'label' => trim(($item->bank?->short_name ? $item->bank->short_name . ' ' : '') . ($item->description ?? $item->number)),
-            ]),
+            // El uso de dolares solo se ofrece si el sistema lo tiene habilitado (PTM0004).
+            'multiCurrencyEnabled' => app(\Modules\Sales\Services\ExchangeRateService::class)->isMultiCurrencyEnabled(),
+            'banks' => \App\Models\Bank::query()
+                ->where('status', true)
+                ->orderBy('short_name')
+                ->get(['id', 'short_name', 'full_name']),
             'options' => [
                 'types' => collect(TreasuryPaymentOrder::TYPE_LABELS)->map(fn ($label, $code) => ['code' => $code, 'label' => $label])->values(),
                 'frequencies' => collect(TreasuryRecurringExpense::FREQUENCY_LABELS)->map(fn ($label, $code) => ['code' => $code, 'label' => $label])->values(),
@@ -160,7 +187,8 @@ class TreasuryPaymentOrderController extends Controller
             ],
             'can' => [
                 'create' => auth()->user()?->hasPermissionTo('treasury_pagos_nuevo'),
-                'approve' => auth()->user()?->hasPermissionTo('treasury_pagos_aprobar'),
+                // Solo el rol Administrador (o admin) aprueba ordenes de pago.
+                'approve' => $this->isAdmin() && auth()->user()?->hasPermissionTo('treasury_pagos_aprobar'),
                 'pay' => auth()->user()?->hasPermissionTo('treasury_pagos_ejecutar'),
                 'void' => auth()->user()?->hasPermissionTo('treasury_pagos_anular'),
                 'suppliers' => auth()->user()?->hasPermissionTo('treasury_proveedores'),
@@ -249,9 +277,19 @@ class TreasuryPaymentOrderController extends Controller
         return back()->with('success', $message);
     }
 
+    /**
+     * Solo los roles Administrador y admin pueden aprobar o rechazar ordenes de pago.
+     */
+    private function isAdmin(): bool
+    {
+        return (bool) auth()->user()?->hasAnyRole(['Administrador', 'admin']);
+    }
+
     public function approve(int $id)
     {
         $this->authorizePermission('treasury_pagos_aprobar');
+
+        abort_unless($this->isAdmin(), 403, 'Solo un usuario con rol Administrador puede aprobar ordenes de pago.');
 
         try {
             $order = $this->orders->approve(TreasuryPaymentOrder::findOrFail($id), auth()->id());
@@ -265,6 +303,8 @@ class TreasuryPaymentOrderController extends Controller
     public function reject(Request $request, int $id)
     {
         $this->authorizePermission('treasury_pagos_aprobar');
+
+        abort_unless($this->isAdmin(), 403, 'Solo un usuario con rol Administrador puede rechazar ordenes de pago.');
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:1000'],
