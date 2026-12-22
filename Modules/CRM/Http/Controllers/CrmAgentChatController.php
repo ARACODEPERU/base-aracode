@@ -56,8 +56,12 @@ class CrmAgentChatController extends Controller
             ->where('conversation_id', $conversationId)
             ->where('person_id', Auth::user()->person_id)
             ->exists();
+        $agentIsInConversation = CrmParticipant::query()
+            ->where('conversation_id', $conversationId)
+            ->where('person_id', $agent->person_id)
+            ->exists();
 
-        if (! $isParticipant) {
+        if (! $isParticipant || ! $agentIsInConversation) {
             return response()->json([
                 'success' => false,
                 'message' => 'No tienes acceso a esta conversación.',
@@ -96,14 +100,24 @@ class CrmAgentChatController extends Controller
             'afterId' => 'nullable|integer',
         ]);
 
+        $student = AcaStudent::where('person_id', Auth::user()->person_id)->first();
+
+        if (! SpecializedAgentsAccess::forStudent($student)) {
+            return response()->json(['success' => false, 'messages' => []], 403);
+        }
+
         $conversationId = $request->get('conversationId');
 
         $isParticipant = CrmParticipant::query()
             ->where('conversation_id', $conversationId)
             ->where('person_id', Auth::user()->person_id)
             ->exists();
+        $hasActiveAgent = CrmParticipant::query()
+            ->where('conversation_id', $conversationId)
+            ->whereIn('person_id', AiAgent::query()->where('active', true)->select('person_id'))
+            ->exists();
 
-        if (! $isParticipant) {
+        if (! $isParticipant || ! $hasActiveAgent) {
             return response()->json(['success' => false, 'messages' => []], 403);
         }
 

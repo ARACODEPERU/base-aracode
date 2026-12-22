@@ -328,10 +328,12 @@
         }
     }
 
+    // Construye la URL del avatar: rutas públicas (/img/...), URLs completas o archivos en storage.
     const getTeacherImage = (image) => {
         if (!image) return `${xasset}img/default-avatar.png`;
-        if (image.startsWith('/img/')) return `${xasset}${image}`;
-        return `${xasset}storage/${image}`;
+        if (image.startsWith('http://') || image.startsWith('https://')) return image;
+        if (image.startsWith('/img/')) return `${xasset}${image.replace(/^\/+/, '')}`;
+        return `${xasset}storage/${image.replace(/^\/+/, '')}`;
     };
 
     const toggleChat = () => {

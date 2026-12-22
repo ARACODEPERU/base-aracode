@@ -243,6 +243,7 @@ const handleChange = (val) => {
             <div class="col-span-6 lg:col-span-3">
                 <InputLabel for="country" value="País *" />
                 <Select
+                    class="country-select"
                     style="width: 100%"
                     placeholder="Seleccione un país"
                     show-search
@@ -254,8 +255,8 @@ const handleChange = (val) => {
                 >
                     <template v-for="country in filteredCountries">
                         <SelectOption :value="country.id" :label="country.description">
-                            <div class="flex items-center gap-4">
-                                <img :src="getFlagImage(country.image)" class="w-4 h-4" />
+                            <div class="flex h-8 items-center gap-4">
+                                <img :src="getFlagImage(country.image)" class="h-4 w-4 shrink-0 object-contain" />
                                 <span>{{ country.description }}</span>
                             </div>
                         </SelectOption>
@@ -438,3 +439,15 @@ const handleChange = (val) => {
         </template>
     </FormSection>
 </template>
+
+<style scoped>
+.country-select :deep(.ant-select-selector) {
+    align-items: center;
+}
+
+.country-select :deep(.ant-select-selection-item) {
+    display: flex;
+    align-items: center;
+    line-height: normal;
+}
+</style>

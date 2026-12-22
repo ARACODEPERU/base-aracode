@@ -37,14 +37,39 @@ class OpenAiProvider implements AiProvider
         $model = trim((string) ($options['model'] ?? $this->model()));
         $model = $model !== '' ? $model : $this->model();
 
+        // Archivos adjuntos (por ejemplo un PDF descifrado) como entrada del
+        // modelo, junto con el texto de la consulta.
+        $content = [];
+
+        foreach ($options['attachments'] ?? [] as $attachment) {
+            if (! is_array($attachment)) {
+                continue;
+            }
+
+            $data = (string) ($attachment['data'] ?? '');
+
+            if ($data === '') {
+                continue;
+            }
+
+            $mime = (string) ($attachment['mime_type'] ?? 'application/pdf');
+            $filename = (string) ($attachment['filename'] ?? 'documento.pdf');
+
+            $content[] = [
+                'type' => 'input_file',
+                'filename' => $filename,
+                'file_data' => 'data:' . $mime . ';base64,' . $data,
+            ];
+        }
+
+        $content[] = ['type' => 'input_text', 'text' => $message];
+
         $payload = [
             'model' => $model,
             'input' => [
                 [
                     'role' => 'user',
-                    'content' => [
-                        ['type' => 'input_text', 'text' => $message],
-                    ],
+                    'content' => $content,
                 ],
             ],
             'max_output_tokens' => (int) ($options['max_output_tokens'] ?? IaSettings::maxOutputTokens()),

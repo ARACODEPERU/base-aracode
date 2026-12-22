@@ -32,11 +32,58 @@
     const lectura = ref(null);
     const mapeo = ref({});
     const resultado = ref(null);
+    // El PDF del banco siempre pide contraseña: se abre en el servidor y no se guarda.
+    const password = ref('');
+    // Opción «Usar IA para analizar estados de cuenta» (proveedor y modelo de Parámetros).
+    const usarIa = ref(false);
+    // Opción «Enviar PDF directo a la IA» (documento descifrado como adjunto).
+    const pdfDirecto = ref(false);
+    // Última configuración elegida en este navegador para reutilizarla.
+    const PREF_KEY = 'aracode_treasury_statement_import_prefs';
 
     const headers = computed(() => lectura.value?.headers || []);
     const filas = computed(() => lectura.value?.rows || []);
     const campos = computed(() => lectura.value?.fields || {});
     const valida = computed(() => Boolean(mapeo.value.fecha !== null && mapeo.value.fecha !== undefined && mapeo.value.fecha !== -1));
+    const esPdf = computed(() => /\.pdf$/i.test(archivo.value?.name || ''));
+    const usaPdfDirecto = computed(() => esPdf.value && usarIa.value && pdfDirecto.value);
+
+    const leerPreferencias = () => {
+        try {
+            const raw = window.localStorage.getItem(PREF_KEY);
+            const data = raw ? JSON.parse(raw) : null;
+
+            return data && typeof data === 'object' ? data : null;
+        } catch (e) {
+            return null;
+        }
+    };
+
+    const guardarPreferencias = () => {
+        try {
+            window.localStorage.setItem(PREF_KEY, JSON.stringify({
+                use_ai: usarIa.value,
+                pdf_direct: pdfDirecto.value,
+            }));
+        } catch (e) {
+            // Si el navegador no permite guardar, las opciones siguen funcionando.
+        }
+    };
+
+    const aplicarPreferencias = () => {
+        const prefs = leerPreferencias();
+        usarIa.value = Boolean(prefs?.use_ai);
+        pdfDirecto.value = Boolean(prefs?.pdf_direct);
+    };
+
+    const alCambiarIa = () => {
+        // El envío directo solo tiene sentido si la IA está activa.
+        if (!usarIa.value) {
+            pdfDirecto.value = false;
+        }
+
+        guardarPreferencias();
+    };
 
     // La cuenta decide la moneda: el extracto debe venir en esa misma moneda.
     const moneda = computed(() => {
@@ -101,6 +148,9 @@
         mapeo.value = normalizarMapeo(null);
         resultado.value = null;
         error.value = '';
+        password.value = '';
+        usarIa.value = false;
+        pdfDirecto.value = false;
 
         if (inputArchivo.value) {
             inputArchivo.value.value = '';
@@ -112,6 +162,7 @@
         (visible) => {
             if (visible) {
                 reiniciar();
+                aplicarPreferencias();
                 corte.value = props.until || new Date().toISOString().slice(0, 10);
             }
         }
@@ -126,11 +177,22 @@
     const elegirArchivo = (event) => {
         archivo.value = event.target.files?.[0] || null;
         error.value = '';
+        password.value = '';
 
-        // Con archivo nuevo se vuelve a leer desde cero.
+        // Con archivo nuevo se vuelve a leer desde cero. Los PDF siempre se
+        // analizan con IA porque vienen protegidos con contraseña. Si nunca se
+        // guardó una preferencia, el envío directo empieza apagado.
         if (archivo.value) {
             lectura.value = null;
             paso.value = 1;
+
+            if (esPdf.value) {
+                usarIa.value = true;
+
+                if (!leerPreferencias()) {
+                    pdfDirecto.value = false;
+                }
+            }
         }
     };
 
@@ -147,9 +209,28 @@
             return;
         }
 
+        if (esPdf.value && !usarIa.value) {
+            error.value = 'Los extractos en PDF se leen con IA. Activa la opción «Usar IA para analizar estados de cuenta».';
+
+            return;
+        }
+
         const data = new FormData();
-        data.append('file', archivo.value);
         data.append('treasury_account_id', props.accountId);
+
+        if (conMapeo && lectura.value?.token) {
+            // Volver a leer solo cambia el mapeo: se reutiliza la lectura previa
+            // y no se vuelve a consultar la IA.
+            data.append('token', lectura.value.token);
+        } else {
+            data.append('file', archivo.value);
+            data.append('use_ai', usarIa.value ? '1' : '0');
+            data.append('send_pdf_direct', usaPdfDirecto.value ? '1' : '0');
+
+            if (esPdf.value) {
+                data.append('password', password.value);
+            }
+        }
 
         if (conMapeo) {
             data.append('mapping', JSON.stringify(valoresMapeo()));
@@ -160,7 +241,12 @@
 
         try {
             const response = await window.axios.post(route('treasury_reconciliation_import_preview'), data);
+            const nombrePrevio = lectura.value?.file_name;
             lectura.value = response.data;
+            // Al releer con el token se conserva el nombre del archivo original.
+            if (conMapeo && nombrePrevio) {
+                lectura.value.file_name = nombrePrevio;
+            }
             mapeo.value = normalizarMapeo(response.data.mapping);
 
             if (!conMapeo) {
@@ -241,7 +327,7 @@
                         <input
                             ref="inputArchivo"
                             type="file"
-                            accept=".csv,.txt,.xlsx,.xls,.ofx,.qfx"
+                            accept=".pdf,.csv,.txt,.xlsx,.xls,.ofx,.qfx"
                             class="hidden"
                             @change="elegirArchivo"
                         />
@@ -250,10 +336,44 @@
                                 <font-awesome-icon :icon="faFileArrowUp" class="mr-1" /> Elegir archivo
                             </button>
                             <span class="truncate text-sm text-gray-500 dark:text-gray-400">
-                                {{ archivo?.name || 'CSV, TXT, Excel (.xlsx) u OFX · hasta 10 MB' }}
+                                {{ archivo?.name || 'PDF, CSV, TXT, Excel (.xlsx) u OFX · hasta 10 MB' }}
                             </span>
                         </div>
                     </div>
+
+                    <div v-if="esPdf">
+                        <InputLabel value="Contraseña del PDF" class="mb-1.5" />
+                        <input
+                            v-model="password"
+                            type="password"
+                            class="form-input w-full sm:w-72"
+                            autocomplete="off"
+                            placeholder="Contraseña del estado de cuenta"
+                        />
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Los estados de cuenta en PDF vienen protegidos. La contraseña solo se usa para abrir el archivo y no se guarda.
+                        </p>
+                    </div>
+
+                    <label class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-2.5 text-sm dark:border-gray-700">
+                        <input v-model="usarIa" type="checkbox" class="form-checkbox mt-0.5" @change="alCambiarIa" />
+                        <span>
+                            <span class="font-medium text-gray-700 dark:text-gray-200">Usar IA para analizar estados de cuenta</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">
+                                La IA lee el documento y entrega los movimientos listos para conciliar (fecha, descripción, monto, tipo, referencia y N° de operación). Se usa el proveedor y modelo configurados en Parámetros del sistema.
+                            </span>
+                        </span>
+                    </label>
+
+                    <label v-if="esPdf && usarIa" class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-2.5 text-sm dark:border-gray-700">
+                        <input v-model="pdfDirecto" type="checkbox" class="form-checkbox mt-0.5" @change="guardarPreferencias" />
+                        <span>
+                            <span class="font-medium text-gray-700 dark:text-gray-200">Enviar PDF directo a la IA</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">
+                                El sistema descifra el PDF con la contraseña en el servidor y envía el documento completo a la IA, sin extraer el texto antes. La contraseña no se envía ni se guarda. Se recuerda tu última elección en este navegador.
+                            </span>
+                        </span>
+                    </label>
 
                     <div>
                         <InputLabel value="Conciliar hasta el *" class="mb-1.5" />
@@ -274,6 +394,14 @@
                         </span>
                         <span v-if="lectura.invalid" class="font-medium text-warning">
                             {{ lectura.invalid }} fila(s) sin fecha o monto reconocido
+                        </span>
+                    </div>
+
+                    <div v-if="lectura.ia" class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        <font-awesome-icon :icon="faWandMagicSparkles" class="text-primary" />
+                        <span>
+                            Analizado con IA · {{ lectura.ia.provider }} · {{ lectura.ia.model }}
+                            <template v-if="lectura.ia.mode === 'pdf'"> · PDF directo</template>
                         </span>
                     </div>
 
@@ -368,7 +496,7 @@
                     <font-awesome-icon :icon="faRotate" class="mr-1" /> Volver a leer
                 </button>
                 <PrimaryButton v-if="paso === 1" :disabled="cargando || !archivo" @click="enviar(false)">
-                    {{ cargando ? 'Leyendo…' : 'Leer extracto' }}
+                    {{ cargando ? (usarIa ? (usaPdfDirecto ? 'Enviando PDF a la IA…' : 'Analizando con IA…') : 'Leyendo…') : 'Leer extracto' }}
                 </PrimaryButton>
                 <PrimaryButton v-if="paso === 2" :disabled="cargando" @click="aplicar">
                     {{ cargando ? 'Aplicando…' : 'Aplicar importación' }}

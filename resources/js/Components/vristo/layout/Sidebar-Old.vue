@@ -84,6 +84,14 @@
 
     const xasset = assetUrl;
 
+    // Construye la URL del avatar: rutas públicas (/img/...), URLs completas o archivos en storage.
+    const avatarUrl = (image) => {
+        if (!image) return `${xasset}img/default-avatar.png`;
+        if (image.startsWith('http://') || image.startsWith('https://')) return image;
+        if (image.startsWith('/img/')) return `${xasset}${image.replace(/^\/+/, '')}`;
+        return `${xasset}storage/${image.replace(/^\/+/, '')}`;
+    };
+
     const menuChatAI = ref({});
 
     async function loadTeachers() {
@@ -227,7 +235,7 @@
                                                                 >
                                                                     <template v-if="subSubItem.img">
                                                                         <div class="ltr:mr-2 rtl:ml-2">
-                                                                            <img :src="`${xasset}storage/${subSubItem.img}`" alt="" class="w-8 h-8 rounded" />
+                                                                            <img :src="avatarUrl(subSubItem.img)" alt="" class="w-8 h-8 rounded" />
                                                                         </div>
                                                                         <div class="flex-1 text-xs">
                                                                             {{ subSubItem.text }}
