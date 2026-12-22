@@ -57,7 +57,7 @@ const statusText = (status) => {
 };
 
 const destroySubscriber = (subscriber) => {
-    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal2.fire({
         title: '¿Estás seguro?',
         text: "Este suscriptor será dado de baja.",
         icon: 'warning',
@@ -76,13 +76,13 @@ const destroySubscriber = (subscriber) => {
             });
         },
         allowOutsideClick: () => !Swal2.isLoading()
-    })).then((result) => {
+    }).then((result) => {
         if (result.isConfirmed) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Suscriptor dado de baja correctamente',
                 icon: 'success',
-            }));
+            });
             router.visit(route('cms_blog_subscribers_list'), { replace: true, method: 'get' });
         }
     });

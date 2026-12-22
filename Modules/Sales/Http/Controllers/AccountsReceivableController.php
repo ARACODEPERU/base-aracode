@@ -1112,7 +1112,7 @@ class AccountsReceivableController extends Controller
                 // totales de la cabesera del documento
                 $total_taxes = $mto_igv + $total_icbper;
                 $subtotal = $total_taxes + $mto_oper_taxed;
-                $ttotal = round($total, 2);
+                $ttotal = round($total, 1);
                 $difference = abs($ttotal - $subtotal);
                 $rounding = number_format($difference, 2);
 

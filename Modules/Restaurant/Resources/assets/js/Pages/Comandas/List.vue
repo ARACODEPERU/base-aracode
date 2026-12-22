@@ -24,7 +24,7 @@
     });
 
     const destroyComanda = (id) => {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: '¿Estas seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -43,13 +43,13 @@
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Enhorabuena',
                     text: 'Se Eliminó correctamente',
                     icon: 'success',
-                }));
+                });
                 router.visit(route('res_comandas_list'), { replace: true, method: 'get' });
             }
         });

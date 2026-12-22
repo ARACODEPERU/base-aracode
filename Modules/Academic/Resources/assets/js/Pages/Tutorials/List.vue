@@ -350,12 +350,12 @@
             allowOutsideClick: () => !Swal2.isLoading()
         }).then((result) => {
             if (result.isConfirmed) {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Enhorabuena',
                     text: result.value.data.message,
                     icon: 'success',
                     backdrop: true,
-                }));
+                });
                 router.visit(route('aca_tutorials_playlist'), {
                     replace: false,
                     method: 'get',

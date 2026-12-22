@@ -731,7 +731,6 @@ class TreasuryTransactionOriginService
         $total = null;
         $moneda = null;
         $detraccion = null;
-        $detraccionSoles = null;
         $detraccionPercent = null;
 
         if ($document) {
@@ -740,29 +739,18 @@ class TreasuryTransactionOriginService
 
             // Solo las facturas marcadas con detracción muestran su importe.
             if ((bool) $document->detraccion || (float) $document->detraccion_amount > 0) {
-                $detractionService = app(TreasuryDetractionService::class);
-                $detraccionPercent = $detractionService->percent($document);
-                // En moneda del comprobante (US$ 36.20) y en soles como lo
-                // exige SUNAT (S/ 124.00) para facturas en dólares.
-                $detraccion = $detractionService->amount($document);
-                $detraccionSoles = $detractionService->amountInPEN($document);
+                $detraccionPercent = (float) ($document->detraccion_percent ?? 0)
+                    ?: (float) config('treasury.detraction_percent', 12);
+                $detraccion = (float) ($document->detraccion_amount ?? 0)
+                    ?: round($total * $detraccionPercent / 100, 2);
             }
-        }
-
-        $meta = $this->commercialContractMeta($document);
-
-        if ($moneda !== null && $moneda !== 'PEN' && $detraccionSoles !== null) {
-            $meta[] = [
-                'label' => 'Detracción en soles (SUNAT)',
-                'value' => 'S/ ' . number_format($detraccionSoles, 2, '.', ','),
-            ];
         }
 
         return [
             'tipo' => $tipo,
             'document_id' => $document?->id,
             'detraccion_pendiente' => false,
-            'meta' => $meta,
+            'meta' => $this->commercialContractMeta($document),
             'url' => $document ? route('saledocuments_list') : null,
             'url_label' => 'Ver comprobantes',
             'comprobante' => $this->documentNumber($document),
@@ -775,7 +763,6 @@ class TreasuryTransactionOriginService
             'total' => $total > 0 ? $total : null,
             'moneda' => $moneda,
             'detraccion' => $detraccion,
-            'detraccion_soles' => $detraccionSoles,
             'detraccion_porcentaje' => $detraccionPercent,
             'detraccion_auto' => (bool) ($document?->detraccion_auto),
         ];

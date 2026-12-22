@@ -117,13 +117,13 @@ const showFormErrors = (errors) => {
         .flat()
         .filter(Boolean);
 
-    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal2.fire({
         title: 'Error',
         html: messages.length
             ? messages.join('<br>')
             : 'No se pudo actualizar el evento. Verifique su conexión o reduzca el tamaño de la imagen.',
         icon: 'error',
-    }));
+    });
 };
 
 const updateNow = () => {
@@ -133,22 +133,22 @@ const updateNow = () => {
         errorBag: 'updateNow',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Se Actualizado correctamente',
                 icon: 'success',
-            }));
+            });
         },
         onError: (errors) => {
             showFormErrors(errors);
         },
         onFinish: () => {
             if (!form.wasSuccessful && Object.keys(form.errors).length === 0) {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Error',
                     text: 'Tiempo de espera agotado o error de conexión al guardar.',
                     icon: 'error',
-                }));
+                });
             }
         },
     };

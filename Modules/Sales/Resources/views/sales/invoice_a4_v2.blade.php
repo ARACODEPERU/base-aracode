@@ -880,7 +880,7 @@
                     @if ($document->getFecVencimiento())
                         <div class="date">Fecha de vencimiento: {{ $document->getFecVencimiento()->format('d/m/Y') }}</div>
                     @endif
-                    <div class="date">Moneda: {{ $document->getTipoMoneda() ?: 'PEN' }}</div>
+                    <div class="date">Moneda: PEN</div>
                 </div>
             </div>
 
@@ -912,8 +912,7 @@
                             </td>
                             <td class="unit">{{ $item->getUnidad() }}</td>
                             <td class="qty">{{ $item->getCantidad() }}</td>
-                            {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
-                            <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}</td>
+                            <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -1032,35 +1031,12 @@
 
                 @if ($document->getMtoImpVenta() > 0 && $document->getDetraccion())
                     @php
-                        $moImVe = $document->getMtoImpVenta();
-                        $moDeta = $document->getDetraccion()->getMount();
-                        $porcDeta = (float) $document->getDetraccion()->getPercent();
-                        $porcDetaTexto = rtrim(rtrim(number_format($porcDeta, 2, '.', ''), '0'), '.');
-                        // La detraccion va en soles; en factura USD se convierte al TC.
-                        $tipoCambio = (float) ($exchangeRate ?? 0);
-                        $esDolar = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0;
-                        $totalEnSoles = $esDolar ? $moImVe * $tipoCambio : $moImVe;
-                        $detraccionEnMoneda = $esDolar ? $moDeta / $tipoCambio : $moDeta;
-                        $netPayment = $moImVe - $detraccionEnMoneda;
-                        // Importe sin redondear, para explicar como se obtuvo la detraccion.
-                        $detraccionSinRedondear = $totalEnSoles * $porcDeta / 100;
-                        $redondeoDetraccion = abs($moDeta - $detraccionSinRedondear) > 0.000001;
+                        $netPayment = $document->getMtoImpVenta() - $document->getDetraccion()->getMount();
                     @endphp
                     <div class="notice-card">
                         <div class="title">DETRACCION</div>
                         <div class="body">
                             Monto neto de pago: <strong>{{ $currencySymbol }} {{ number_format($netPayment, 2, '.', ',') }}</strong>
-                            <div style="margin-top: 6px; font-size: 9px;">
-                                <strong>Cómo se obtuvo la detracción:</strong>
-                                @if ($esDolar)
-                                    <div>Tipo de cambio aplicado: S/ {{ number_format($tipoCambio, 3, '.', ',') }} por US$ 1.</div>
-                                    <div>Total en soles: {{ $currencySymbol }} {{ number_format($moImVe, 2, '.', ',') }} × {{ number_format($tipoCambio, 3, '.', ',') }} = S/ {{ number_format($totalEnSoles, 2, '.', ',') }}.</div>
-                                    <div>Detracción ({{ $porcDetaTexto }} %): S/ {{ number_format($totalEnSoles, 2, '.', ',') }} × {{ $porcDetaTexto }} % = S/ {{ number_format($detraccionSinRedondear, 2, '.', ',') }}@if ($redondeoDetraccion); redondeada al sol superior @endif = S/ {{ number_format($moDeta, 2, '.', ',') }}.</div>
-                                    <div>Se deposita en soles: S/ {{ number_format($moDeta, 2, '.', ',') }} (equivale a {{ $currencySymbol }} {{ number_format($detraccionEnMoneda, 2, '.', ',') }}).</div>
-                                @else
-                                    <div>Detracción ({{ $porcDetaTexto }} %): S/ {{ number_format($totalEnSoles, 2, '.', ',') }} × {{ $porcDetaTexto }} % = S/ {{ number_format($detraccionSinRedondear, 2, '.', ',') }}@if ($redondeoDetraccion); redondeada al sol superior @endif = S/ {{ number_format($moDeta, 2, '.', ',') }}.</div>
-                                @endif
-                            </div>
                             <table class="notice-table">
                                 <tbody>
                                     <tr>
@@ -1073,7 +1049,7 @@
                                     </tr>
                                     <tr>
                                         <td>Monto</td>
-                                        <td>S/ {{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
+                                        <td>{{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
                                     </tr>
                                     <tr>
                                         <td>Porcentaje</td>

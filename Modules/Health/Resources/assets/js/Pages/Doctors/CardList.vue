@@ -1,8 +1,8 @@
 <script setup>
     import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
-    import { Head } from '@inertiajs/vue3';
     import { ref, onMounted } from 'vue';
     
+    import Swal from 'sweetalert2';
     import { faPerson, faPersonDress } from "@fortawesome/free-solid-svg-icons";
     import IconUserPlus from '@/Components/vristo/icon/icon-user-plus.vue';
     import IconListCheck from '@/Components/vristo/icon/icon-list-check.vue';
@@ -54,12 +54,23 @@
 
     };
 
+    const showMessage = (msg = '', type = 'success') => {
+        const toast = Swal.mixin({
+            toast: true,
+            position: 'top',
+            showConfirmButton: false,
+            timer: 3000,
+            customClass: { container: 'toast' },
+        });
+        toast.fire({
+            icon: type,
+            title: msg,
+            padding: '10px 20px',
+        });
+    };
 </script>
 <template>
     <AppLayout title="Doctores">
-        <Head>
-            <meta name="aracodito-view" content="new" />
-        </Head>
         <ul class="flex space-x-2 rtl:space-x-reverse">
             <li>
                 <a href="javascript:;" class="text-primary hover:underline">Salud</a>

@@ -45,14 +45,8 @@ class HealPatientController extends Controller
                 'people.image',
                 'people.gender'
             );
-        // Busca por nombre, número de documento o teléfono.
-        if (filled(request()->input('search'))) {
-            $termino = '%' . trim(request()->input('search')) . '%';
-            $patients->where(function ($query) use ($termino) {
-                $query->where('people.full_name', 'like', $termino)
-                    ->orWhere('people.number', 'like', $termino)
-                    ->orWhere('people.telephone', 'like', $termino);
-            });
+        if (request()->has('search')) {
+            $patients->where('people.full_name', 'Like', '%' . request()->input('search') . '%');
         }
 
         if (request()->query('sort')) {
@@ -68,14 +62,11 @@ class HealPatientController extends Controller
             $patients->latest('heal_patients.created_at');
         }
 
-        // Tamaño de página elegido por el usuario (solo valores permitidos, para no cargar la tabla completa).
-        $perPage = in_array((int) request('per_page'), [10, 20, 50, 100], true) ? (int) request('per_page') : 10;
-
-        $patients = $patients->paginate($perPage)->onEachSide(2)->withQueryString();
+        $patients = $patients->paginate(10)->onEachSide(2);
 
         return Inertia::render('Health::Patients/CardList', [
             'patients' => $patients,
-            'filters' => request()->all(['search', 'per_page']),
+            'filters' => request()->all('search')
         ]);
     }
 

@@ -780,7 +780,7 @@ const handleDragEnd = (elementType, side, event) => {
         updateFormFromBackElements();
     }
 
-    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal2.fire({
         title: 'Posición actualizada',
         text: `X: ${Math.round(newX)}, Y: ${Math.round(newY)}`,
         icon: 'info',
@@ -788,7 +788,7 @@ const handleDragEnd = (elementType, side, event) => {
         position: 'top-end',
         showConfirmButton: false,
         timer: 1000
-    }));
+    });
 };
 
 const getPlainFormData = (actionType) => {
@@ -832,7 +832,7 @@ const updateCertificateData = async (actionType) => {
             }
         }
 
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: 'Guardado',
             text: 'Cambios guardados correctamente',
             icon: 'success',
@@ -840,7 +840,7 @@ const updateCertificateData = async (actionType) => {
             position: 'top-end',
             showConfirmButton: false,
             timer: 2000
-        }));
+        });
     } catch (error) {
         const serverData = error?.response?.data;
         const httpStatus = error?.response?.status;
@@ -858,7 +858,7 @@ const updateCertificateData = async (actionType) => {
                     await loadBackgroundImage(serverData.back_image, true).catch(() => {});
                 }
             }
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Guardado',
                 text: 'Datos guardados correctamente',
                 icon: 'success',
@@ -866,15 +866,15 @@ const updateCertificateData = async (actionType) => {
                 position: 'top-end',
                 showConfirmButton: false,
                 timer: 2000
-            }));
+            });
         } else {
             console.error('Error al guardar sección:', error);
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Error',
                 text: 'No se pudieron guardar los cambios. Verifique la conexión.',
                 icon: 'error',
                 confirmButtonText: 'Ok'
-            }));
+            });
         }
     }
 };
@@ -933,7 +933,7 @@ const saveAllChanges = async () => {
 
         const total = allActionTypes.length;
         if (savedCount === total) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: '¡Todo guardado!',
                 text: 'Todos los cambios se guardaron correctamente.',
                 icon: 'success',
@@ -941,9 +941,9 @@ const saveAllChanges = async () => {
                 position: 'top-end',
                 showConfirmButton: false,
                 timer: 3000
-            }));
+            });
         } else if (savedCount > 0) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Guardado parcial',
                 text: `Se guardaron ${savedCount} de ${total} secciones.`,
                 icon: 'warning',
@@ -951,23 +951,23 @@ const saveAllChanges = async () => {
                 position: 'top-end',
                 showConfirmButton: false,
                 timer: 4000
-            }));
+            });
         } else {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Error',
                 text: 'No se pudo guardar ningún cambio. Verifique la conexión.',
                 icon: 'error',
                 confirmButtonText: 'Ok'
-            }));
+            });
         }
     } catch (error) {
         console.error('Error inesperado al guardar todo:', error);
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: 'Error',
             text: 'Ocurrió un error inesperado.',
             icon: 'error',
             confirmButtonText: 'Ok'
-        }));
+        });
     } finally {
         isSavingAll.value = false;
     }
@@ -993,12 +993,12 @@ const updateCertificateStatus = async () => {
         });
     } catch (error) {
         console.error('Error updating status:', error);
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: 'Error',
             text: 'Error al guardar el estado',
             icon: 'error',
             confirmButtonText: 'Ok'
-        }));
+        });
     } finally {
         form.processing = false;
     }
@@ -1009,12 +1009,12 @@ const resetElementPosition = (elementType, side) => {
         frontElements.value[elementType].x = frontElements.value[elementType].originalX;
         frontElements.value[elementType].y = frontElements.value[elementType].originalY;
         updateFormFromFrontElements();
-        Swal2.fire(Swal2.fire({ title: 'Posición restablecida', html: '', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Posición restablecida', '', 'success');
     } else if (side === 'back' && backElements.value[elementType]) {
         backElements.value[elementType].x = backElements.value[elementType].originalX;
         backElements.value[elementType].y = backElements.value[elementType].originalY;
         updateFormFromBackElements();
-        Swal2.fire(Swal2.fire({ title: 'Posición restablecida', html: '', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Posición restablecida', '', 'success');
     }
 };
 

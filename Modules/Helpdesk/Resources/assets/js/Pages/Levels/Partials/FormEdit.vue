@@ -27,7 +27,7 @@
             errorBag: 'updateLevels',
             preserveScroll: true,
             onSuccess: () => { 
-                Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Nivel Actualizado con exito.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }))
+                Swal2.fire('Enhorabuena','Nivel Actualizado con exito.','success')
             },
         });
     }

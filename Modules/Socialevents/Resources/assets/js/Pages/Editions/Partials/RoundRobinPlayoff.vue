@@ -325,13 +325,13 @@
         const msg = statusMessages[status];
 
         if (msg) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: msg.title,
                 text: msg.text,
                 icon: msg.icon,
                 confirmButtonText: 'Entendido',
                 confirmButtonColor: '#4f46e5', // Un color índigo/azul profesional
-            }));
+            });
         }
     };
 

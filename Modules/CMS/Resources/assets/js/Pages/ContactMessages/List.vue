@@ -156,23 +156,23 @@ const sendReply = () => {
         preserveScroll: true,
         onSuccess: () => {
             closeModal();
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'success',
                 title: 'Respuesta enviada',
                 text: `El correo salió hacia ${email} y el mensaje quedó como Respondido.`,
                 timer: 2600,
                 showConfirmButton: false,
-            }));
+            });
         },
         onError: () => {
             // El servidor tambien cae aqui si el correo no pudo salir: en ese caso
             // el mensaje NO se marca como respondido.
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'error',
                 title: 'No se pudo enviar',
                 text: 'El correo no salió. Revisa los campos marcados e inténtalo otra vez.',
                 confirmButtonText: 'Entendido',
-            }));
+            });
         },
     });
 };
@@ -189,7 +189,7 @@ const goTo = (params = {}) => {
 // vez en el servidor: si no lo tiene, la peticion responde 403 y aqui se ve el
 // aviso, aunque el boton no deberia estar a la vista.
 const destroyMessage = (message) => {
-    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal2.fire({
         title: '¿Eliminar este mensaje?',
         // `text` y no `html`: el nombre y el email vienen del formulario publico
         // y el spam suele traer etiquetas dentro.
@@ -216,15 +216,15 @@ const destroyMessage = (message) => {
             });
         },
         allowOutsideClick: () => !Swal2.isLoading(),
-    })).then((result) => {
+    }).then((result) => {
         if (result.isConfirmed) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'success',
                 title: 'Mensaje eliminado',
                 text: 'El registro ya no está en el buzón.',
                 timer: 2400,
                 showConfirmButton: false,
-            }));
+            });
 
             // Vuelve al listado con los mismos filtros y la misma página, ya sin
             // el mensaje: los contadores de arriba también se recalculan.

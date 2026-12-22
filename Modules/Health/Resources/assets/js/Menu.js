@@ -18,30 +18,18 @@ import {
 import menuDental from 'Modules/Dental/Resources/assets/js/Menu.js';
 
 const menuHealth = {
-    route: null,
-    status: false,
+    status:false,
     text: 'Salud',
     icom: faKitMedical,
-    // El grupo se muestra si el usuario tiene cualquiera de los permisos de
-    // sus accesos; cada acceso filtra con el suyo.
-    permissions: [
-        'heal_dashboard',
-        'heal_pacientes_listado',
-        'heal_atenciones_listado',
-        'heal_doctores_listado',
-        'heal_citas_listado',
-        'heal_avisos',
-        'heal_google_calendar',
-        'heal_actividades_listado',
-        'heal_configuracion',
-        'heal_odontology',
-    ],
+    route: 'module',
+    permissions: 'heal_dashboard',
     items: [
-        // Sección: atención al paciente.
         {
-            section: true,
-            text: 'Atención',
-            permissions: ['heal_pacientes_listado', 'heal_atenciones_listado'],
+            route: route('heal_doctors_list'),
+            status: false,
+            text: 'Doctores',
+            icom: faUserDoctor,
+            permissions: 'heal_doctores_listado',
         },
         {
             route: route('heal_patients_list'),
@@ -56,21 +44,6 @@ const menuHealth = {
             text: 'Atenciones',
             icom: faNotesMedical,
             permissions: 'heal_atenciones_listado',
-        },
-        {
-            route: route('heal_clinical_records_list'),
-            status: false,
-            text: 'Historias Clínicas',
-            icom: faFileMedical,
-            permissions: 'heal_pacientes_listado',
-        },
-        menuDental,
-
-        // Sección: agenda y citas.
-        {
-            section: true,
-            text: 'Agenda',
-            permissions: ['heal_citas_listado', 'heal_avisos', 'heal_google_calendar'],
         },
         {
             route: route('heal_agendas_list'),
@@ -128,19 +101,12 @@ const menuHealth = {
                 placement: 'right'
             }
         },
-
-        // Sección: administración del consultorio.
         {
-            section: true,
-            text: 'Administración',
-            permissions: ['heal_doctores_listado', 'heal_atenciones_listado', 'heal_actividades_listado', 'heal_citas_listado', 'heal_configuracion'],
-        },
-        {
-            route: route('heal_doctors_list'),
+            route: route('heal_clinical_records_list'),
             status: false,
-            text: 'Doctores',
-            icom: faUserDoctor,
-            permissions: 'heal_doctores_listado',
+            text: 'Historias Clínicas',
+            icom: faFileMedical,
+            permissions: 'heal_pacientes_listado',
         },
         {
             route: route('heal_procedure_charges_list'),
@@ -149,6 +115,7 @@ const menuHealth = {
             icom: faCashRegister,
             permissions: 'heal_atenciones_listado',
         },
+        menuDental,
         {
             route: route('heal_activities_list'),
             status: false,

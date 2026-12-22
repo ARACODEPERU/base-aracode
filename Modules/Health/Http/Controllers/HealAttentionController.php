@@ -47,12 +47,6 @@ class HealAttentionController extends Controller
                         ->orWhere('number', 'like', '%' . $search . '%');
                 });
             })
-            // Filtros del listado: rango de fechas, doctor y estado de firma.
-            ->when(request('date_from'), fn ($query, $desde) => $query->whereDate('attention_at', '>=', $desde))
-            ->when(request('date_to'), fn ($query, $hasta) => $query->whereDate('attention_at', '<=', $hasta))
-            ->when(request('doctor_id') && $this->canChooseDoctor(), fn ($query) => $query->where('doctor_id', (int) request('doctor_id')))
-            ->when(request('signature') === 'signed', fn ($query) => $query->whereNotNull('signed_at'))
-            ->when(request('signature') === 'pending', fn ($query) => $query->whereNull('signed_at'))
             ->latest('created_at')
             ->latest('id')
             // Tope de página: evita que un cliente pida miles de atenciones.
@@ -62,8 +56,7 @@ class HealAttentionController extends Controller
 
         return Inertia::render('Health::Attentions/List', [
             'attentions' => $attentions,
-            'filters' => request()->only(['search', 'date_from', 'date_to', 'doctor_id', 'signature']),
-            'doctors' => $this->canChooseDoctor() ? $this->doctorOptions()->values() : [],
+            'filters' => request()->all('search'),
             'pendingSignatures' => PendingSignatureReminder::items(),
         ]);
     }

@@ -376,9 +376,9 @@
             },
           });
           formImport.reset()
-          Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+          Swal2.fire({
             html: `total de registros: ${response.data.total}`
-          })).then((result) => {
+          }).then((result) => {
             if (result.isConfirmed) {
               window.location.href = route('product.index');
             }

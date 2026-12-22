@@ -256,7 +256,7 @@
     }
 
         const sendSunatDocument = (document) => {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             title: document.invoice_serie+'-'+document.number,
             text: 'Enviar documento',
             showCancelButton: true,
@@ -276,7 +276,7 @@
                 });
             },
             allowOutsideClick: () => !Swal.isLoading()
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
                 var cadena = "";
                 let array = JSON.parse(result.value.data.notes);

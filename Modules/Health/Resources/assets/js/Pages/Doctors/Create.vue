@@ -1,7 +1,7 @@
 <script setup>
 import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
 import CreateForm from './Partials/CreateForm.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     identityDocumentTypes: {
@@ -17,10 +17,7 @@ const props = defineProps({
 </script>
 
 <template>
-    <AppLayout title="Crear Doctor">
-        <Head>
-            <meta name="aracodito-view" content="new" />
-        </Head>
+    <AppLayout title="Crear Producto">
         <ul class="flex space-x-2 rtl:space-x-reverse">
             <li>
                 <a href="javascript:;" class="text-primary hover:underline">Salud</a>

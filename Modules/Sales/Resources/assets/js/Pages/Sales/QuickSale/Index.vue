@@ -49,16 +49,6 @@ const currencySymbol = computed(() => currentCurrency.value.symbol || 'S/');
 const isBaseCurrency = computed(() => !!currentCurrency.value.base);
 const activeExchangeRate = computed(() => (isBaseCurrency.value ? null : currentCurrency.value.exchange_rate || null));
 
-// Convierte precios entre monedas: a soles con el TC de origen, luego a la
-// moneda nueva con el TC de destino (null = moneda base PEN).
-const convertPrice = (value, from, to) => {
-    let v = parseFloat(value);
-    if (isNaN(v)) v = 0;
-    const inSoles = from ? v * from : v;
-    const converted = to ? inSoles / to : inSoles;
-    return from || to ? parseFloat(converted.toFixed(2)) : converted;
-};
-
 // Medios de pago según la moneda elegida. Con Tesorería activa cada medio
 // trae su moneda; si no viene (Tesorería desactivada), se muestra igual.
 const availablePaymentMethods = computed(() => {
@@ -96,6 +86,14 @@ const onCurrencyChange = () => {
         ? null
         : ((props.multiCurrency?.currencies || []).find((c) => c.code === prev)?.exchange_rate || null);
     const rateTo = nextCurrency.base ? null : nextCurrency.exchange_rate;
+
+    const convertPrice = (value, from, to) => {
+        let v = parseFloat(value);
+        if (isNaN(v)) v = 0;
+        const inSoles = from ? v * from : v;
+        const converted = to ? inSoles / to : inSoles;
+        return from || to ? parseFloat(converted.toFixed(2)) : converted;
+    };
 
     cart.value.forEach((item) => {
         item.price = convertPrice(item.price, rateFrom, rateTo);
@@ -173,8 +171,7 @@ const total = computed(() =>
 );
 
 const buildCartLine = (product, qty, size = null) => {
-    // El catálogo está en soles: si el comprobante es USD se muestra convertido.
-    const price = convertPrice(getProductPrice(product), null, activeExchangeRate.value);
+    const price = getProductPrice(product);
     const productSnapshot = snapshotProduct(product);
     if (size) {
         productSnapshot.size = size;

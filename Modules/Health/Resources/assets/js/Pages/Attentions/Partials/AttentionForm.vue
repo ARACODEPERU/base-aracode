@@ -5,7 +5,7 @@ import Multiselect from '@suadelabs/vue3-multiselect';
 
 const page = usePage();
 import '@suadelabs/vue3-multiselect/dist/vue3-multiselect.css';
-import Modal from '@/Components/Modal.vue';
+import Swal from 'sweetalert2';
 import InputLabel from '@/Components/InputLabel.vue';
 import SelectCities from '@/Components/SelectCities.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -21,8 +21,6 @@ import IconAllergySvgrepo from '@/Components/Health/IconAllergySvgrepo.vue';
 import HealthFormIcon from '@/Components/Health/HealthFormIcon.vue';
 import { isDentalServiceType, normalizeHealthServiceType, serviceTypesByGroup } from '@/Components/Health/healthOptions.js';
 import Odontogram from './Odontogram.vue';
-import CreatePatientModal from './CreatePatientModal.vue';
-import ProcedureChargeModal from './ProcedureChargeModal.vue';
 
 const props = defineProps({
     doctors: {
@@ -79,23 +77,6 @@ const props = defineProps({
 const isEdit = computed(() => Boolean(props.attention?.id));
 const isSigned = computed(() => Boolean(props.attention?.signed_at));
 const canEdit = computed(() => !isSigned.value);
-
-// Pasos del formulario: solo cambian que bloques se ven; todos los campos
-// siguen en el formulario para no perder datos ni validaciones.
-const steps = [
-    { id: 1, label: 'Paciente' },
-    { id: 2, label: 'Motivo y signos' },
-    { id: 3, label: 'Diagnóstico y tratamiento' },
-    { id: 4, label: 'Exámenes' },
-    { id: 5, label: 'Firma y cierre' },
-];
-const currentStep = ref(1);
-const goToStep = (step) => {
-    currentStep.value = step;
-    if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-};
 
 const doctorOption = computed(() => {
     if (!props.attention?.doctor) {
@@ -203,29 +184,31 @@ const openPrescriptionPdf = (attentionId) => {
     window.open(prescriptionDownloadUrl(attentionId), '_blank');
 };
 
-const showPrescriptionOption = async ({ title, text, attentionId, onClose = null }) => {
-    if (attentionId) {
-        const result = await window.alertaSistema(title, text, 'success', {
-            duration: 0,
-            showCancelButton: true,
-            confirmButtonText: 'Ver Receta',
-            cancelButtonText: 'Continuar',
-        });
-
-        if (result?.isConfirmed) {
+const showPrescriptionOption = ({ title, html, attentionId, onClose = null }) => {
+    Swal.fire({
+        icon: 'success',
+        title,
+        html,
+        showCancelButton: Boolean(attentionId),
+        confirmButtonText: attentionId ? 'Ver Receta' : 'Continuar',
+        cancelButtonText: 'Continuar',
+        reverseButtons: true,
+        customClass: {
+            popup: 'sweet-alerts',
+            confirmButton: 'btn btn-success',
+            cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+        },
+        buttonsStyling: false,
+        padding: '2em',
+    }).then((result) => {
+        if (result.isConfirmed) {
             openPrescriptionPdf(attentionId);
         }
-    } else {
-        await window.alertaSistema(title, text, 'success', {
-            duration: 0,
-            showConfirmButton: true,
-            confirmButtonText: 'Continuar',
-        });
-    }
 
-    if (onClose) {
-        onClose();
-    }
+        if (onClose) {
+            onClose();
+        }
+    });
 };
 
 const attentionWindowLimits = computed(() => {
@@ -1052,7 +1035,13 @@ const searchPatients = () => {
             seeker.several = seeker.patients.length > 0;
 
             if (!seeker.several) {
-                window.alertaSistema('Sin resultados', 'No se encontraron pacientes para la búsqueda.', 'error');
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Sin resultados',
+                    text: 'No se encontraron pacientes para la busqueda.',
+                    padding: '2em',
+                    customClass: 'sweet-alerts',
+                });
             }
         })
         .finally(() => {
@@ -1148,64 +1137,96 @@ const createPatientFromAttention = () => {
         });
 };
 
-const allergyDialog = reactive({
-    show: false,
-    allergy_id: '',
-    description: '',
-    error: '',
-    processing: false,
-});
-
 const addPatientAllergy = () => {
     if (!seeker.patient) {
         return;
     }
 
     if (!props.allergyTypes.length) {
-        window.alertaSistema('Sin tipos de alergia', 'No hay tipos de alergia configurados para registrar.', 'warning');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Sin tipos de alergia',
+            text: 'No hay tipos de alergia configurados para registrar.',
+            padding: '2em',
+            customClass: 'sweet-alerts',
+        });
         return;
     }
 
-    allergyDialog.allergy_id = props.allergyTypes[0]?.id ?? '';
-    allergyDialog.description = '';
-    allergyDialog.error = '';
-    allergyDialog.processing = false;
-    allergyDialog.show = true;
-};
+    Swal.fire({
+        title: 'Agregar alergia',
+        width: 560,
+        html: `
+            <div class="text-left">
+                <div class="mb-4 rounded-md border border-danger/20 bg-danger/10 px-4 py-3 text-danger">
+                    <div class="text-sm font-semibold">${seeker.patient.person?.full_name || 'Paciente seleccionado'}</div>
+                    <div class="mt-1 text-xs opacity-80">Registra una alergia relevante para mostrarla en el resumen clínico.</div>
+                </div>
 
-const closeAllergyDialog = () => {
-    if (allergyDialog.processing) {
-        return;
-    }
+                <div class="space-y-4">
+                    <div>
+                        <label for="allergy_id" class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            Tipo de alergia
+                        </label>
+                        <select
+                            id="allergy_id"
+                            class="form-select w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                            ${props.allergyTypes.map((allergy) => `<option value="${allergy.id}">${allergy.title}</option>`).join('')}
+                        </select>
+                    </div>
 
-    allergyDialog.show = false;
-};
+                    <div>
+                        <label for="allergy_description" class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            Descripción
+                        </label>
+                        <textarea
+                            id="allergy_description"
+                            class="form-textarea min-h-[120px] w-full resize-none rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            maxlength="500"
+                            placeholder="Ejemplo: reacción a penicilina, urticaria, dificultad respiratoria..."
+                        ></textarea>
+                        <div class="mt-1 text-xs text-white-dark">Maximo 500 caracteres.</div>
+                    </div>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Registrar',
+        cancelButtonText: 'Cancelar',
+        focusConfirm: false,
+        customClass: {
+            popup: 'sweet-alerts text-left',
+            title: 'text-xl font-semibold',
+            htmlContainer: 'mt-4',
+            actions: 'mt-6 flex-row-reverse gap-3',
+            confirmButton: 'btn btn-primary',
+            cancelButton: 'btn btn-outline-danger',
+        },
+        buttonsStyling: false,
+        preConfirm: () => {
+            const allergy = document.getElementById('allergy_id')?.value;
+            const description = document.getElementById('allergy_description')?.value?.trim();
 
-const submitAllergyDialog = () => {
-    if (allergyDialog.processing || !seeker.patient) {
-        return;
-    }
+            if (!allergy || !description) {
+                Swal.showValidationMessage('Selecciona un tipo y escribe la descripción.');
+                return false;
+            }
 
-    const description = allergyDialog.description?.trim();
-
-    if (!allergyDialog.allergy_id || !description) {
-        allergyDialog.error = 'Selecciona un tipo y escribe la descripción.';
-        return;
-    }
-
-    allergyDialog.processing = true;
-    allergyDialog.error = '';
-
-    axios.post(route('heal_allergies_store'), {
-        patient: seeker.patient.id,
-        allergy: allergyDialog.allergy_id,
-        description,
-    }).then((response) => {
-        if (!response.data?.success || !response.data?.allergy) {
-            throw new Error(response.data?.message || 'No se pudo registrar la alergia.');
+            return axios.post(route('heal_allergies_store'), {
+                patient: seeker.patient.id,
+                allergy,
+                description,
+            }).then((response) => response.data).catch((error) => {
+                Swal.showValidationMessage(error.response?.data?.message || 'No se pudo registrar la alergia.');
+            });
+        },
+    }).then((result) => {
+        if (!result.isConfirmed || !result.value?.success) {
+            return;
         }
 
-        const allergy = response.data.allergy;
+        const allergy = result.value.allergy;
 
         summary.value = {
             ...(summary.value || {}),
@@ -1215,18 +1236,13 @@ const submitAllergyDialog = () => {
             ].slice(0, 5),
         };
 
-        allergyDialog.show = false;
-        window.alertaSistema('Alergia registrada', 'La alergia se agregó al resumen del paciente.', 'success');
-    }).catch((error) => {
-        const errors = error.response?.data?.errors || {};
-        const message = Object.values(errors).flat().filter(Boolean).join(' ');
-
-        allergyDialog.error = message
-            || error.response?.data?.message
-            || error.message
-            || 'No se pudo registrar la alergia.';
-    }).finally(() => {
-        allergyDialog.processing = false;
+        Swal.fire({
+            icon: 'success',
+            title: 'Alergia registrada',
+            text: 'La alergia se agrego al resumen del paciente.',
+            padding: '2em',
+            customClass: 'sweet-alerts',
+        });
     });
 };
 
@@ -1309,17 +1325,34 @@ const procedureChargeModalSubmitText = computed(() => (
     procedureChargeModalContext.value === 'sign' ? 'Guardar y firmar' : 'Guardar atención'
 ));
 
-const confirmTrashAction = (message) => window.alertaSistema(
-    'Confirmar eliminación',
-    message,
-    'warning',
-    {
-        duration: 0,
-        showCancelButton: true,
-        confirmButtonText: 'Eliminar',
-        cancelButtonText: 'Cancelar',
-    }
-);
+const trashConfirmHtml = (message) => `
+    <div class="flex flex-col items-center gap-3">
+        <div class="flex h-20 w-20 items-center justify-center rounded-full bg-danger/10 text-danger">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M20.5 6H3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                <path d="M18.833 8.5L18.373 15.399C18.197 18.054 18.108 19.382 17.243 20.191C16.378 21 15.048 21 12.387 21H11.613C8.953 21 7.622 21 6.757 20.191C5.892 19.382 5.804 18.054 5.627 15.399L5.167 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                <path opacity="0.5" d="M6.5 6C7.432 5.978 8.159 5.455 8.439 4.68L8.571 4.286C8.654 4.037 8.696 3.913 8.751 3.807C8.97 3.386 9.376 3.094 9.845 3.019C9.962 3 10.093 3 10.355 3H13.645C13.907 3 14.038 3 14.155 3.019C14.624 3.094 15.03 3.386 15.249 3.807C15.304 3.913 15.346 4.037 15.429 4.286L15.561 4.68C15.841 5.455 16.568 5.978 17.5 6" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+        </div>
+        <p class="m-0 text-sm text-white-dark">${message}</p>
+    </div>
+`;
+
+const confirmTrashAction = (message) => Swal.fire({
+    title: 'Confirmar eliminacion',
+    html: trashConfirmHtml(message),
+    showCancelButton: true,
+    confirmButtonText: 'Eliminar',
+    cancelButtonText: 'Cancelar',
+    customClass: {
+        popup: 'sweet-alerts',
+        confirmButton: 'btn btn-danger',
+        cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+    },
+    buttonsStyling: false,
+    reverseButtons: true,
+    padding: '2em',
+});
 
 const addProcedureCharge = (procedure, options = {}) => {
     if (!procedure || selectedChargeProcedureIds.value.has(Number(procedure.id))) {
@@ -1584,257 +1617,324 @@ const searchCie10 = (mode) => {
     });
 };
 
-const currentDoctorHasCustomPin = computed(() => Boolean(props.currentDoctor?.has_custom_pin));
-
-const pinDialog = reactive({
-    show: false,
-    email: '',
-    password: '',
-    current_pin: '',
-    new_pin: '',
-    new_pin_confirmation: '',
-    error: '',
-    processing: false,
-});
-
 const changeDoctorPin = () => {
     if (!props.currentDoctor) {
-        window.alertaSistema('Sin doctor vinculado', 'Tu cuenta no está vinculada a un doctor para modificar el PIN.', 'warning');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Sin doctor vinculado',
+            text: 'Tu cuenta no está vinculada a un doctor para modificar el PIN.',
+            padding: '2em',
+            customClass: 'sweet-alerts',
+        });
         return;
     }
 
-    pinDialog.email = '';
-    pinDialog.password = '';
-    pinDialog.current_pin = '';
-    pinDialog.new_pin = '';
-    pinDialog.new_pin_confirmation = '';
-    pinDialog.error = '';
-    pinDialog.processing = false;
-    pinDialog.show = true;
-};
+    const hasCustomPin = props.currentDoctor.has_custom_pin;
 
-const closePinDialog = () => {
-    if (pinDialog.processing) {
-        return;
-    }
+    Swal.fire({
+        title: 'Cambiar PIN de firma',
+        width: 520,
+        html: `
+            <div class="text-left space-y-4">
+                <div class="rounded-md border border-primary/20 bg-primary/5 px-4 py-3">
+                    <div class="text-sm font-semibold text-primary">${props.currentDoctor.name || 'Doctor'}</div>
+                    <div class="mt-1 text-xs text-white-dark">
+                        ${hasCustomPin
+                            ? 'Para cambiar tu PIN, primero debes verificar tu identidad.'
+                            : 'Estás usando el PIN por defecto <strong>1234</strong>. Por seguridad, debes cambiarlo.'}
+                    </div>
+                </div>
 
-    pinDialog.show = false;
-};
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        Correo electrónico
+                    </label>
+                    <input
+                        id="cp_email"
+                        type="email"
+                        class="form-input w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        placeholder="tu@correo.com"
+                        autocomplete="email"
+                    />
+                </div>
 
-const submitPinDialog = () => {
-    if (pinDialog.processing || !props.currentDoctor) {
-        return;
-    }
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        Contraseña
+                    </label>
+                    <input
+                        id="cp_password"
+                        type="password"
+                        class="form-input w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        placeholder="••••••••"
+                        autocomplete="current-password"
+                    />
+                </div>
 
-    const email = pinDialog.email?.trim();
-    const password = pinDialog.password;
-    const newPin = pinDialog.new_pin;
-    const confirmation = pinDialog.new_pin_confirmation;
+                <hr class="border-slate-200 dark:border-slate-700" />
 
-    if (!email) {
-        pinDialog.error = 'Ingresa tu correo electrónico.';
-        return;
-    }
+                ${hasCustomPin ? `
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        PIN actual
+                    </label>
+                    <input
+                        id="cp_current_pin"
+                        type="password"
+                        maxlength="4"
+                        inputmode="numeric"
+                        class="form-input w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        placeholder="PIN actual"
+                        autocomplete="off"
+                    />
+                </div>
+                ` : ''}
 
-    if (!password) {
-        pinDialog.error = 'Ingresa tu contraseña.';
-        return;
-    }
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        Nuevo PIN (4 dígitos)
+                    </label>
+                    <input
+                        id="cp_new_pin"
+                        type="password"
+                        maxlength="4"
+                        inputmode="numeric"
+                        class="form-input w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        placeholder="Nuevo PIN"
+                        autocomplete="off"
+                    />
+                </div>
 
-    if (!/^\d{4}$/.test(newPin || '')) {
-        pinDialog.error = 'El nuevo PIN debe tener exactamente 4 dígitos.';
-        return;
-    }
+                <div>
+                    <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        Confirmar nuevo PIN
+                    </label>
+                    <input
+                        id="cp_new_pin_confirmation"
+                        type="password"
+                        maxlength="4"
+                        inputmode="numeric"
+                        class="form-input w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        placeholder="Repite el PIN"
+                        autocomplete="off"
+                    />
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Actualizar PIN',
+        cancelButtonText: 'Cancelar',
+        customClass: {
+            popup: 'sweet-alerts',
+            confirmButton: 'btn btn-primary',
+            cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+        },
+        buttonsStyling: false,
+        reverseButtons: true,
+        preConfirm: () => {
+            const email = document.getElementById('cp_email')?.value?.trim();
+            const password = document.getElementById('cp_password')?.value;
+            const newPin = document.getElementById('cp_new_pin')?.value;
+            const confirmation = document.getElementById('cp_new_pin_confirmation')?.value;
 
-    if (newPin !== confirmation) {
-        pinDialog.error = 'El nuevo PIN y su confirmación no coinciden.';
-        return;
-    }
+            if (!email) {
+                Swal.showValidationMessage('Ingresa tu correo electrónico.');
+                return false;
+            }
 
-    const payload = {
-        email,
-        password,
-        new_pin: newPin,
-        new_pin_confirmation: confirmation,
-    };
+            if (!password) {
+                Swal.showValidationMessage('Ingresa tu contraseña.');
+                return false;
+            }
 
-    // Si el doctor ya tiene un PIN propio, también se envía el PIN actual.
-    if (currentDoctorHasCustomPin.value) {
-        if (!/^\d{4}$/.test(pinDialog.current_pin || '')) {
-            pinDialog.error = 'Ingresa tu PIN actual (4 dígitos).';
-            return;
-        }
+            if (!/^\d{4}$/.test(newPin || '')) {
+                Swal.showValidationMessage('El nuevo PIN debe tener exactamente 4 dígitos.');
+                return false;
+            }
 
-        payload.current_pin = pinDialog.current_pin;
-    }
+            if (newPin !== confirmation) {
+                Swal.showValidationMessage('El nuevo PIN y su confirmación no coinciden.');
+                return false;
+            }
 
-    pinDialog.processing = true;
-    pinDialog.error = '';
+            const payload = {
+                email,
+                password,
+                new_pin: newPin,
+                new_pin_confirmation: confirmation,
+            };
 
-    axios.post(route('heal_doctors_pin_update'), payload)
-        .then(() => {
-            // Actualiza el estado local para reflejar el cambio en la interfaz.
+            // If the doctor already has a custom PIN, also send current_pin
+            if (hasCustomPin) {
+                const currentPin = document.getElementById('cp_current_pin')?.value;
+
+                if (!/^\d{4}$/.test(currentPin || '')) {
+                    Swal.showValidationMessage('Ingresa tu PIN actual (4 dígitos).');
+                    return false;
+                }
+
+                payload.current_pin = currentPin;
+            }
+
+            return axios.post(route('heal_doctors_pin_update'), payload)
+                .then((response) => response.data)
+                .catch((error) => {
+                    const errors = error.response?.data?.errors || {};
+                    const message = Object.values(errors).flat().join(' ');
+                    Swal.showValidationMessage(message || 'No se pudo actualizar el PIN.');
+                    return false;
+                });
+        },
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Update has_custom_pin locally so the UI reflects the change
             if (props.currentDoctor) {
                 props.currentDoctor.has_custom_pin = true;
             }
 
+            // Also update the global health state
             if (page.props.health?.currentDoctor) {
                 page.props.health.currentDoctor.has_custom_pin = true;
             }
 
-            pinDialog.show = false;
-            window.alertaSistema('PIN actualizado', 'El nuevo PIN de firma ya está activo.', 'success');
-        })
-        .catch((error) => {
-            const errors = error.response?.data?.errors || {};
-            const message = Object.values(errors).flat().filter(Boolean).join(' ');
-
-            pinDialog.error = message
-                || error.response?.data?.message
-                || 'No se pudo actualizar el PIN.';
-        })
-        .finally(() => {
-            pinDialog.processing = false;
-        });
-};
-
-const sendDoctorAccessReset = async () => {
-    if (!props.canChooseDoctor || !form.doctor_id?.code) {
-        return;
-    }
-
-    const enviarCorreo = async () => {
-        const response = await axios.post(route('heal_doctors_access_reset', form.doctor_id.code));
-
-        return {
-            message: response.data?.message || 'Se envió el correo para restablecer el acceso.',
-            type: 'success',
-        };
-    };
-
-    const result = await window.alertaSistema(
-        'Restablecer acceso del doctor',
-        'Se enviará un correo para restablecer su contraseña y su PIN volverá temporalmente a 1234.',
-        'warning',
-        {
-            duration: 0,
-            showCancelButton: true,
-            confirmButtonText: 'Enviar correo',
-            cancelButtonText: 'Cancelar',
-            loadingText: 'Enviando correo...',
-            showLoaderOnConfirm: true,
-            onConfirm: enviarCorreo,
-            preConfirm: enviarCorreo,
-        }
-    );
-
-    if (!result?.isConfirmed) {
-        return;
-    }
-
-    if (window.alertaSistema.enAracodito?.()) {
-        return;
-    }
-
-    if (result.value?.message) {
-        window.alertaSistema('Correo enviado', result.value.message, 'success');
-    }
-};
-
-const signDialog = reactive({
-    show: false,
-    signed_at: '',
-    pin: '',
-    error: '',
-    processing: false,
-});
-
-const closeSignDialog = () => {
-    if (signDialog.processing) {
-        return;
-    }
-
-    signDialog.show = false;
-    signing.value = false;
-};
-
-const submitSignDialog = () => {
-    if (signDialog.processing) {
-        return;
-    }
-
-    const signedAt = signDialog.signed_at;
-    const pin = signDialog.pin;
-
-    if (!signedAt) {
-        signDialog.error = 'Ingresa la hora de firma.';
-        return;
-    }
-
-    if (!/^\d{4}$/.test(pin || '')) {
-        signDialog.error = 'El PIN debe tener 4 números.';
-        return;
-    }
-
-    signDialog.processing = true;
-    signDialog.error = '';
-
-    axios.post(route('heal_attentions_sign', props.attention.id), {
-        pin,
-        signed_at: signedAt,
-    }).then(() => {
-        signDialog.show = false;
-        signing.value = false;
-        showPrescriptionOption({
-            title: 'Atención firmada',
-            text: 'El documento quedó bloqueado para modificaciones. Puedes descargar la receta médica ahora.',
-            attentionId: props.attention.id,
-            onClose: () => {
-                router.reload();
-            },
-        });
-    }).catch((error) => {
-        const errors = error.response?.data?.errors || {};
-        const message = Object.values(errors).flat().filter(Boolean).join(' ');
-
-        signDialog.error = message
-            || error.response?.data?.message
-            || 'No se pudo firmar la atención.';
-    }).finally(() => {
-        signDialog.processing = false;
-        if (!signDialog.show) {
-            signing.value = false;
+            Swal.fire({
+                icon: 'success',
+                title: 'PIN actualizado',
+                text: 'El nuevo PIN de firma ya está activo.',
+                padding: '2em',
+                customClass: 'sweet-alerts',
+            });
         }
     });
 };
 
-const continueSignAttention = async () => {
-    signing.value = true;
-
-    const warning = await window.alertaSistema(
-        'Firma médico legal',
-        'Después de firmar esta atención ya no podrá ser modificada ni eliminada. Revisa cuidadosamente relato, hallazgos, diagnóstico, tratamientos, exámenes y odontograma antes de continuar.',
-        'warning',
-        {
-            duration: 0,
-            showCancelButton: true,
-            confirmButtonText: 'Entiendo, continuar',
-            cancelButtonText: 'Revisar antes',
-        }
-    );
-
-    if (!warning?.isConfirmed) {
-        signing.value = false;
+const sendDoctorAccessReset = () => {
+    if (!props.canChooseDoctor || !form.doctor_id?.code) {
         return;
     }
 
-    signDialog.signed_at = localDateTimeInputValue();
-    signDialog.pin = '';
-    signDialog.error = '';
-    signDialog.processing = false;
-    signDialog.show = true;
+    Swal.fire({
+        icon: 'warning',
+        title: 'Restablecer acceso del doctor',
+        text: 'Se enviará un correo para restablecer su contraseña y su PIN volverá temporalmente a 1234.',
+        showCancelButton: true,
+        confirmButtonText: 'Enviar correo',
+        cancelButtonText: 'Cancelar',
+        customClass: {
+            popup: 'sweet-alerts',
+            confirmButton: 'btn btn-warning',
+            cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+        },
+        buttonsStyling: false,
+        reverseButtons: true,
+    }).then((result) => {
+        if (!result.isConfirmed) {
+            return;
+        }
+
+        axios.post(route('heal_doctors_access_reset', form.doctor_id.code)).then((response) => {
+            Swal.fire({
+                icon: 'success',
+                title: 'Correo enviado',
+                text: response.data.message,
+                padding: '2em',
+                customClass: 'sweet-alerts',
+            });
+        });
+    });
 };
 
+const continueSignAttention = () => {
+    signing.value = true;
+    Swal.fire({
+        icon: 'warning',
+        title: 'Firma médico legal',
+        html: '<strong>Después de firmar esta atención ya no podrá ser modificada ni eliminada.</strong><br><br>Revisa cuidadosamente relato, hallazgos, diagnóstico, tratamientos, exámenes y odontograma antes de continuar.',
+        showCancelButton: true,
+        confirmButtonText: 'Entiendo, continuar',
+        cancelButtonText: 'Revisar antes',
+        customClass: {
+            popup: 'sweet-alerts border-4 border-danger',
+            confirmButton: 'btn btn-danger',
+            cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+        },
+        buttonsStyling: false,
+        reverseButtons: true,
+        padding: '2em',
+    }).then((warning) => {
+        if (!warning.isConfirmed) {
+            signing.value = false;
+            return;
+        }
+
+        Swal.fire({
+            title: 'Firmar atención',
+            html: `
+                <div class="text-left space-y-3">
+                    <div>
+                        <label class="mb-1 block text-sm font-semibold">Hora de firma</label>
+                        <input id="signed_at" type="datetime-local" class="swal2-input" value="${localDateTimeInputValue()}">
+                        <p class="mt-1 text-xs text-gray-500">Debe ser posterior al inicio de la atención.</p>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-semibold">PIN del doctor</label>
+                        <input id="signature_pin" type="password" maxlength="4" inputmode="numeric" class="swal2-input" placeholder="4 números">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Firmar atención',
+            cancelButtonText: 'Cancelar',
+            customClass: {
+                popup: 'sweet-alerts',
+                confirmButton: 'btn btn-danger',
+                cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+            },
+            buttonsStyling: false,
+            reverseButtons: true,
+            preConfirm: () => {
+                const signedAt = document.getElementById('signed_at')?.value;
+                const pin = document.getElementById('signature_pin')?.value;
+
+                if (!signedAt) {
+                    Swal.showValidationMessage('Ingresa la hora de firma.');
+                    return false;
+                }
+
+                if (!/^\d{4}$/.test(pin || '')) {
+                    Swal.showValidationMessage('El PIN debe tener 4 números.');
+                    return false;
+                }
+
+                return axios.post(route('heal_attentions_sign', props.attention.id), {
+                    pin,
+                    signed_at: signedAt,
+                })
+                    .catch((error) => {
+                        const errors = error.response?.data?.errors || {};
+                        const message = Object.values(errors).flat().join(' ');
+
+                        Swal.showValidationMessage(message || error.response?.data?.message || 'No se pudo firmar la atención.');
+                        return false;
+                    });
+            },            }).then((result) => {
+            signing.value = false;
+            if (result.isConfirmed) {
+                showPrescriptionOption({
+                    title: 'Atencion firmada',
+                    html: 'El documento quedo bloqueado para modificaciones.<br><br>Puedes descargar la receta medica ahora.',
+                    attentionId: props.attention.id,
+                    onClose: () => {
+                        router.reload();
+                    },
+                });
+            }
+        })
+        .catch(() => {
+            signing.value = false;
+        });
+    });
+};
 
 const signAttention = () => {
     if (!isEdit.value || isSigned.value) {
@@ -1848,18 +1948,23 @@ const signAttention = () => {
     ) {
         procedureChargePromptAnswered.value = true;
 
-        window.alertaSistema(
-            'Procedimientos/cobros',
-            '¿Deseas agregar procedimientos y precios antes de firmar esta atención?',
-            'question',
-            {
-                duration: 0,
-                showCancelButton: true,
-                confirmButtonText: 'Sí, agregar',
-                cancelButtonText: 'Firmar sin cobros',
-            }
-        ).then((result) => {
-            if (result?.isConfirmed) {
+        Swal.fire({
+            icon: 'question',
+            title: 'Procedimientos/cobros',
+            text: '¿Deseas agregar procedimientos y precios antes de firmar esta atención?',
+            showCancelButton: true,
+            confirmButtonText: 'Si, agregar',
+            cancelButtonText: 'Firmar sin cobros',
+            customClass: {
+                popup: 'sweet-alerts',
+                confirmButton: 'btn btn-primary',
+                cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+            },
+            buttonsStyling: false,
+            reverseButtons: true,
+            padding: '2em',
+        }).then((result) => {
+            if (result.isConfirmed) {
                 openProcedureChargeModal('sign');
                 return;
             }
@@ -1895,16 +2000,16 @@ const submitAttention = ({ afterSuccess = null, showSuccess = true, stayOnAttent
                 const attentionId = props.attention.id;
 
                 showPrescriptionOption({
-                    title: 'Atención actualizada',
-                    text: 'La atención se guardó correctamente. Puedes descargar la receta médica ahora.',
+                    title: 'Atencion actualizada',
+                    html: 'La atencion se guardo correctamente.<br><br>Puedes descargar la receta medica ahora.',
                     attentionId,
                 });
             } else {
                 const attentionId = page?.props?.attention?.id;
 
                 showPrescriptionOption({
-                    title: 'Atención guardada',
-                    text: 'La atención se guardó correctamente. Puedes descargar la receta médica ahora.',
+                    title: 'Atencion guardada',
+                    html: 'La atencion se guardo correctamente.<br><br>Puedes descargar la receta medica ahora.',
                     attentionId,
                 });
             }
@@ -1915,11 +2020,17 @@ const submitAttention = ({ afterSuccess = null, showSuccess = true, stayOnAttent
         onError: (errors) => {
             const message = Object.values(errors || {}).flat().filter(Boolean).join(' ');
 
-            window.alertaSistema(
-                'No se pudo guardar',
-                message || 'Revisa los campos obligatorios de la atención.',
-                'error'
-            );
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo guardar',
+                text: message || 'Revisa los campos obligatorios de la atención.',
+                customClass: {
+                    popup: 'sweet-alerts',
+                    confirmButton: 'btn btn-primary',
+                },
+                buttonsStyling: false,
+                padding: '2em',
+            });
         },
     };
 
@@ -1952,18 +2063,23 @@ const saveAttention = () => {
     ) {
         procedureChargePromptAnswered.value = true;
 
-        window.alertaSistema(
-            'Procedimientos/cobros',
-            '¿Deseas agregar procedimientos y precios antes de guardar esta atención?',
-            'question',
-            {
-                duration: 0,
-                showCancelButton: true,
-                confirmButtonText: 'Sí, agregar',
-                cancelButtonText: 'Guardar sin cobros',
-            }
-        ).then((result) => {
-            if (result?.isConfirmed) {
+        Swal.fire({
+            icon: 'question',
+            title: 'Procedimientos/cobros',
+            text: '¿Deseas agregar procedimientos y precios antes de guardar esta atención?',
+            showCancelButton: true,
+            confirmButtonText: 'Si, agregar',
+            cancelButtonText: 'Guardar sin cobros',
+            customClass: {
+                popup: 'sweet-alerts',
+                confirmButton: 'btn btn-primary',
+                cancelButton: 'btn btn-dark ltr:mr-3 rtl:ml-3',
+            },
+            buttonsStyling: false,
+            reverseButtons: true,
+            padding: '2em',
+        }).then((result) => {
+            if (result.isConfirmed) {
                 openProcedureChargeModal();
                 return;
             }
@@ -2075,282 +2191,111 @@ watch(cie10DescriptionPicker, (value) => {
 });
 
 watch(cie10Diagnoses, syncCie10, { deep: true });
-
-// Navegación entre pasos: botones "Atrás" y "Siguiente" al final del contenido.
-const nextStep = () => {
-    if (currentStep.value < steps.length) {
-        goToStep(currentStep.value + 1);
-    }
-};
-
-const prevStep = () => {
-    if (currentStep.value > 1) {
-        goToStep(currentStep.value - 1);
-    }
-};
-
-const nextStepLabel = computed(() => steps.find((step) => step.id === currentStep.value + 1)?.label || '');
-
-// Dictado compacto: el botón de la barra de herramientas inicia o detiene la grabación.
-const toggleVoiceDictation = () => {
-    if (voice.recording) {
-        stopVoiceRecording();
-        return;
-    }
-
-    if (voice.processing) {
-        return;
-    }
-
-    // En http el navegador bloquea el micrófono: se explica y se ofrece pasar a https.
-    if (voiceRequiresSecureContext.value) {
-        window.alertaSistema(
-            'El dictado necesita conexión segura',
-            'Esta página se abrió con http y el navegador bloquea el micrófono. Abre el sistema con https:// o con http://localhost.',
-            'warning',
-            {
-                duration: 0,
-                showCancelButton: true,
-                confirmButtonText: 'Abrir con HTTPS',
-                cancelButtonText: 'Cerrar',
-            }
-        ).then((result) => {
-            if (result?.isConfirmed) {
-                switchVoiceToHttps();
-            }
-        });
-        return;
-    }
-
-    startVoiceRecording();
-};
-
-const showVoicePanel = computed(() => (
-    canEdit.value
-    && (voice.recording || voice.processing || Boolean(voice.transcript) || voice.filled.length > 0)
-));
-
-const closeVoiceSummary = () => {
-    voice.transcript = '';
-    voice.filled = [];
-    voice.showTranscript = false;
-};
-
-// Diagnósticos frecuentes: un clic busca por descripción y muestra opciones para agregar.
-const commonDiagnoses = [
-    { label: 'Caries dental', term: 'caries' },
-    { label: 'Gingivitis', term: 'gingivitis' },
-    { label: 'Enfermedad periodontal', term: 'periodontal' },
-    { label: 'Pulpitis', term: 'pulpitis' },
-    { label: 'Absceso dental', term: 'absceso dental' },
-    { label: 'Traumatismo dental', term: 'traumatismo dental' },
-];
-const quickDiagnosis = reactive({ loading: false, label: '', options: [] });
-
-const searchCommonDiagnosis = (suggestion) => {
-    if (!canEdit.value || quickDiagnosis.loading) {
-        return;
-    }
-
-    quickDiagnosis.loading = true;
-    quickDiagnosis.label = suggestion.label;
-    quickDiagnosis.options = [];
-
-    axios.get(route('heal_attentions_cie10_search'), {
-        params: { search: suggestion.term, mode: 'description' },
-    }).then((response) => {
-        quickDiagnosis.options = (response.data || []).map(cie10Option).filter(Boolean).slice(0, 6);
-    }).catch(() => {
-        quickDiagnosis.options = [];
-        window.alertaSistema('No se pudo buscar', 'Revisa tu conexión e intenta de nuevo o usa el buscador CIE10.', 'error');
-    }).finally(() => {
-        quickDiagnosis.loading = false;
-    });
-};
-
-const addQuickDiagnosis = (option) => {
-    addCie10(option);
-    quickDiagnosis.options = [];
-    quickDiagnosis.label = '';
-};
-
-const closeQuickDiagnosis = () => {
-    quickDiagnosis.options = [];
-    quickDiagnosis.label = '';
-};
-
-// Plantillas rápidas de tratamientos odontológicos frecuentes.
-const treatmentTemplates = [
-    {
-        key: 'profilaxis',
-        label: 'Profilaxis dental',
-        treatment: {
-            treatment_type: 'preventivo',
-            name: 'Profilaxis dental',
-            description: 'Limpieza dental con ultrasonido y pasta profiláctica.',
-            indications: 'Control cada 6 meses.',
-        },
-    },
-    {
-        key: 'restauracion',
-        label: 'Restauración con resina',
-        treatment: {
-            treatment_type: 'restauracion_dental',
-            name: 'Restauración con resina',
-            description: 'Aislamiento, remoción de tejido cariado y obturación con resina composite.',
-            indications: 'Control en 7 días.',
-        },
-    },
-    {
-        key: 'exodoncia',
-        label: 'Exodoncia simple',
-        treatment: {
-            treatment_type: 'extraccion_dental',
-            name: 'Exodoncia simple',
-            description: 'Extracción dental bajo anestesia local.',
-            indications: 'Morder gasa por 30 minutos, no fumar en 24 horas.',
-        },
-    },
-    {
-        key: 'endodoncia',
-        label: 'Endodoncia',
-        treatment: {
-            treatment_type: 'endodontico',
-            name: 'Tratamiento endodóntico',
-            description: 'Apertura cameral, instrumentación y obturación de conductos.',
-            indications: 'Control en 7 días.',
-        },
-    },
-    {
-        key: 'amoxicilina',
-        label: 'Amoxicilina 500 mg',
-        treatment: {
-            treatment_type: 'farmacologica',
-            pharmacological_data: {
-                active_ingredient: 'Amoxicilina',
-                dosage: '500 mg',
-                frequency: 'Cada 8 horas',
-                brand: '',
-                administration_indications: 'Tomar después de las comidas por 7 días.',
-            },
-        },
-    },
-    {
-        key: 'ibuprofeno',
-        label: 'Ibuprofeno 400 mg',
-        treatment: {
-            treatment_type: 'farmacologica',
-            pharmacological_data: {
-                active_ingredient: 'Ibuprofeno',
-                dosage: '400 mg',
-                frequency: 'Cada 8 horas',
-                brand: '',
-                administration_indications: 'Tomar después de los alimentos si hay dolor, máximo 5 días.',
-            },
-        },
-    },
-];
-
-const applyTreatmentTemplate = (template) => {
-    if (!canEdit.value || !template?.treatment) {
-        return;
-    }
-
-    const nuevo = normalizeTreatment(template.treatment);
-    const vacia = form.treatments.findIndex((treatment) => isEmptyTreatment(treatment));
-
-    if (vacia !== -1) {
-        form.treatments.splice(vacia, 1, nuevo);
-        return;
-    }
-
-    form.treatments.push(nuevo);
-};
 </script>
 
 <template>
     <form @submit.prevent="saveAttention" :class="['health-attention-shell', { 'health-attention-touch': touchMode }]">
-        <!-- Barra de herramientas discreta: avance del formulario, modo táctil y dictado. -->
-        <div class="health-toolbar">
-            <div class="health-step-progress">
-                <span>Paso {{ currentStep }} de {{ steps.length }}</span>
-                <div class="health-progress-track" aria-hidden="true">
-                    <span class="health-progress-fill" :style="{ width: `${(currentStep / steps.length) * 100}%` }"></span>
-                </div>
+        <div class="health-touch-bar">
+            <div class="health-touch-copy">
+                <span class="health-touch-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="2.5" width="16" height="19" rx="2.5" />
+                        <path d="M10 18.5h4" />
+                    </svg>
+                </span>
+                <span class="health-touch-text">
+                    <strong>Modo tablet / celular</strong>
+                    <small>Campos y botones grandes para escribir con el dedo.</small>
+                </span>
             </div>
-            <div class="health-toolbar-tools">
-                <button
-                    type="button"
-                    class="health-tool-btn"
-                    :class="{ 'is-active': touchMode }"
-                    :aria-pressed="touchMode ? 'true' : 'false'"
-                    @click="toggleTouchMode"
-                >
-                    <HealthFormIcon name="clipboard" class="h-4 w-4" />
-                    {{ touchMode ? 'Modo táctil: activo' : 'Modo táctil' }}
-                </button>
-                <button
-                    v-if="canEdit"
-                    type="button"
-                    class="health-tool-btn health-tool-btn-voice"
-                    :class="{ 'is-recording': voice.recording || voice.processing }"
-                    :disabled="voice.processing"
-                    :aria-label="voice.processing ? 'Procesando dictado' : voice.recording ? 'Detener dictado' : 'Dictar con voz'"
-                    @click="toggleVoiceDictation"
-                >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+            <button
+                type="button"
+                class="health-touch-toggle"
+                :class="{ 'is-active': touchMode }"
+                :aria-pressed="touchMode ? 'true' : 'false'"
+                @click="toggleTouchMode"
+            >
+                <HealthFormIcon :name="touchMode ? 'eye-off' : 'clipboard'" class="h-6 w-6" />
+                {{ touchMode ? 'Desactivar modo tablet' : 'Activar modo tablet' }}
+            </button>
+        </div>
+
+        <div v-if="canEdit" class="panel health-voice-panel" :class="{ 'is-recording': voice.recording }">
+            <div class="health-voice-head">
+                <span class="health-voice-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="9" y="2.5" width="6" height="11" rx="3" />
                         <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
                         <path d="M12 17.5V21" />
                         <path d="M8.5 21h7" />
                     </svg>
-                    {{ voice.processing ? 'Procesando dictado...' : voice.recording ? `Detener dictado · ${formatVoiceTime(voice.seconds)}` : 'Dictar con voz' }}
-                </button>
-            </div>
-        </div>
-
-        <!-- Panel de dictado: solo aparece mientras se graba o cuando la IA ya llenó campos. -->
-        <div v-if="showVoicePanel" class="panel health-voice-inline" :class="{ 'is-recording': voice.recording }">
-            <div class="health-voice-head">
+                </span>
+                <div class="health-voice-copy">
+                    <strong>Dictado con {{ voiceProvider === 'deepseek' ? 'DeepSeek' : 'OpenAI' }}</strong>
+                    <small>Habla y la IA llena el relato, los hallazgos, el diagnóstico, el tratamiento, los signos vitales y el odontograma.</small>
+                </div>
                 <span v-if="voice.recording" class="health-voice-time">
                     <span class="health-voice-dot"></span>
                     {{ formatVoiceTime(voice.seconds) }}
                 </span>
-                <div class="health-voice-copy">
-                    <strong>
-                        {{ voice.recording ? 'Grabando dictado...' : voice.processing ? 'La IA está ordenando el audio...' : 'Dictado terminado' }}
-                    </strong>
-                    <small v-if="voice.recording">
-                        Habla claro: relato, hallazgos, diagnóstico y piezas dentales. Se envía solo a los {{ voiceMaxSeconds }} segundos.
-                    </small>
-                    <small v-else-if="voice.processing">Puede tardar unos segundos.</small>
-                    <small v-else-if="voice.filled.length">
-                        Se llenaron: {{ voice.filled.join(', ') }}. Revisa y corrige antes de guardar.
-                    </small>
-                </div>
-                <button v-if="voice.recording" type="button" class="btn btn-danger btn-sm" @click="stopVoiceRecording">
-                    Detener y llenar
-                </button>
-                <button v-else-if="!voice.processing" type="button" class="btn btn-outline-dark btn-sm" @click="closeVoiceSummary">
-                    Cerrar
-                </button>
             </div>
-            <p v-if="voice.recording && voice.warning" class="health-voice-note is-warning">
-                Quedan pocos segundos: termina tu dictado, el audio se enviará solo.
-            </p>
-            <div v-if="voice.transcript" class="health-voice-inline-actions">
+
+            <div class="health-voice-actions">
                 <button
+                    v-if="voice.transcript"
                     type="button"
-                    class="btn btn-outline-primary btn-sm"
+                    class="btn btn-outline-primary"
                     @click="voice.showTranscript = !voice.showTranscript"
                 >
                     {{ voice.showTranscript ? 'Ocultar lo dictado' : 'Ver lo que se entendió' }}
                 </button>
             </div>
+
+            <div v-if="voiceRequiresSecureContext" class="health-voice-warning">
+                <p class="health-voice-note is-warning">
+                    Esta página se abrió con http, y ahí el navegador no permite el micrófono. Abre el sistema con https:// o con http://localhost.
+                </p>
+                <button type="button" class="btn btn-sm btn-outline-primary" @click="switchVoiceToHttps">
+                    Abrir con HTTPS
+                </button>
+            </div>
+            <p v-if="voice.processing" class="health-voice-note">La IA está ordenando el audio. Puede tardar unos segundos.</p>
+            <p v-else-if="voice.recording && voice.warning" class="health-voice-note is-warning">
+                Quedan pocos segundos: termina tu dictado, el audio se enviará solo.
+            </p>
+            <p v-else-if="voice.recording" class="health-voice-note">
+                Grabando en {{ voiceProvider === 'deepseek' ? 'Ogg Opus' : 'WebM' }}... habla claro y dicta el relato,
+                los hallazgos, el diagnóstico y las piezas dentales. Se detiene y envía solo a los {{ voiceMaxSeconds }} segundos.
+            </p>
+            <p v-else-if="voice.filled.length" class="health-voice-note">Se llenaron: {{ voice.filled.join(', ') }}. Revisa y corrige antes de guardar.</p>
+
             <div v-if="voice.showTranscript && voice.transcript" class="health-voice-transcript">
                 {{ voice.transcript }}
             </div>
         </div>
+
+        <!-- Dictado: botón redondo flotante, siempre visible al costado derecho. -->
+        <button
+            v-if="canEdit"
+            type="button"
+            class="health-voice-fab"
+            :class="{ 'is-recording': voice.recording, 'is-processing': voice.processing }"
+            :disabled="voice.processing"
+            :aria-label="voice.processing ? 'Procesando dictado' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención'"
+            :title="voice.processing ? 'Procesando dictado...' : voice.recording ? 'Detener y llenar' : 'Hablar y llenar la atención'"
+            @click="voice.recording ? stopVoiceRecording() : startVoiceRecording()"
+        >
+            <svg v-if="voice.processing" class="health-voice-fab-icon animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-linecap="round" />
+            </svg>
+            <svg v-else class="health-voice-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+                <path d="M12 17.5V21" />
+                <path d="M8.5 21h7" />
+            </svg>
+            <span v-if="voice.recording" class="health-voice-fab-time">{{ formatVoiceTime(voice.seconds) }}</span>
+        </button>
 
         <div v-if="isSigned" class="panel health-alert border-danger/40 bg-danger/10 text-danger">
             <div class="font-semibold">Atención firmada</div>
@@ -2359,22 +2304,6 @@ const applyTreatmentTemplate = (template) => {
         <div v-if="form.errors.appointment_id" class="panel health-alert border-danger/40 bg-danger/10 text-danger">
             {{ form.errors.appointment_id }}
         </div>
-
-        <nav class="health-step-bar" role="tablist" aria-label="Pasos de la atención">
-            <button
-                v-for="step in steps"
-                :key="step.id"
-                type="button"
-                role="tab"
-                class="health-step-tab"
-                :class="{ 'is-active': currentStep === step.id }"
-                :aria-selected="currentStep === step.id ? 'true' : 'false'"
-                @click="goToStep(step.id)"
-            >
-                <span class="health-step-number">{{ step.id }}</span>
-                <span class="health-step-label">{{ step.label }}</span>
-            </button>
-        </nav>
 
         <div class="health-attention-layout grid grid-cols-1 xl:grid-cols-4 gap-4">
             <div class="space-y-4 xl:order-2">
@@ -2516,7 +2445,7 @@ const applyTreatmentTemplate = (template) => {
             </div>
 
             <div class="xl:col-span-3 xl:order-1 space-y-4">
-                <div v-show="currentStep === 1" class="panel health-card health-main-grid grid grid-cols-1 md:grid-cols-6 gap-4">
+                <div class="panel health-card health-main-grid grid grid-cols-1 md:grid-cols-6 gap-4">
                     <div class="md:col-span-6 health-section-title">
                         <span class="health-title-icon health-title-icon-blue"><HealthFormIcon name="patient" /></span>
                         <h3>Información principal</h3>
@@ -2605,16 +2534,24 @@ const applyTreatmentTemplate = (template) => {
                         </div>
                         <InputError :message="form.errors.doctor_id_value || form.errors.doctor_id" class="mt-1" />
                         <button
+                            v-if="props.currentDoctor"
+                            type="button"
+                            class="btn btn-outline-primary btn-sm mt-2"
+                            @click="changeDoctorPin"
+                        >
+                            Cambiar mi PIN de firma
+                        </button>
+                        <button
                             v-if="props.canChooseDoctor && form.doctor_id?.code"
                             type="button"
-                            class="btn btn-outline-warning btn-sm mt-2"
+                            class="btn btn-outline-warning btn-sm mt-2 ml-2"
                             @click="sendDoctorAccessReset"
                         >
                             Restablecer acceso doctor
                         </button>
                     </div>
 
-                    <div class="md:col-span-2">
+                    <div>
                         <InputLabel value="Fecha de atención" />
                         <TextInput
                             v-model="form.attention_date"
@@ -2627,7 +2564,7 @@ const applyTreatmentTemplate = (template) => {
                         <InputError :message="form.errors.attention_date || form.errors.attention_at" class="mt-1" />
                     </div>
 
-                    <div class="md:col-span-2">
+                    <div>
                         <InputLabel value="Hora de atención" />
                         <TextInput
                             v-model="form.attention_time"
@@ -2664,40 +2601,124 @@ const applyTreatmentTemplate = (template) => {
                     </div>
                 </div>
 
-                <div v-show="currentStep === 2" class="panel health-card health-clinical-card">
-                    <div class="health-clinical-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="panel health-card health-clinical-card">
+            <div class="health-clinical-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div>
                     <div class="health-field-title health-pink"><HealthFormIcon name="chat" />Relato del paciente</div>
-                    <textarea
-                        v-model="form.patient_story"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Ej: dolor en molar inferior derecho desde hace 3 días, aumenta con bebidas frías..."
-                    ></textarea>
+                    <textarea v-model="form.patient_story" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
                     <InputError :message="form.errors.patient_story" class="mt-1" />
                 </div>
                 <div>
                     <div class="health-field-title health-purple"><HealthFormIcon name="search" />Hallazgos por observación del doctor</div>
-                    <textarea
-                        v-model="form.doctor_observation"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Ej: se observa caries profunda en pieza 46, encía inflamada..."
-                    ></textarea>
+                    <textarea v-model="form.doctor_observation" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
                     <InputError :message="form.errors.doctor_observation" class="mt-1" />
                 </div>
                 <div class="lg:col-span-2">
                     <div class="health-field-title health-violet"><HealthFormIcon name="stethoscope" />Hallazgos clínicos</div>
+                    <textarea v-model="form.clinical_findings" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
+                    <InputError :message="form.errors.clinical_findings" class="mt-1" />
+                </div>
+                <div class="health-cie10-grid lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="health-field-title health-green"><HealthFormIcon name="tag" />Código CIE10</div>
+                        <multiselect
+                            v-model="cie10CodePicker"
+                            :options="cie10CodeOptions"
+                            class="custom-multiselect"
+                            :searchable="true"
+                            :internal-search="false"
+                            :disabled="!canEdit"
+                            placeholder="Buscar código y elegir"
+                            selected-label="seleccionado"
+                            select-label="Elegir"
+                            deselect-label="Quitar"
+                            label="full_label"
+                            track-by="id"
+                            @search-change="queueCie10Search($event, 'code')"
+                            @keydown.enter.stop.prevent="searchCie10('code')"
+                        />
+                    </div>
+                    <div>
+                        <div class="health-field-title health-green"><HealthFormIcon name="document" />Descripción CIE10</div>
+                        <multiselect
+                            v-model="cie10DescriptionPicker"
+                            :options="cie10DescriptionOptions"
+                            class="custom-multiselect"
+                            :searchable="true"
+                            :internal-search="false"
+                            :disabled="!canEdit"
+                            placeholder="Buscar descripción y elegir"
+                            selected-label="seleccionado"
+                            select-label="Elegir"
+                            deselect-label="Quitar"
+                            label="full_label"
+                            track-by="id"
+                            @search-change="queueCie10Search($event, 'description')"
+                            @keydown.enter.stop.prevent="searchCie10('description')"
+                        />
+                    </div>
+                    <div class="md:col-span-2">
+                        <div class="health-field-title health-green"><HealthFormIcon name="clipboard" />Diagnósticos CIE10 agregados</div>
+                        <ul v-if="cie10Diagnoses.length" class="health-cie10-list space-y-2">
+                            <li
+                                v-for="item in cie10Diagnoses"
+                                :key="item.key"
+                                class="health-cie10-item flex items-start justify-between gap-3 rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700"
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm">
+                                        <span class="mr-2 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">{{ item.cie10x }}</span>
+                                        <span>{{ item.description_label || item.description }}</span>
+                                    </div>
+                                    <input
+                                        v-model="item.comment"
+                                        type="text"
+                                        class="form-input mt-2 w-full text-xs"
+                                        maxlength="500"
+                                        :disabled="!canEdit"
+                                        placeholder="Observación: pieza dental, cuadrante, lugar u otra nota (opcional)"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    class="mt-1 text-danger disabled:opacity-50"
+                                    :disabled="!canEdit"
+                                    title="Quitar diagnóstico"
+                                    @click="removeCie10(item)"
+                                >
+                                    <iconTrash class="h-4 w-4" />
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-white-dark">
+                            Sin diagnósticos. Busca por código o por descripción y elige el más adecuado; puedes agregar más de uno.
+                        </p>
+                    </div>
+                    <InputError :message="form.errors.cie10_id" class="md:col-span-2 mt-1" />
+                    <InputError :message="form.errors.diagnoses" class="md:col-span-2 mt-1" />
+                </div>
+                <div>
+                    <div class="health-field-title health-blue"><HealthFormIcon name="document" />Diagnóstico / comentario clínico</div>
+                    <textarea v-model="form.diagnosis" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
+                </div>
+                <div>
+                    <div class="health-field-title health-blue"><HealthFormIcon name="clipboard" />Plan de tratamiento</div>
+                    <textarea v-model="form.treatment_plan" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
+                </div>
+                <div>
+                    <div class="health-field-title health-blue"><HealthFormIcon name="document" />Observaciones</div>
+                    <textarea v-model="form.observations" class="form-textarea" rows="5" :disabled="!canEdit"></textarea>
+                </div>
+                <div class="lg:col-span-2">
+                    <div class="health-field-title health-blue"><HealthFormIcon name="clipboard" />Indicaciones no farmacológicas</div>
                     <textarea
-                        v-model="form.clinical_findings"
+                        v-model="form.non_pharmacological_indications"
                         class="form-textarea"
                         rows="4"
                         :disabled="!canEdit"
-                        placeholder="Ej: tejido gingival inflamado, dolor a la percusión, movilidad dental..."
+                        placeholder="Ej: reposo por 48 horas, dieta blanda, aplicar hielo local cada 6 horas, evitar esfuerzo físico..."
                     ></textarea>
-                    <InputError :message="form.errors.clinical_findings" class="mt-1" />
+                    <p class="mt-1 text-xs text-white-dark">Instrucciones y recomendaciones sobre estilo de vida, dieta, ejercicio, cuidados, etc.</p>
                 </div>
                 <div class="lg:col-span-2" :class="{ 'hidden': showVitalSigns }">
                     <button type="button" class="btn btn-outline-primary btn-sm" @click="toggleVitalSigns">
@@ -2821,216 +2842,32 @@ const applyTreatmentTemplate = (template) => {
                         </section>
                     </div>
                 </div>
-                    </div>
-                </div>
+            </div>
+        </div>
 
-                <div v-show="currentStep === 3" class="panel health-card health-clinical-card">
-                    <div class="health-clinical-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div class="health-cie10-grid lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <div class="health-field-title health-green"><HealthFormIcon name="tag" />Código CIE10</div>
-                        <multiselect
-                            v-model="cie10CodePicker"
-                            :options="cie10CodeOptions"
-                            class="custom-multiselect"
-                            :searchable="true"
-                            :internal-search="false"
-                            :disabled="!canEdit"
-                            placeholder="Buscar código y elegir"
-                            selected-label="seleccionado"
-                            select-label="Elegir"
-                            deselect-label="Quitar"
-                            label="full_label"
-                            track-by="id"
-                            @search-change="queueCie10Search($event, 'code')"
-                            @keydown.enter.stop.prevent="searchCie10('code')"
-                        />
-                    </div>
-                    <div>
-                        <div class="health-field-title health-green"><HealthFormIcon name="document" />Descripción CIE10</div>
-                        <multiselect
-                            v-model="cie10DescriptionPicker"
-                            :options="cie10DescriptionOptions"
-                            class="custom-multiselect"
-                            :searchable="true"
-                            :internal-search="false"
-                            :disabled="!canEdit"
-                            placeholder="Buscar descripción y elegir"
-                            selected-label="seleccionado"
-                            select-label="Elegir"
-                            deselect-label="Quitar"
-                            label="full_label"
-                            track-by="id"
-                            @search-change="queueCie10Search($event, 'description')"
-                            @keydown.enter.stop.prevent="searchCie10('description')"
-                        />
-                    </div>
-                    <div class="md:col-span-2 health-suggest-box">
-                        <span class="health-suggest-label">Diagnósticos frecuentes · un clic para buscarlos</span>
-                        <div class="health-chip-row">
-                            <button
-                                v-for="item in commonDiagnoses"
-                                :key="item.term"
-                                type="button"
-                                class="health-chip"
-                                :disabled="!canEdit || quickDiagnosis.loading"
-                                @click="searchCommonDiagnosis(item)"
-                            >
-                                {{ item.label }}
-                            </button>
-                        </div>
-                        <div v-if="quickDiagnosis.loading" class="health-suggest-note">
-                            Buscando {{ quickDiagnosis.label }}...
-                        </div>
-                        <div v-else-if="quickDiagnosis.label" class="health-suggest-results">
-                            <p v-if="!quickDiagnosis.options.length" class="health-suggest-note">
-                                Sin resultados para {{ quickDiagnosis.label }}. Usa los buscadores CIE10 de arriba.
-                            </p>
-                            <button
-                                v-for="option in quickDiagnosis.options"
-                                :key="option.id"
-                                type="button"
-                                class="health-suggest-option"
-                                :disabled="!canEdit"
-                                @click="addQuickDiagnosis(option)"
-                            >
-                                <span class="health-cie10-code">{{ option.cie10x }}</span>
-                                <span>{{ option.description_label || option.description }}</span>
-                            </button>
-                            <button type="button" class="health-suggest-close" @click="closeQuickDiagnosis">Cerrar</button>
-                        </div>
-                    </div>
-                    <div class="md:col-span-2">
-                        <div class="health-field-title health-green"><HealthFormIcon name="clipboard" />Diagnósticos CIE10 agregados</div>
-                        <ul v-if="cie10Diagnoses.length" class="health-cie10-list space-y-2">
-                            <li
-                                v-for="item in cie10Diagnoses"
-                                :key="item.key"
-                                class="health-cie10-item flex items-start justify-between gap-3 rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700"
-                            >
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-sm">
-                                        <span class="mr-2 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">{{ item.cie10x }}</span>
-                                        <span>{{ item.description_label || item.description }}</span>
-                                    </div>
-                                    <input
-                                        v-model="item.comment"
-                                        type="text"
-                                        class="form-input mt-2 w-full text-xs"
-                                        maxlength="500"
-                                        :disabled="!canEdit"
-                                        placeholder="Observación: pieza dental, cuadrante, lugar u otra nota (opcional)"
-                                    />
-                                </div>
-                                <button
-                                    type="button"
-                                    class="mt-1 text-danger disabled:opacity-50"
-                                    :disabled="!canEdit"
-                                    title="Quitar diagnóstico"
-                                    @click="removeCie10(item)"
-                                >
-                                    <iconTrash class="h-4 w-4" />
-                                </button>
-                            </li>
-                        </ul>
-                        <div v-else class="health-empty-note">
-                            Sin diagnósticos todavía. Busca por código o por descripción arriba, o usa los diagnósticos frecuentes; puedes agregar más de uno.
-                        </div>
-                    </div>
-                    <InputError :message="form.errors.cie10_id" class="md:col-span-2 mt-1" />
-                    <InputError :message="form.errors.diagnoses" class="md:col-span-2 mt-1" />
-                </div>
-                <div>
-                    <div class="health-field-title health-blue"><HealthFormIcon name="document" />Diagnóstico / comentario clínico</div>
-                    <textarea
-                        v-model="form.diagnosis"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Describe los hallazgos que sustentan el diagnóstico. Los códigos CIE10 elegidos se agregan aquí automáticamente."
-                    ></textarea>
-                </div>
-                <div>
-                    <div class="health-field-title health-blue"><HealthFormIcon name="clipboard" />Plan de tratamiento</div>
-                    <textarea
-                        v-model="form.treatment_plan"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Ej: profilaxis dental, restauración con resina en pieza 46 en la próxima cita, control en 7 días."
-                    ></textarea>
-                </div>
-                <div>
-                    <div class="health-field-title health-blue"><HealthFormIcon name="document" />Observaciones</div>
-                    <textarea
-                        v-model="form.observations"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Notas adicionales para la historia clínica (opcional)."
-                    ></textarea>
-                </div>
-                <div class="lg:col-span-2">
-                    <div class="health-field-title health-blue"><HealthFormIcon name="clipboard" />Indicaciones no farmacológicas</div>
-                    <textarea
-                        v-model="form.non_pharmacological_indications"
-                        class="form-textarea"
-                        rows="4"
-                        :disabled="!canEdit"
-                        placeholder="Ej: reposo por 48 horas, dieta blanda, aplicar hielo local cada 6 horas, evitar esfuerzo físico..."
-                    ></textarea>
-                    <p class="mt-1 text-xs text-white-dark">Instrucciones y recomendaciones sobre estilo de vida, dieta, ejercicio, cuidados, etc.</p>
-                </div>
-                    </div>
-                </div>
-
-        <div v-show="currentStep === 3" class="panel health-card health-repeat-card">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="panel health-card health-repeat-card">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
                     <div class="health-section-title">
                         <span class="health-title-icon health-title-icon-blue"><HealthFormIcon name="treatment" /></span>
                         <h3>Tratamientos</h3>
                     </div>
-                    <p class="text-sm text-white-dark mt-1">Farmacológicos, dentales, preventivos u otros tratamientos indicados.</p>
+                    <p class="text-sm text-white-dark">Farmacologicos, dentales, preventivos u otros tratamientos indicados.</p>
                 </div>
                 <button v-if="canEdit" type="button" class="btn btn-outline-primary btn-sm" @click="addTreatment">
                     <icon-plus class="w-4 h-4 mr-1" />
-                    Agregar tratamiento
+                    Agregar
                 </button>
             </div>
 
-            <div v-if="canEdit" class="health-template-box">
-                <span class="health-suggest-label">Plantillas rápidas · un clic para completar el tratamiento</span>
-                <div class="health-chip-row">
-                    <button
-                        v-for="template in treatmentTemplates"
-                        :key="template.key"
-                        type="button"
-                        class="health-chip"
-                        @click="applyTreatmentTemplate(template)"
-                    >
-                        <icon-plus class="h-3.5 w-3.5" />
-                        {{ template.label }}
-                    </button>
-                </div>
-            </div>
-
             <div class="space-y-4">
-                <div v-for="(treatment, index) in form.treatments" :key="index" class="health-repeat-row health-repeat-item grid grid-cols-1 md:grid-cols-12 gap-3">
-                    <div class="md:col-span-12 health-repeat-head">
-                        <span class="health-repeat-index">Tratamiento {{ index + 1 }}</span>
-                        <button
-                            v-if="canEdit"
-                            type="button"
-                            class="health-remove-btn"
-                            title="Quitar tratamiento"
-                            @click="removeTreatment(index)"
-                        >
-                            <icon-trash class="h-4 w-4" />
-                            Quitar
-                        </button>
-                    </div>
-                    <div class="md:col-span-6">
+                <div v-for="(treatment, index) in form.treatments" :key="index" :class="[
+                    'health-repeat-row grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
+                    index % 2 === 0
+                        ? 'border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-900/15'
+                        : 'border-yellow-200 bg-yellow-50/40 dark:border-yellow-800 dark:bg-yellow-900/15'
+                ]">
+                    <div class="md:col-span-2">
                         <InputLabel value="Tipo" />
                         <select v-model="treatment.treatment_type" class="form-select" :disabled="!canEdit" @change="onTreatmentTypeChange(treatment)">
                             <option v-for="type in treatmentTypes" :key="type.value" :value="type.value">
@@ -3039,31 +2876,31 @@ const applyTreatmentTemplate = (template) => {
                         </select>
                     </div>
                     <template v-if="treatment.treatment_type !== 'farmacologica'">
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-2">
                             <InputLabel value="Nombre" />
-                            <TextInput v-model="treatment.name" :disabled="!canEdit" placeholder="Ej: Restauración con resina" />
+                            <TextInput v-model="treatment.name" :disabled="!canEdit" />
                         </div>
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-3">
                             <InputLabel value="Descripción" />
-                            <textarea v-model="treatment.description" class="form-textarea" rows="3" :disabled="!canEdit" placeholder="Ej: Aislamiento, remoción de caries y obturación con resina en pieza 46."></textarea>
+                            <textarea v-model="treatment.description" class="form-textarea" rows="2" :disabled="!canEdit"></textarea>
                         </div>
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-2">
                             <InputLabel value="Indicaciones" />
-                            <textarea v-model="treatment.indications" class="form-textarea" rows="3" :disabled="!canEdit" placeholder="Ej: Control en 7 días, evitar morder alimentos duros."></textarea>
+                            <textarea v-model="treatment.indications" class="form-textarea" rows="2" :disabled="!canEdit"></textarea>
                         </div>
                     </template>
 
                     <!-- Pharmacological fields for farmacologica treatment type (replaces name/desc) -->
                     <template v-if="treatment.treatment_type === 'farmacologica'">
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-2">
                             <InputLabel value="Principio activo" />
                             <TextInput v-model="treatment.pharmacological_data.active_ingredient" :disabled="!canEdit" placeholder="Ej: Ibuprofeno, Amoxicilina" />
                         </div>
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <InputLabel value="Dosis" />
-                            <TextInput v-model="treatment.pharmacological_data.dosage" :disabled="!canEdit" placeholder="Ej: 500 mg, 400 mg" />
+                            <TextInput v-model="treatment.pharmacological_data.dosage" :disabled="!canEdit" placeholder="Ej: 500mg, 1000UI, 200mg/ml" />
                         </div>
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <InputLabel value="Frecuencia" />
                             <div class="flex gap-2">
                                 <select v-model="treatment.pharmacological_data.frequency" class="form-select w-full" :disabled="!canEdit">
@@ -3078,15 +2915,22 @@ const applyTreatmentTemplate = (template) => {
                                 </select>
                             </div>
                         </div>
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-2">
                             <InputLabel value="Marca comercial" />
                             <TextInput v-model="treatment.pharmacological_data.brand" :disabled="!canEdit" placeholder="Ej: Advil, Amoxal" />
                         </div>
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-3">
                             <InputLabel value="Indicaciones de administración" />
-                            <textarea v-model="treatment.pharmacological_data.administration_indications" class="form-textarea" rows="3" :disabled="!canEdit" placeholder="Ej: Tomar después de cada comida, evitar con alcohol..."></textarea>
+                            <textarea v-model="treatment.pharmacological_data.administration_indications" class="form-textarea" rows="2" :disabled="!canEdit" placeholder="Ej: Tomar después de cada comida, evitar con alcohol..."></textarea>
                         </div>
                     </template>
+
+                    <!-- Delete button always at the end -->
+                    <div v-if="canEdit" class="md:col-span-1 flex items-end">
+                        <button type="button" class="btn btn-danger w-full" @click="removeTreatment(index)">
+                            <icon-trash class="w-4 h-4 mx-auto text-white" />
+                        </button>
+                    </div>
 
                     <EndodonticTreatmentFields
                         v-if="treatment.treatment_type === 'endodontico'"
@@ -3097,36 +2941,28 @@ const applyTreatmentTemplate = (template) => {
             </div>
         </div>
 
-        <div v-show="currentStep === 4" class="panel health-card health-repeat-card">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="panel health-card health-repeat-card">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
                     <div class="health-section-title">
                         <span class="health-title-icon health-title-icon-blue"><HealthFormIcon name="flask" /></span>
                         <h3>Exámenes complementarios</h3>
                     </div>
-                    <p class="text-sm text-white-dark mt-1">Radiografías, tomografías, laboratorio u otros estudios. Sube el archivo para que la IA lo lea.</p>
+                    <p class="text-sm text-white-dark">Radiografias, tomografias, laboratorio u otros estudios.</p>
                 </div>
                 <button v-if="canEdit" type="button" class="btn btn-outline-primary btn-sm" @click="addExam">
                     <icon-plus class="w-4 h-4 mr-1" />
-                    Agregar examen
+                    Agregar
                 </button>
             </div>
 
             <div class="space-y-4">
-                <div v-for="(exam, index) in form.exams" :key="index" class="health-repeat-row health-repeat-item grid grid-cols-1 md:grid-cols-12 gap-3">
-                    <div class="md:col-span-12 health-repeat-head">
-                        <span class="health-repeat-index">Examen {{ index + 1 }}</span>
-                        <button
-                            v-if="canEdit"
-                            type="button"
-                            class="health-remove-btn"
-                            title="Quitar examen"
-                            @click="removeExam(index)"
-                        >
-                            <icon-trash class="h-4 w-4" />
-                            Quitar
-                        </button>
-                    </div>
+                <div v-for="(exam, index) in form.exams" :key="index" :class="[
+                    'health-repeat-row grid grid-cols-1 md:grid-cols-12 gap-3 border rounded p-3',
+                    index % 2 === 0
+                        ? 'border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-900/15'
+                        : 'border-yellow-200 bg-yellow-50/40 dark:border-yellow-800 dark:bg-yellow-900/15'
+                ]">
                     <div class="md:col-span-2">
                         <InputLabel value="Tipo" />
                         <select v-model="exam.exam_type" class="form-select" :disabled="!canEdit">
@@ -3142,12 +2978,18 @@ const applyTreatmentTemplate = (template) => {
                     </div>
                     <div class="md:col-span-4">
                         <InputLabel value="Descripción / motivo" />
-                        <textarea v-model="exam.description" class="form-textarea" rows="3" :disabled="!canEdit" placeholder="Ej: Radiografía periapical de la pieza 46."></textarea>
+                        <textarea v-model="exam.description" class="form-textarea" rows="2" :disabled="!canEdit"></textarea>
                     </div>
-                    <div class="md:col-span-4">
+                    <div class="md:col-span-3">
                         <InputLabel value="Resultado" />
-                        <textarea v-model="exam.result" class="form-textarea" rows="3" :disabled="!canEdit" placeholder="Ej: Caries profunda cercana a pulpa."></textarea>
+                        <textarea v-model="exam.result" class="form-textarea" rows="2" :disabled="!canEdit"></textarea>
                     </div>
+                    <div v-if="canEdit" class="md:col-span-1 flex items-end">
+                        <button type="button" class="btn btn-danger w-full" @click="removeExam(index)">
+                            <icon-trash class="w-4 h-4 mx-auto text-white" />
+                        </button>
+                    </div>
+
                     <!-- Archivo del estudio e indicaciones para la lectura con IA -->
                     <div class="md:col-span-12 rounded border border-primary/20 bg-primary/5 p-3">
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -3243,101 +3085,16 @@ const applyTreatmentTemplate = (template) => {
             </div>
         </div>
 
-        <div v-show="currentStep === 3" class="panel health-card space-y-4">
-            <div>
-                <div class="health-section-title">
-                    <span class="health-title-icon health-title-icon-green"><HealthFormIcon name="clipboard" /></span>
-                    <h3>Odontograma</h3>
-                </div>
-                <p v-if="isDentalServiceType(form.service_type)" class="text-sm text-white-dark mt-1">
-                    Marca en cada pieza dental los hallazgos encontrados. Si el paciente tiene atenciones previas, se carga su último odontograma para continuar la evolución.
-                </p>
-                <p v-else class="text-sm text-white-dark mt-1">
-                    El odontograma se habilita cuando el tipo de atención es odontológica.
-                </p>
-            </div>
-            <div v-if="odontogramLoadedFromHistory" class="alert alert-info">
-                Se cargó el último odontograma registrado del paciente para continuar la evolución.
-            </div>
-
-            <Odontogram v-if="isDentalServiceType(form.service_type)" v-model="form.odontogram" :disabled="!canEdit" />
+        <div v-if="odontogramLoadedFromHistory" class="alert alert-info">
+            Se cargó el último odontograma registrado del paciente para continuar la evolución.
         </div>
 
-        <!-- Paso 5: resumen y cierre de la atencion. -->
-        <div v-show="currentStep === 5" class="panel health-card">
-            <div class="health-section-title mb-4">
-                <span class="health-title-icon"><HealthFormIcon name="lock" /></span>
-                <h3>Firma y cierre</h3>
-            </div>
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div class="rounded border border-slate-200 p-3 dark:border-slate-700">
-                    <div class="text-xs text-white-dark">Paciente</div>
-                    <div class="font-semibold">{{ seeker.patient?.person?.full_name || 'Sin paciente seleccionado' }}</div>
-                    <div class="mt-2 text-xs text-white-dark">Doctor</div>
-                    <div class="font-semibold">{{ form.doctor_id?.name || props.currentDoctor?.full_name || 'Sin doctor asignado' }}</div>
-                </div>
-                <div class="rounded border border-slate-200 p-3 dark:border-slate-700">
-                    <div class="grid grid-cols-3 gap-3 text-center">
-                        <div>
-                            <div class="text-xs text-white-dark">Tratamientos</div>
-                            <div class="text-lg font-bold">{{ form.treatments.length }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-white-dark">Exámenes</div>
-                            <div class="text-lg font-bold">{{ form.exams.length }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-white-dark">Cobros</div>
-                            <div class="text-lg font-bold">{{ form.procedure_charges.length }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                    v-if="isEdit && !isSigned"
-                    type="button"
-                    class="btn btn-danger"
-                    :class="{ 'opacity-25 cursor-not-allowed': signing }"
-                    :disabled="signing"
-                    @click="signAttention"
-                >
-                    <svg v-if="signing" class="inline-block h-4 w-4 animate-spin ltr:mr-2 rtl:ml-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10" stroke-dasharray="31.4 31.4" stroke-linecap="round" />
-                    </svg>
-                    {{ signing ? 'Firmando...' : 'Firmar atención' }}
-                </button>
-                <button v-if="props.currentDoctor" type="button" class="btn btn-outline-primary btn-sm" @click="changeDoctorPin">
-                    Cambiar mi PIN de firma
-                </button>
-                <Link :href="route('heal_attentions_list')" class="btn btn-outline-dark btn-sm">
-                    Volver al listado
-                </Link>
-            </div>
-
-            <p class="mt-3 text-xs text-white-dark">
-                Revisa los pasos anteriores antes de guardar. La firma bloquea la atención para nuevas modificaciones.
-            </p>
-        </div>
-
-        <!-- Navegación entre pasos: Atrás y Siguiente. -->
-        <div class="health-step-nav">
-            <button v-if="currentStep > 1" type="button" class="btn btn-outline-dark" @click="prevStep">
-                <HealthFormIcon name="back" class="h-4 w-4" />
-                Atrás
-            </button>
-            <span v-if="currentStep > 1" class="health-step-nav-spacer"></span>
-            <button v-if="currentStep < steps.length" type="button" class="btn btn-primary" @click="nextStep">
-                Siguiente<span class="hidden sm:inline">&nbsp;· {{ nextStepLabel }}</span>
-            </button>
-        </div>
+        <Odontogram v-if="isDentalServiceType(form.service_type)" v-model="form.odontogram" :disabled="!canEdit" />
 
         <div class="health-action-bar">
             <span class="health-info-note">
                 <HealthFormIcon name="clipboard" class="h-4 w-4" />
-                Paciente, doctor y fecha de atención son obligatorios.
+                Los campos paciente, doctor y momento de atención son obligatorios.
             </span>
             <div class="health-action-buttons">
                 <Link :href="route('health_dashboard')" class="health-nav-button">
@@ -3361,147 +3118,164 @@ const applyTreatmentTemplate = (template) => {
             </div>
         </div>
 
-        <CreatePatientModal
-            :show="showCreatePatientModal"
-            :form="createPatientForm"
-            :errors="createPatientErrors"
-            :document-types="identityDocumentTypeOptions"
-            :ubigeo-options="ubigeoOptions"
-            :creating="creatingPatient"
-            @close="closeCreatePatientModal"
-            @submit="createPatientFromAttention"
-        />
+        <div v-if="showCreatePatientModal" class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 px-4 py-6">
+            <div class="w-full max-w-4xl rounded bg-white shadow-xl dark:bg-[#0e1726]">
+                <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+                    <div>
+                        <h3 class="text-lg font-semibold dark:text-white">Registrar paciente</h3>
+                        <p class="text-sm text-white-dark">Al registrar, el paciente quedara seleccionado en esta atencion.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-dark btn-sm" :disabled="creatingPatient" @click="closeCreatePatientModal">Cerrar</button>
+                </div>
 
-        <ProcedureChargeModal
-            :show="showProcedureChargeModal"
-            :charges="form.procedure_charges"
-            :procedures="billingProcedures"
-            :can-edit="canEdit"
-            :processing="form.processing"
-            :submit-text="procedureChargeModalSubmitText"
-            @close="closeProcedureChargeModal"
-            @add-manual="addManualProcedureCharge"
-            @remove="removeProcedureCharge"
-            @submit="submitProcedureChargeModal"
-        />
+                <div class="max-h-[72vh] overflow-y-auto p-5">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-6">
+                        <div class="md:col-span-2">
+                            <InputLabel value="Tipo documento *" />
+                            <select v-model="createPatientForm.document_type_id" class="form-select">
+                                <option value="">Seleccionar</option>
+                                <option v-for="documentType in identityDocumentTypeOptions" :key="documentType.id" :value="documentType.id">
+                                    {{ documentType.description }}
+                                </option>
+                            </select>
+                            <InputError :message="createPatientErrors.document_type_id?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Numero *" />
+                            <TextInput v-model="createPatientForm.number" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.number?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Fecha nacimiento *" />
+                            <TextInput v-model="createPatientForm.birthdate" type="date" class="form-input" />
+                            <InputError :message="createPatientErrors.birthdate?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Nombres *" />
+                            <TextInput v-model="createPatientForm.names" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.names?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Apellido paterno *" />
+                            <TextInput v-model="createPatientForm.father_lastname" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.father_lastname?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Apellido materno *" />
+                            <TextInput v-model="createPatientForm.mother_lastname" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.mother_lastname?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <InputLabel value="Direccion" />
+                            <TextInput v-model="createPatientForm.address" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.address?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <SelectCities
+                                v-model="createPatientForm.ubigeo"
+                                v-model:description="createPatientForm.ubigeo_description"
+                                :options="ubigeoOptions"
+                                label="Ciudad"
+                                :error="createPatientErrors.ubigeo?.[0]"
+                            />
+                        </div>
+                        <div class="md:col-span-2">
+                            <InputLabel value="Telefono" />
+                            <TextInput v-model="createPatientForm.telephone" type="text" class="form-input" />
+                            <InputError :message="createPatientErrors.telephone?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <InputLabel value="Email" />
+                            <TextInput v-model="createPatientForm.email" type="email" class="form-input" />
+                            <InputError :message="createPatientErrors.email?.[0]" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-1">
+                            <InputLabel value="Sexo *" />
+                            <select v-model="createPatientForm.gender" class="form-select">
+                                <option value="M">M</option>
+                                <option value="F">F</option>
+                            </select>
+                            <InputError :message="createPatientErrors.gender?.[0]" class="mt-1" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700">
+                    <button type="button" class="btn btn-outline-dark" :disabled="creatingPatient" @click="closeCreatePatientModal">Cancelar</button>
+                    <button type="button" class="btn btn-success" :disabled="creatingPatient" @click="createPatientFromAttention">
+                        <icon-processing v-if="creatingPatient" class="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                        <IconUserPlus v-else class="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                        {{ creatingPatient ? 'Registrando...' : 'Registrar y seleccionar' }}
+                    </button>
+                </div>
             </div>
         </div>
 
-        <Modal :show="allergyDialog.show" max-width="lg" :closeable="!allergyDialog.processing" @close="closeAllergyDialog">
-            <form class="p-5" @submit.prevent="submitAllergyDialog">
-                <h3 class="text-lg font-semibold">Agregar alergia</h3>
-
-                <div class="mt-4 rounded-md border border-danger/20 bg-danger/10 px-4 py-3 text-danger">
-                    <div class="text-sm font-semibold">{{ seeker.patient?.person?.full_name || 'Paciente seleccionado' }}</div>
-                    <div class="mt-1 text-xs opacity-80">Registra una alergia relevante para mostrarla en el resumen clínico.</div>
+        <div v-if="showProcedureChargeModal" class="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 px-4 py-6">
+            <div class="w-full max-w-5xl rounded bg-white shadow-xl dark:bg-[#0e1726]">
+                <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+                    <div>
+                        <h3 class="text-lg font-semibold dark:text-white">Procedimientos/cobros</h3>
+                        <p class="text-sm text-white-dark">Agrega los procedimientos y precios antes de guardar la atención.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-dark btn-sm" @click="closeProcedureChargeModal">Cerrar</button>
                 </div>
 
-                <div class="mt-4 space-y-4">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200" for="allergy_id">Tipo de alergia</label>
-                        <select id="allergy_id" v-model="allergyDialog.allergy_id" class="form-select w-full">
-                            <option v-for="allergy in allergyTypes" :key="allergy.id" :value="allergy.id">{{ allergy.title }}</option>
-                        </select>
+                <div class="max-h-[70vh] overflow-y-auto p-5">
+                    <div class="mb-4 flex justify-end">
+                        <button v-if="canEdit && billingProcedures.length" type="button" class="btn btn-outline-primary btn-sm" @click="addManualProcedureCharge">
+                            <icon-plus class="w-4 h-4 mr-1" />
+                            Agregar cobro
+                        </button>
                     </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200" for="allergy_description">Descripción</label>
-                        <textarea
-                            id="allergy_description"
-                            v-model="allergyDialog.description"
-                            class="form-textarea min-h-[120px] w-full resize-none"
-                            maxlength="500"
-                            placeholder="Ejemplo: reacción a penicilina, urticaria, dificultad respiratoria..."
-                        ></textarea>
-                        <div class="mt-1 text-xs text-white-dark">Máximo 500 caracteres.</div>
+
+                    <div v-if="!billingProcedures.length" class="text-sm text-white-dark">No hay procedimientos activos configurados.</div>
+                    <div v-else class="space-y-3">
+                        <div
+                            v-for="(charge, index) in form.procedure_charges"
+                            :key="`modal-${charge.procedure_id}-${index}`"
+                            class="grid grid-cols-1 gap-3 rounded border border-slate-200 p-3 dark:border-slate-700 md:grid-cols-12"
+                        >
+                            <div class="md:col-span-4">
+                                <InputLabel value="Procedimiento" />
+                                <select v-model="charge.procedure_id" class="form-select">
+                                    <option v-for="procedure in billingProcedures" :key="procedure.id" :value="procedure.id">
+                                        {{ procedure.name }}
+                                    </option>
+                                </select>
+                                <div v-if="charge.suggested" class="mt-1 text-xs text-primary">Sugerido automaticamente</div>
+                            </div>
+                            <div class="md:col-span-2">
+                                <InputLabel value="Precio" />
+                                <TextInput v-model="charge.price" type="number" step="0.01" min="0" />
+                            </div>
+                            <div class="md:col-span-2">
+                                <InputLabel value="Cantidad" />
+                                <TextInput v-model="charge.quantity" type="number" step="0.01" min="0.01" />
+                            </div>
+                            <div class="md:col-span-3">
+                                <InputLabel value="Nota" />
+                                <TextInput v-model="charge.notes" type="text" />
+                            </div>
+                            <div class="flex items-end md:col-span-1">
+                                <button type="button" class="btn btn-outline-danger w-full" @click="removeProcedureCharge(index)">
+                                    <icon-trash class="w-4 h-4 mx-auto" />
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <p v-if="allergyDialog.error" class="mt-4 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{{ allergyDialog.error }}</p>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="btn btn-outline-dark" :disabled="allergyDialog.processing" @click="closeAllergyDialog">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" :disabled="allergyDialog.processing">
-                        {{ allergyDialog.processing ? 'Registrando...' : 'Registrar' }}
+                <div class="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700">
+                    <button type="button" class="btn btn-outline-dark" @click="closeProcedureChargeModal">Seguir editando</button>
+                    <button type="button" class="btn btn-primary" :disabled="form.processing" @click="submitProcedureChargeModal">
+                        {{ procedureChargeModalSubmitText }}
                     </button>
                 </div>
-            </form>
-        </Modal>
-
-        <Modal :show="pinDialog.show" max-width="lg" :closeable="!pinDialog.processing" @close="closePinDialog">
-            <form class="p-5" @submit.prevent="submitPinDialog">
-                <h3 class="text-lg font-semibold">Cambiar PIN de firma</h3>
-
-                <div class="mt-4 rounded-md border border-primary/20 bg-primary/5 px-4 py-3">
-                    <div class="text-sm font-semibold text-primary">{{ currentDoctor?.name || 'Doctor' }}</div>
-                    <div class="mt-1 text-xs text-white-dark">
-                        <template v-if="currentDoctorHasCustomPin">Para cambiar tu PIN, primero debes verificar tu identidad.</template>
-                        <template v-else>Estás usando el PIN por defecto <strong>1234</strong>. Por seguridad, debes cambiarlo.</template>
-                    </div>
-                </div>
-
-                <div class="mt-4 space-y-4">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold" for="cp_email">Correo electrónico</label>
-                        <input id="cp_email" v-model="pinDialog.email" type="email" class="form-input w-full" placeholder="tu@correo.com" autocomplete="email" />
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold" for="cp_password">Contraseña</label>
-                        <input id="cp_password" v-model="pinDialog.password" type="password" class="form-input w-full" placeholder="••••••••" autocomplete="current-password" />
-                    </div>
-
-                    <hr class="border-slate-200 dark:border-slate-700" />
-
-                    <div v-if="currentDoctorHasCustomPin">
-                        <label class="mb-1.5 block text-sm font-semibold" for="cp_current_pin">PIN actual</label>
-                        <input id="cp_current_pin" v-model="pinDialog.current_pin" type="password" maxlength="4" inputmode="numeric" class="form-input w-full" placeholder="PIN actual" autocomplete="off" />
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold" for="cp_new_pin">Nuevo PIN (4 dígitos)</label>
-                        <input id="cp_new_pin" v-model="pinDialog.new_pin" type="password" maxlength="4" inputmode="numeric" class="form-input w-full" placeholder="Nuevo PIN" autocomplete="off" />
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold" for="cp_new_pin_confirmation">Confirmar nuevo PIN</label>
-                        <input id="cp_new_pin_confirmation" v-model="pinDialog.new_pin_confirmation" type="password" maxlength="4" inputmode="numeric" class="form-input w-full" placeholder="Repite el PIN" autocomplete="off" />
-                    </div>
-                </div>
-
-                <p v-if="pinDialog.error" class="mt-4 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{{ pinDialog.error }}</p>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="btn btn-dark" :disabled="pinDialog.processing" @click="closePinDialog">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" :disabled="pinDialog.processing">
-                        {{ pinDialog.processing ? 'Actualizando PIN...' : 'Actualizar PIN' }}
-                    </button>
-                </div>
-            </form>
-        </Modal>
-
-        <Modal :show="signDialog.show" max-width="md" :closeable="!signDialog.processing" @close="closeSignDialog">
-            <form class="p-5" @submit.prevent="submitSignDialog">
-                <h3 class="text-lg font-semibold">Firmar atención</h3>
-
-                <div class="mt-4 space-y-3">
-                    <div>
-                        <label class="mb-1 block text-sm font-semibold" for="sign_signed_at">Hora de firma</label>
-                        <input id="sign_signed_at" v-model="signDialog.signed_at" type="datetime-local" class="form-input w-full" />
-                        <p class="mt-1 text-xs text-white-dark">Debe ser posterior al inicio de la atención.</p>
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-sm font-semibold" for="sign_pin">PIN del doctor</label>
-                        <input id="sign_pin" v-model="signDialog.pin" type="password" maxlength="4" inputmode="numeric" class="form-input w-full" placeholder="4 números" autocomplete="off" />
-                    </div>
-                </div>
-
-                <p v-if="signDialog.error" class="mt-4 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{{ signDialog.error }}</p>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="btn btn-dark" :disabled="signDialog.processing" @click="closeSignDialog">Cancelar</button>
-                    <button type="submit" class="btn btn-danger" :disabled="signDialog.processing">
-                        {{ signDialog.processing ? 'Firmando...' : 'Firmar atención' }}
-                    </button>
-                </div>
-            </form>
-        </Modal>
+            </div>
+        </div>
+            </div>
+        </div>
     </form>
 </template>
 
@@ -4702,601 +4476,6 @@ const applyTreatmentTemplate = (template) => {
         width: 100%;
         min-width: 0;
         min-height: 64px;
-    }
-}
-
-/* Barra de pasos del formulario de atencion. */
-.health-step-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    padding: 0.5rem;
-    border-radius: 0.75rem;
-    background: #f1f5f9;
-}
-.dark .health-step-bar {
-    background: #0e1726;
-}
-.health-step-tab {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: 1 1 160px;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #64748b;
-    background: transparent;
-    text-align: left;
-    transition: background-color 0.2s ease, color 0.2s ease;
-}
-.dark .health-step-tab {
-    color: #8fa0b8;
-}
-.health-step-tab:hover {
-    background: rgba(255, 255, 255, 0.7);
-    color: #1e293b;
-}
-.dark .health-step-tab:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #e2e8f0;
-}
-.health-step-tab.is-active {
-    background: #ffffff;
-    color: #4361ee;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-}
-.dark .health-step-tab.is-active {
-    background: #1b2e4b;
-    color: #ffffff;
-}
-.health-step-number {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    background: rgba(67, 97, 238, 0.12);
-    color: #4361ee;
-    flex-shrink: 0;
-}
-.health-step-tab.is-active .health-step-number {
-    background: #4361ee;
-    color: #ffffff;
-}
-.health-step-label {
-    line-height: 1.2;
-}
-@media (max-width: 640px) {
-    .health-step-tab {
-        flex: 1 1 100%;
-    }
-}
-/* --- Rediseño de la atención: barra de herramientas, dictado inline, sugerencias y navegación --- */
-.health-attention-shell {
-    padding-bottom: 0;
-}
-
-.health-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.75rem;
-    background: #f1f5f9;
-}
-
-.health-step-progress {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    flex: 1 1 170px;
-    min-width: 0;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #475569;
-}
-
-.health-progress-track {
-    height: 6px;
-    min-width: 100px;
-    border-radius: 999px;
-    background: rgba(100, 116, 139, 0.22);
-    overflow: hidden;
-}
-
-.health-progress-fill {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: #4361ee;
-    transition: width 0.25s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
-.health-toolbar-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.health-tool-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    min-height: 38px;
-    padding: 0.4rem 0.85rem;
-    border: 1px solid #dbe3f0;
-    border-radius: 999px;
-    background: #ffffff;
-    color: #334155;
-    font-size: 0.8rem;
-    font-weight: 700;
-    line-height: 1.1;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .health-tool-btn:hover {
-        border-color: #b8c6f7;
-        background: #f5f7ff;
-        color: #4361ee;
-    }
-}
-
-.health-tool-btn:active {
-    transform: scale(0.97);
-}
-
-.health-tool-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.health-tool-btn.is-active {
-    border-color: transparent;
-    background: linear-gradient(135deg, #5968ff, #2935d8);
-    color: #ffffff;
-}
-
-.health-tool-btn-voice.is-recording {
-    border-color: #fca5a5;
-    background: #fef2f2;
-    color: #b91c1c;
-}
-
-.dark .health-toolbar {
-    background: #0e1726;
-}
-
-.dark .health-step-progress {
-    color: #94a3b8;
-}
-
-.dark .health-progress-track {
-    background: rgba(148, 163, 184, 0.22);
-}
-
-.dark .health-progress-fill {
-    background: #818cf8;
-}
-
-.dark .health-tool-btn {
-    border-color: rgba(71, 85, 105, 0.8);
-    background: rgba(15, 23, 42, 0.9);
-    color: #dbeafe;
-}
-
-.dark .health-tool-btn:hover {
-    border-color: rgba(129, 140, 248, 0.6);
-    background: rgba(30, 41, 59, 0.95);
-    color: #c7d2fe;
-}
-
-.dark .health-tool-btn.is-active {
-    background: linear-gradient(135deg, #5968ff, #2935d8);
-    color: #ffffff;
-}
-
-.dark .health-tool-btn-voice.is-recording {
-    border-color: rgba(248, 113, 113, 0.5);
-    background: rgba(127, 29, 29, 0.28);
-    color: #fca5a5;
-}
-
-/* Panel de dictado inline */
-.health-voice-inline {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem 1rem;
-    border: 1px solid rgba(186, 202, 245, 0.65);
-    border-radius: 0.85rem;
-    background: #f8faff;
-}
-
-.health-voice-inline.is-recording {
-    border-color: rgba(239, 68, 68, 0.4);
-    background: #fff7f7;
-}
-
-.health-voice-inline-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.health-voice-note.is-warning {
-    color: #b45309;
-}
-
-.dark .health-voice-inline {
-    border-color: rgba(71, 85, 105, 0.78);
-    background: rgba(15, 23, 42, 0.9);
-}
-
-.dark .health-voice-inline.is-recording {
-    border-color: rgba(248, 113, 113, 0.45);
-    background: rgba(127, 29, 29, 0.18);
-}
-
-.dark .health-voice-note.is-warning {
-    color: #fcd34d;
-}
-
-/* Diagnósticos frecuentes y plantillas rápidas */
-.health-suggest-box,
-.health-template-box {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.health-suggest-box {
-    grid-column: 1 / -1;
-}
-
-.health-template-box {
-    margin-bottom: 1rem;
-    padding: 0.75rem 0.85rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.7rem;
-    background: #f8fafc;
-}
-
-.health-suggest-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #64748b;
-}
-
-.health-chip-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.health-chip {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    min-height: 36px;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #c7d2fe;
-    border-radius: 999px;
-    background: #eef2ff;
-    color: #3730a3;
-    font-size: 0.8rem;
-    font-weight: 600;
-    line-height: 1.1;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .health-chip:hover {
-        border-color: #a5b4fc;
-        background: #e0e7ff;
-    }
-}
-
-.health-chip:active {
-    transform: scale(0.97);
-}
-
-.health-chip:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.health-suggest-results {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.health-suggest-option {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.7rem;
-    border: 1px solid #dbe3f0;
-    border-radius: 0.6rem;
-    background: #ffffff;
-    color: #1e293b;
-    font-size: 0.82rem;
-    text-align: left;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .health-suggest-option:hover {
-        border-color: #a5b4fc;
-        background: #f5f7ff;
-    }
-}
-
-.health-suggest-option:active {
-    transform: scale(0.97);
-}
-
-.health-suggest-note {
-    margin: 0;
-    font-size: 0.8rem;
-    color: #64748b;
-}
-
-.health-suggest-close {
-    padding: 0.3rem;
-    border: 0;
-    background: transparent;
-    color: #64748b;
-    font-size: 0.78rem;
-    font-weight: 600;
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-.health-empty-note {
-    padding: 0.85rem 1rem;
-    border: 1px dashed #cbd5e1;
-    border-radius: 0.6rem;
-    background: #f8fafc;
-    color: #64748b;
-    font-size: 0.85rem;
-    line-height: 1.45;
-}
-
-.health-title-icon-green {
-    color: #059669;
-    background: rgba(16, 185, 129, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.22);
-}
-
-.dark .health-template-box,
-.dark .health-empty-note {
-    border-color: rgba(71, 85, 105, 0.7);
-    background: rgba(15, 23, 42, 0.6);
-    color: #94a3b8;
-}
-
-.dark .health-suggest-label,
-.dark .health-suggest-note,
-.dark .health-suggest-close {
-    color: #94a3b8;
-}
-
-.dark .health-chip {
-    border-color: rgba(129, 140, 248, 0.42);
-    background: rgba(79, 70, 229, 0.2);
-    color: #c7d2fe;
-}
-
-.dark .health-suggest-option {
-    border-color: rgba(71, 85, 105, 0.8);
-    background: rgba(15, 23, 42, 0.9);
-    color: #e2e8f0;
-}
-
-.dark .health-title-icon-green {
-    color: #6ee7b7;
-    background: rgba(5, 150, 105, 0.2);
-    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.24);
-}
-
-/* Filas de tratamiento y examen sin colores alternos, con cabecera y botón Quitar */
-.health-repeat-item {
-    padding: 1rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.8rem;
-    background: #ffffff;
-}
-
-.dark .health-repeat-item {
-    border-color: rgba(71, 85, 105, 0.6);
-    background: rgba(15, 23, 42, 0.55);
-}
-
-.health-repeat-head {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid #eef2f7;
-}
-
-.dark .health-repeat-head {
-    border-bottom-color: rgba(71, 85, 105, 0.5);
-}
-
-.health-repeat-index {
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #4361ee;
-}
-
-.dark .health-repeat-index {
-    color: #a5b4fc;
-}
-
-.health-remove-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 34px;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid transparent;
-    border-radius: 0.5rem;
-    background: transparent;
-    color: #dc2626;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .health-remove-btn:hover {
-        border-color: #fecaca;
-        background: #fef2f2;
-    }
-}
-
-.health-remove-btn:active {
-    transform: scale(0.97);
-}
-
-.dark .health-remove-btn {
-    color: #fca5a5;
-}
-
-.dark .health-remove-btn:hover {
-    border-color: rgba(248, 113, 113, 0.4);
-    background: rgba(127, 29, 29, 0.25);
-}
-
-/* Navegación entre pasos */
-.health-step-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1rem;
-}
-
-.health-step-nav > .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    min-height: 46px;
-    min-width: 130px;
-    border-radius: 8px;
-    font-weight: 700;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease;
-}
-
-.health-step-nav > .btn:active {
-    transform: scale(0.97);
-}
-
-.health-step-nav-spacer {
-    flex: 1 1 auto;
-}
-
-.dark .health-step-nav .btn-outline-dark {
-    border-color: rgba(148, 163, 184, 0.4);
-    color: #cbd5e1;
-}
-
-/* Barra de acciones estática: sin sticky ni márgenes negativos */
-.health-attention-shell .health-action-bar,
-.health-attention-touch .health-action-bar {
-    position: static;
-    margin: 1rem 0 0;
-    padding: 1rem 0 0;
-    border-top: 1px solid rgba(186, 202, 245, 0.65);
-    background: transparent;
-    backdrop-filter: none;
-}
-
-.dark .health-attention-shell .health-action-bar,
-.dark .health-attention-touch .health-action-bar {
-    border-top-color: rgba(71, 85, 105, 0.82);
-    background: transparent;
-}
-
-@media (max-width: 767px) {
-    .health-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .health-toolbar-tools {
-        width: 100%;
-    }
-
-    .health-tool-btn {
-        flex: 1 1 100%;
-        min-height: 44px;
-    }
-
-    .health-attention-shell :deep(.form-input),
-    .health-attention-shell :deep(.form-select),
-    .health-attention-shell :deep(.form-textarea),
-    .health-attention-shell :deep(.multiselect__input),
-    .health-attention-shell :deep(.multiselect__single) {
-        font-size: 16px;
-    }
-
-    .health-step-nav > .btn {
-        flex: 1 1 100%;
-    }
-}
-
-@media (max-width: 640px) {
-    .health-step-bar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-    }
-
-    .health-step-bar::-webkit-scrollbar {
-        display: none;
-    }
-
-    .health-step-tab {
-        flex: 0 0 auto;
-        white-space: nowrap;
     }
 }
 </style>

@@ -6,5 +6,5 @@ export const BIB_SWAL_DEFAULTS = {
 };
 
 export function bibSwal(options) {
-    return Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  ...BIB_SWAL_DEFAULTS, ...options }));
+    return Swal.fire({ ...BIB_SWAL_DEFAULTS, ...options });
 }

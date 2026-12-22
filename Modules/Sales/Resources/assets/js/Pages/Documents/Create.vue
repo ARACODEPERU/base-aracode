@@ -177,16 +177,11 @@
     const availablePayments = computed(() => {
         const code = String(selectedCurrency.value || 'PEN').toUpperCase();
         const list = Array.isArray(props.payments) ? props.payments : Object.values(props.payments || {});
-        const forCurrency = list.filter((payment) => {
+
+        return list.filter((payment) => {
             const methodCurrency = payment?.currency_type_id;
             return !methodCurrency || String(methodCurrency).toUpperCase() === code;
         });
-
-        // Si Tesorería no tiene cuentas en la moneda elegida (por ejemplo USD),
-        // se ofrecen los medios activos igual: el cobro se registra en soles al
-        // tipo de cambio del comprobante. Sin esto, el contado en dólares queda
-        // bloqueado porque el selector aparece vacío.
-        return forCurrency.length ? forCurrency : list;
     });
 
     // Convierte un precio entre monedas (rate null = moneda base PEN).
@@ -438,51 +433,13 @@
     // Factura desde S/ 700: hay que preguntar quién hará la detracción.
     const detractionThreshold = 700;
     const detractionPercent = 12;
-    // El umbral y el monto de detracción se evalúan en soles: SUNAT exige la
-    // detracción en PEN aunque la factura esté en dólares.
-    const totalEnSoles = computed(() => {
-        const total = Number(formDocument.total || 0);
-        const rate = Number(activeExchangeRate.value || 0);
-        return rate > 0 ? total * rate : total;
-    });
     const requiresDetraction = computed(() =>
         Number(formDocument.sale_documenttype_id) === 1
-        && totalEnSoles.value >= detractionThreshold
+        && Number(formDocument.total) >= detractionThreshold
     );
-    // Monto en soles al tipo de cambio del momento (S/ por US$ 1).
-    const exchangeRateNumber = computed(() => Number(activeExchangeRate.value || 0));
-    const isUsdInvoice = computed(() => !isBaseCurrency.value && exchangeRateNumber.value > 0);
-    // Formato de importes: 1,000.00 (igual que el PDF).
-    const fmt = (value) => Number(value || 0).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-    // Igual que el XML de SUNAT: la detracción en soles se redondea hacia
-    // arriba al sol (300 USD x 3.425 x 12 % = S/ 124.00).
-    const detractionRawAmount = computed(() => totalEnSoles.value * detractionPercent / 100);
     const detractionAmount = computed(() =>
-        Math.ceil(Number(detractionRawAmount.value.toFixed(6)))
+        Math.round(Number(formDocument.total || 0) * detractionPercent) / 100
     );
-    const detractionRoundedUp = computed(() =>
-        Math.abs(detractionAmount.value - detractionRawAmount.value) > 0.000001
-    );
-    // Detracción llevada a la moneda del comprobante (en dólares se divide
-    // entre el TC para restarla del total en dólares).
-    const detractionAmountInCurrency = computed(() =>
-        isUsdInvoice.value ? detractionAmount.value / exchangeRateNumber.value : detractionAmount.value
-    );
-    const netPaymentInCurrency = computed(() => Math.max(0,
-        Number(formDocument.total || 0) - detractionAmountInCurrency.value
-    ));
-    // Texto del cálculo usado; se muestra en el aviso de guardado y en el bloque de detracción.
-    const detractionCalculationText = computed(() => {
-        const rounding = detractionRoundedUp.value ? ' (redondeada al sol superior)' : '';
-        if (isUsdInvoice.value) {
-            return `Total US$ ${fmt(formDocument.total)} × tipo de cambio S/ ${fmt(exchangeRateNumber.value)} = S/ ${fmt(totalEnSoles.value)}; `
-                + `detracción ${detractionPercent} % = S/ ${fmt(detractionAmount.value)}${rounding}`;
-        }
-        return `Total S/ ${fmt(formDocument.total)} × ${detractionPercent} % = S/ ${fmt(detractionAmount.value)}${rounding}`;
-    });
 
     const saveDocument = () => {
 
@@ -504,7 +461,7 @@
         if (requiresDetraction.value && formDocument.detraccion_auto === null) {
             window.alertaSistema(
                 'Falta decidir la detracción',
-                `La factura supera S/ ${detractionThreshold} y está sujeta al ${detractionPercent} % (S/ ${detractionAmount.value.toFixed(2)}). ${detractionCalculationText.value}. Indica si el cliente depositará la detracción o si la empresa hará la auto-detracción después.`,
+                `La factura supera S/ ${detractionThreshold} y está sujeta al ${detractionPercent} % (${currencySymbol.value} ${detractionAmount.value.toFixed(2)}). Indica si el cliente depositará la detracción o si la empresa hará la auto-detracción después.`,
                 'warning'
             );
             formDocument.processing = false;
@@ -1166,28 +1123,8 @@
                         <p class="text-sm font-semibold text-warning">Factura sujeta a detracción</p>
                         <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
                             El total supera S/ {{ detractionThreshold }}. Se detraerá el {{ detractionPercent }} %:
-                            <b>S/ {{ fmt(detractionAmount) }}</b>. ¿Quién hará la detracción?
+                            <b>{{ currencySymbol }} {{ detractionAmount.toFixed(2) }}</b>. ¿Quién hará la detracción?
                         </p>
-                        <!-- Cálculo usado: en dólares se muestra el TC y la conversión a soles -->
-                        <div class="mt-2 space-y-1 rounded-md border border-warning/20 bg-white/70 p-3 text-xs text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
-                            <template v-if="isUsdInvoice">
-                                <p>
-                                    Tipo de cambio aplicado: <b>S/ {{ fmt(exchangeRateNumber) }} por US$ 1</b><template v-if="currentCurrency.rate_date"> · SUNAT: {{ currentCurrency.rate_date }}</template><template v-if="currentCurrency.is_stale"> · último tipo de cambio publicado</template>
-                                </p>
-                                <p>Total de la factura en soles: US$ {{ fmt(formDocument.total) }} × {{ fmt(exchangeRateNumber) }} = <b>S/ {{ fmt(totalEnSoles) }}</b></p>
-                                <p>
-                                    Detracción ({{ detractionPercent }} %): S/ {{ fmt(totalEnSoles) }} × {{ detractionPercent }} % = S/ {{ fmt(detractionRawAmount) }}<template v-if="detractionRoundedUp"> → redondeada al sol superior</template> = <b>S/ {{ fmt(detractionAmount) }}</b>
-                                </p>
-                                <p>Se deposita en soles: <b>S/ {{ fmt(detractionAmount) }}</b> (equivale a US$ {{ fmt(detractionAmountInCurrency) }})</p>
-                                <p>Monto neto a pagar al cliente: US$ {{ fmt(formDocument.total) }} − US$ {{ fmt(detractionAmountInCurrency) }} = <b>US$ {{ fmt(netPaymentInCurrency) }}</b></p>
-                            </template>
-                            <template v-else>
-                                <p>
-                                    Detracción ({{ detractionPercent }} %): S/ {{ fmt(formDocument.total) }} × {{ detractionPercent }} % = S/ {{ fmt(detractionRawAmount) }}<template v-if="detractionRoundedUp"> → redondeada al sol superior</template> = <b>S/ {{ fmt(detractionAmount) }}</b>
-                                </p>
-                                <p>Monto neto a pagar: S/ {{ fmt(formDocument.total) }} − S/ {{ fmt(detractionAmount) }} = <b>S/ {{ fmt(netPaymentInCurrency) }}</b></p>
-                            </template>
-                        </div>
                         <div class="mt-3 flex flex-col gap-2 sm:flex-row">
                             <label class="flex flex-1 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm"
                                 :class="formDocument.detraccion_auto === false ? 'border-primary bg-primary/5' : 'border-gray-200 dark:border-gray-700'">
@@ -1229,12 +1166,10 @@
                                 </select>
                             </div>
                         </div>
-                        <div v-if="multiCurrency.enabled && !isBaseCurrency" class="grid sm:grid-cols-2 mt-2">
+                        <div v-if="multiCurrency.enabled && !isBaseCurrency" class="grid sm:grid-cols-2 mt-1">
                             <div></div>
-                            <div class="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 sm:ml-2">
-                                <p>Tipo de cambio del momento: <b>1 {{ selectedCurrency }} = S/ {{ fmt(activeExchangeRate) }}</b><template v-if="currentCurrency.rate_date"> · SUNAT: {{ currentCurrency.rate_date }}</template></p>
-                                <p v-if="currentCurrency.is_stale" class="text-warning">No hay tipo de cambio publicado para hoy: se usa el último disponible.</p>
-                                <p class="mt-1 text-gray-600 dark:text-gray-300">Total a pagar: {{ currencySymbol }} {{ fmt(formDocument.total) }} = <b>S/ {{ fmt(totalEnSoles) }}</b></p>
+                            <div class="text-xs text-blue-600 dark:text-blue-400 sm:pl-2">
+                                TC aplicado: {{ activeExchangeRate }} · fecha SUNAT: {{ currentCurrency.rate_date || 'n/d' }}<template v-if="currentCurrency.is_stale"> — TC del último día disponible</template>
                             </div>
                         </div>
                         <table class="w-full ltr:text-left rtl:text-right text-gray-600">
@@ -1266,10 +1201,6 @@
                                 </tr>
                             </tbody>
                         </table>
-                        <p v-if="multiCurrency.enabled && !isBaseCurrency && availablePayments.length && !availablePayments.some((payment) => payment.currency_type_id && String(payment.currency_type_id).toUpperCase() === String(selectedCurrency).toUpperCase())"
-                            class="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                            Tesorería no tiene cuentas en {{ selectedCurrency }}: el cobro se registrará en soles con el tipo de cambio del comprobante.
-                        </p>
                     </div>
                     <div class="grid grid-cols-4 gap-4">
                         <div class="col-span-4 sm:col-span-3">

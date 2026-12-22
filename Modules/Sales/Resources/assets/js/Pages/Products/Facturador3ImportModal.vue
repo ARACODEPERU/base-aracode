@@ -84,7 +84,7 @@ const buildMapForm = (establishments, savedMap) => {
 
 const consultPreview = async () => {
     if (!tenantDatabase.value.trim()) {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'warning', title: 'Indique la base de datos del tenant' }));
+        Swal.fire({ icon: 'warning', title: 'Indique la base de datos del tenant' });
         return;
     }
 
@@ -147,7 +147,7 @@ const searchProducts = async () => {
         });
         searchResults.value = data.results ?? [];
     } catch (e) {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error', text: e.response?.data?.message ?? 'Búsqueda fallida.' }));
+        Swal.fire({ icon: 'error', title: 'Error', text: e.response?.data?.message ?? 'Búsqueda fallida.' });
     } finally {
         searching.value = false;
     }
@@ -225,17 +225,17 @@ const processImport = async () => {
         progressPercent.value = 0;
         startPolling();
 
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             toast: true,
             position: 'top',
             icon: 'info',
             title: 'Importación en cola (productos + stock)',
             timer: 2500,
             showConfirmButton: false,
-        }));
+        });
     } catch (e) {
         processing.value = false;
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error', text: e.response?.data?.message ?? 'No se pudo iniciar.' }));
+        Swal.fire({ icon: 'error', title: 'Error', text: e.response?.data?.message ?? 'No se pudo iniciar.' });
     }
 };
 

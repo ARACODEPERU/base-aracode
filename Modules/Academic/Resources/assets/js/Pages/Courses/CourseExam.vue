@@ -82,12 +82,12 @@
             errorBag: 'saveQuestion',
             onSuccess: () => {
                 questionForm.reset();
-                Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: '¡Éxito!',
                     text: isEditing ? 'Pregunta actualizada correctamente' : 'Pregunta creada correctamente',
                     icon: 'success',
                     padding: '2em',
-                }));
+                });
                 closeModalQuestion();
             },
         });
@@ -163,21 +163,21 @@
         }
 
         if (!selectedQuestion.value) {
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: 'Selecciona una pregunta', icon: 'error', padding: '2em' }));
+            Swal2.fire({ title: 'Error', text: 'Selecciona una pregunta', icon: 'error', padding: '2em' });
             return;
         }
 
         if (selectedQuestion.value.type_answers === 'Alternativas') {
             const existingCorrect = selectedQuestion.value.answers?.filter(a => a.correct).length || 0;
             if (answerForm.correct && existingCorrect > 0 && !answerForm.id) {
-                Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: 'Ya existe una respuesta correcta en alternativas', icon: 'error', padding: '2em' }));
+                Swal2.fire({ title: 'Error', text: 'Ya existe una respuesta correcta en alternativas', icon: 'error', padding: '2em' });
                 return;
             }
         }
 
         if (selectedQuestion.value.type_answers === 'Escribir' || selectedQuestion.value.type_answers === 'Subir Archivo') {
             if (selectedQuestion.value.answers?.length > 0 && !answerForm.id) {
-                Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: `Solo puede tener una respuesta para ${selectedQuestion.value.type_answers}`, icon: 'error', padding: '2em' }));
+                Swal2.fire({ title: 'Error', text: `Solo puede tener una respuesta para ${selectedQuestion.value.type_answers}`, icon: 'error', padding: '2em' });
                 return;
             }
             answerForm.score = selectedQuestion.value.score;
@@ -185,7 +185,7 @@
         } else {
             if (answerForm.correct && selectedQuestion.value.type_answers === 'Alternativas') {
                 if (Number(answerForm.score) > Number(selectedQuestion.value.score)) {
-                    Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: `El puntaje de la respuesta (${answerForm.score}) no puede superar los ${selectedQuestion.value.score} pts de la pregunta`, icon: 'error', padding: '2em' }));
+                    Swal2.fire({ title: 'Error', text: `El puntaje de la respuesta (${answerForm.score}) no puede superar los ${selectedQuestion.value.score} pts de la pregunta`, icon: 'error', padding: '2em' });
                     return;
                 }
             }
@@ -195,7 +195,7 @@
                     .reduce((sum, a) => sum + Number(a.score || 0), 0);
                 const totalCorrectScore = existingCorrectSum + Number(answerForm.score);
                 if (totalCorrectScore > Number(selectedQuestion.value.score)) {
-                    Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts',  title: 'Error', text: `La suma de puntajes de respuestas correctas (${totalCorrectScore}) excede los ${selectedQuestion.value.score} pts de la pregunta`, icon: 'error', padding: '2em' }));
+                    Swal2.fire({ title: 'Error', text: `La suma de puntajes de respuestas correctas (${totalCorrectScore}) excede los ${selectedQuestion.value.score} pts de la pregunta`, icon: 'error', padding: '2em' });
                     return;
                 }
             }

@@ -216,15 +216,15 @@ const copyText = async (text, label) => {
     if (!text) return;
     try {
         await navigator.clipboard.writeText(text);
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             title: 'Copiado',
             text: label,
             icon: 'success',
             timer: 1600,
             showConfirmButton: false,
-        }));
+        });
     } catch {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Error', text: 'No se pudo copiar', icon: 'error' }));
+        Swal.fire({ title: 'Error', text: 'No se pudo copiar', icon: 'error' });
     }
 };
 

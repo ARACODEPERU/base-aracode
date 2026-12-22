@@ -89,7 +89,7 @@
                 series.value = res.data.series;
                 formDocument.serie = series.value[0].id;
             } else {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Información Importante',
                     text: 'No existe serie para este local o tipo de documento',
                     icon: 'info',
@@ -97,7 +97,7 @@
                     showCancelButton: false,
                     confirmButtonText: 'Ok',
                     denyButtonText: `Crear serie`,
-                })).then((result) => {
+                }).then((result) => {
                     if (result.isDenied) {
                         router.visit(route('establishments.index'),{
                             method: 'get'
@@ -183,11 +183,11 @@
                 formDocument.client_email = data.email;
                 formDocument.client_rzn_social = data.full_name;
             }else{
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Información Importante',
                     text: "El cliente no cuenta con ruc para emitir una factura",
                     icon: 'info',
-                }));
+                });
             }
         }
         displayModalClientSearch.value = false;
@@ -255,11 +255,11 @@
 
         if(formDocument.serie){
             if(formDocument.client_dti != 6 && formDocument.sale_documenttype_id == 1){
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Información Importante',
                     text: "El cliente debe tener ruc para emitir una factura",
                     icon: 'error',
-                }));
+                });
                 formDocument.processing = false
                 return;
                 
@@ -289,7 +289,7 @@
                     amount:0
                 }];
                 formDocument.processing =  false;
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Comprobante creado con éxito',
                     text: "¿deseas enviar a sunat y/o Imprimir?",
                     icon: 'question',
@@ -301,16 +301,16 @@
                     showDenyButton: true,
                     denyButtonText: `Solo Imprimir`,
                     denyButtonColor: '#5E5A5A'
-                })).then((result) => {
+                }).then((result) => {
                     if (result.isConfirmed) {
                         if(res.data.invoice_type_doc == '01'){
                             sendSunatDocumentCreated(res.data)
                         }else{
-                            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                            Swal2.fire({
                                 title: 'Información Importante',
                                 text: "Las boletas se envian mediante un resumen",
                                 icon: 'info',
-                            })).then(() => {
+                            }).then(() => {
                                 router.get(route('sales.index'));
                             });
                         }
@@ -324,11 +324,11 @@
                 console.log(error)
             });
         }else{
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Información Importante',
                 text: "Elejir serie de documento",
                 icon: 'error',
-            }));
+            });
             formDocument.processing = false
             return;
         }
@@ -394,7 +394,7 @@
     }
 
     const sendSunatDocumentCreated = (document) => {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: document.invoice_serie+'-'+document.number,
             text: 'Enviar documento',
             showCancelButton: true,
@@ -416,7 +416,7 @@
                 });
             },
             allowOutsideClick: () => !Swal2.isLoading()
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
                 var cadena = "";
                 let array = JSON.parse(result.value.data.notes);
@@ -424,11 +424,11 @@
                     cadena += array[i] + "<br>";
                 }
 
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: `${result.value.data.message}`,
                     html: `${cadena}`,
                     icon: 'success',
-                })).then(() => {
+                }).then(() => {
                     router.get(route('sales.index'));
                 });
 

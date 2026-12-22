@@ -59,7 +59,7 @@
                 preserveScroll: true,
                 onSuccess: () => {
                     form.reset();
-                    Swal2.fire(Swal2.fire({ title: 'enhorabuena', html: 'Se actualizó correctamente', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+                    Swal2.fire('enhorabuena','Se actualizó correctamente','success');
                     displayModalPanel.value = false;
                 },
             });
@@ -69,7 +69,7 @@
                 preserveScroll: true,
                 onSuccess: () => {
                     form.reset();
-                    Swal2.fire(Swal2.fire({ title: 'enhorabuena', html: 'Se registró correctamente', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+                    Swal2.fire('enhorabuena','Se registró correctamente','success');
                     displayModalPanel.value = false;
                 },
             });
@@ -93,7 +93,7 @@
 
     const deletePanel = (index,id) => {
         dropdownItems.value[index].showDropdown = !dropdownItems.value[index].showDropdown;
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: '¿Estás seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -117,12 +117,20 @@
                     });
                 });
             }
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
-            Swal2.fire(Swal2.fire({ title: 'Eliminado!', html: 'Su registro ha sido eliminado.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire(
+                'Eliminado!',
+                'Su registro ha sido eliminado.',
+                'success'
+            );
         }
         }).catch((error) => {
-            Swal2.fire(Swal2.fire({ title: 'Error', html: 'Hubo un problema al eliminar el registro.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire(
+                'Error',
+                'Hubo un problema al eliminar el registro.',
+                'error'
+            );
         });
 
     }
@@ -152,13 +160,13 @@
             onSuccess: () => { 
                 initializeDropdownItems();
                 displayModalLevels.value = false;
-                Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Registro exitoso.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }))
+                Swal2.fire('Enhorabuena','Registro exitoso.','success')
             },
         });
     }
     const formBoardLevel = useForm({});
     const destroyBoardLevel = (id) => {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: '¿Estás seguro?',
             text: "¡No podrás revertir esto!",
             icon: 'warning',
@@ -182,12 +190,20 @@
                     });
                 });
             }
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
-            Swal2.fire(Swal2.fire({ title: 'Eliminado!', html: 'Su registro ha sido eliminado.', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire(
+                'Eliminado!',
+                'Su registro ha sido eliminado.',
+                'success'
+            );
         }
         }).catch((error) => {
-            Swal2.fire(Swal2.fire({ title: 'Error', html: 'Hubo un problema al eliminar el registro.', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire(
+                'Error',
+                'Hubo un problema al eliminar el registro.',
+                'error'
+            );
         });
     }
     initializeDropdownItems();

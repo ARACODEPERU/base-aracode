@@ -9,6 +9,7 @@ import Keypad from '@/Components/Keypad.vue';
 import DoctorProfessionalFields from '@/Components/Health/DoctorProfessionalFields.vue';
 import CropperImage from '@/Components/CropperImage.vue';
 import SelectCities from '@/Components/SelectCities.vue';
+import Swal2 from 'sweetalert2';
 import { ref, watch } from 'vue';
 
 const props = defineProps({
@@ -72,7 +73,11 @@ const createDoctor = () => {
         errorBag: 'createDoctor',
         preserveScroll: true,
         onSuccess: () => {
-            window.alertaSistema('Enhorabuena', 'Se registró correctamente', 'success');
+            Swal2.fire({
+                title: 'Enhorabuena',
+                text: 'Se registró correctamente',
+                icon: 'success',
+            });
             form.reset()
             form.generate_user = false;
             form.user_email = null;

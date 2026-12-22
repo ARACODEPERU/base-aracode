@@ -238,9 +238,7 @@
     // Auto-detracción de una factura desde su cobro.
     const autoDetraction = async (tx) => {
         const detail = tx.detail || {};
-        const monto = detail.moneda && detail.moneda !== 'PEN' && detail.detraccion_soles
-            ? currency(detail.detraccion_soles, 'PEN')
-            : currency(detail.detraccion || 0, detail.moneda || props.accountCurrency);
+        const monto = currency(detail.detraccion || 0, detail.moneda || props.accountCurrency);
 
         const result = await window.alertaSistema(
             'Hacer auto-detracción',

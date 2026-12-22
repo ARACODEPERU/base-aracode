@@ -73,37 +73,37 @@ const visitas = (edition) => Number(edition?.landing_views || 0).toLocaleString(
 const copyLandingUrl = async (edition) => {
     try {
         await navigator.clipboard.writeText(route('socialevents_torneos_landing', { slug: landingSlug(edition) }));
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Enlace copiado', icon: 'success', timer: 1600, showConfirmButton: false }));
+        await Swal2.fire({ title: 'Enlace copiado', icon: 'success', timer: 1600, showConfirmButton: false });
     } catch {
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'No se pudo copiar', text: 'Inténtalo de nuevo.', icon: 'error' }));
+        await Swal2.fire({ title: 'No se pudo copiar', text: 'Inténtalo de nuevo.', icon: 'error' });
     }
 };
 
 const destroyEdition = async (id) => {
-    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    const result = await Swal2.fire({
         title: '¿Eliminar esta edición?',
         text: 'Se eliminarán también los datos relacionados. Esta acción no se puede deshacer.',
         icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626',
         confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar',
-    }));
+    });
     if (!result.isConfirmed) return;
 
     try {
         await axios.delete(route('even_ediciones_eliminar', id));
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Edición eliminada', icon: 'success', timer: 1600, showConfirmButton: false }));
+        await Swal2.fire({ title: 'Edición eliminada', icon: 'success', timer: 1600, showConfirmButton: false });
         router.reload({ only: ['editions'] });
     } catch {
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'No se pudo eliminar', text: 'Inténtalo de nuevo.', icon: 'error' }));
+        await Swal2.fire({ title: 'No se pudo eliminar', text: 'Inténtalo de nuevo.', icon: 'error' });
     }
 };
 
 const finishEdition = async (editionId, event) => {
-    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    const result = await Swal2.fire({
         title: '¿Finalizar edición?',
         text: 'Al finalizar ya no se podrán registrar cambios.',
         icon: 'question', showCancelButton: true,
         confirmButtonText: 'Sí, finalizar', cancelButtonText: 'Cancelar',
-    }));
+    });
     if (!result.isConfirmed) {
         event.target.checked = false;
         return;
@@ -111,11 +111,11 @@ const finishEdition = async (editionId, event) => {
 
     try {
         await axios.put(route('even_ediciones_update_status', editionId), { status: 'finished' });
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Edición finalizada', icon: 'success', timer: 1600, showConfirmButton: false }));
+        await Swal2.fire({ title: 'Edición finalizada', icon: 'success', timer: 1600, showConfirmButton: false });
         router.reload({ only: ['editions'] });
     } catch {
         event.target.checked = false;
-        await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'No se pudo finalizar', text: 'Inténtalo de nuevo.', icon: 'error' }));
+        await Swal2.fire({ title: 'No se pudo finalizar', text: 'Inténtalo de nuevo.', icon: 'error' });
     }
 };
 </script>

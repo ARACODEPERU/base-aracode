@@ -88,21 +88,21 @@ const copyToClipboard = async (text, title = 'Copiado al portapapeles') => {
 
     try {
         await navigator.clipboard.writeText(text);
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'success',
             title,
             timer: 1800,
             showConfirmButton: false,
             customClass: { popup: 'sweet-alerts' },
-        }));
+        });
     } catch {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'warning',
             title: 'No se pudo copiar automáticamente',
             text: 'Selecciona y copia el texto manualmente.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-primary' },
             buttonsStyling: false,
-        }));
+        });
     }
 };
 
@@ -124,24 +124,24 @@ const save = async () => {
         preserveScroll: true,
         onSuccess: () => {
             form.token = '';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Parámetros guardados',
                 text: 'La configuración de Telegram se aplicará a los próximos avisos de asistencia.',
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
                 buttonsStyling: false,
-            }));
+            });
         },
         onError: (errors) => {
             const message = Object.values(errors).flat().join(' ');
 
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'No se pudo guardar',
                 text: message || 'Revisa los datos e inténtalo de nuevo.',
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         },
     });
 };
@@ -154,21 +154,21 @@ const registerWebhook = async () => {
         if (data.username) botUsername.value = data.username;
         if (data.link) botLink.value = data.link;
 
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'success',
             title: 'Webhook y comandos activados',
             text: `${data.message} URL: ${data.url}`,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        }));
+        });
     } catch (error) {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'error',
             title: 'No se pudo registrar el webhook',
             text: firstError(error) || 'Verifica que el Token del bot esté guardado y que el servidor tenga HTTPS público.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        }));
+        });
     } finally {
         registeringWebhook.value = false;
     }
@@ -182,22 +182,22 @@ const fetchBotLink = async () => {
         botUsername.value = data.username || botUsername.value;
         botLink.value = data.link || botLink.value;
 
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'success',
             title: 'Enlace del bot listo',
             text: data.message,
             timer: 2000,
             showConfirmButton: false,
             customClass: { popup: 'sweet-alerts' },
-        }));
+        });
     } catch (error) {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'error',
             title: 'No se pudo consultar el bot',
             text: firstError(error) || 'Revisa el Token del bot en el parámetro SC-00033.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        }));
+        });
     } finally {
         loadingLink.value = false;
     }
@@ -212,21 +212,21 @@ const sendTest = async () => {
             event: testForm.event,
         });
 
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'success',
             title: 'Mensaje de prueba enviado',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        }));
+        });
     } catch (error) {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'error',
             title: 'No se pudo enviar',
             text: firstError(error) || 'Revisa el Chat ID y la configuración del canal.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        }));
+        });
     } finally {
         testing.value = false;
     }

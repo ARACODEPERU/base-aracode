@@ -1,6 +1,6 @@
 <script setup>
     import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
-    import { ref, onMounted, onBeforeUnmount } from 'vue';
+    import { ref, onMounted } from 'vue';
     import ModalLarge from '@/Components/ModalLarge.vue';
     import IconUserPlus from '@/Components/vristo/icon/icon-user-plus.vue';
     import IconListCheck from '@/Components/vristo/icon/icon-list-check.vue';
@@ -14,9 +14,8 @@
     import IconCalendar from '@/Components/vristo/icon/icon-calendar.vue';
     import IconCaretDown from '@/Components/vristo/icon/icon-caret-down.vue';
     import IconDollarSignCircle from '@/Components/vristo/icon/icon-dollar-sign-circle.vue';
-    import { Link, Head, router } from '@inertiajs/vue3';
+    import { useForm, Link, Head, router } from '@inertiajs/vue3';
     import VueCollapsible from 'vue-height-collapsible/vue3';
-    import Pagination from '@/Components/Pagination.vue';
 
     const accordians3 = ref(0);
 
@@ -31,7 +30,10 @@
         },
     });
 
-    const busqueda = ref(props.filters.search ?? '');
+    const form = useForm({
+        search: props.filters.search,
+    });
+
     const displayType = ref('list');
     const baseUrl = assetUrl;
 
@@ -39,20 +41,9 @@
         return baseUrl + 'storage/'+ path;
     }
 
-    // Espera 300 ms tras la última tecla antes de consultar al servidor.
-    let temporizadorBusqueda = null;
-    const buscarPacientes = () => {
-        clearTimeout(temporizadorBusqueda);
-        temporizadorBusqueda = setTimeout(() => {
-            router.get(
-                route('heal_patients_list'),
-                { search: busqueda.value.trim() || undefined, per_page: props.patients.per_page },
-                { preserveState: true, preserveScroll: true, replace: true }
-            );
-        }, 300);
+    const searchContacts = () => {
+        form.get(route('heal_patients_list'));
     };
-
-    onBeforeUnmount(() => clearTimeout(temporizadorBusqueda));
 
     // Baja lógica con anonimización: la historia clínica se conserva y la
     // acción queda registrada en la auditoría del módulo.
@@ -141,7 +132,7 @@
             <div class="flex sm:flex-row flex-col sm:items-center sm:gap-3 gap-4 w-full sm:w-auto">
                 <div class="flex gap-3">
                     <div>
-                                                    <Link v-can="'heal_pacientes_nuevo'" :href="route('heal_patients_create')" type="button" class="btn btn-primary">
+                        <Link :href="route('heal_patients_create')" type="button" class="btn btn-primary">
                             <icon-user-plus class="ltr:mr-2 rtl:ml-2" />
                             Nuevo
                         </Link>
@@ -171,11 +162,10 @@
                 <div class="relative">
                     <input
                         type="text"
-                        placeholder="Buscar por nombre, DNI o teléfono"
-                        aria-label="Buscar paciente"
+                        placeholder="Buscar Paciente"
                         class="form-input py-2 ltr:pr-11 rtl:pl-11 peer"
-                        v-model="busqueda"
-                        @input="buscarPacientes"
+                        v-model="form.search"
+                        @keyup="searchContacts"
                     />
                     <div class="absolute ltr:right-[11px] rtl:left-[11px] top-1/2 -translate-y-1/2 peer-focus:text-primary">
                         <icon-search class="mx-auto" />
@@ -191,22 +181,18 @@
                             <tr>
                                 <th class="!text-center">Acciones</th>
                                 <th>Nombre</th>
-                                <th>Documento</th>
-                                <th>Correo</th>
+                                <th>Email</th>
                                 <th>Dirección</th>
                                 <th>Teléfono</th>
                                 <th>Género</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-if="!patients.data?.length">
-                                <td colspan="7" class="text-center text-white-dark py-6">No hay pacientes que coincidan con la búsqueda.</td>
-                            </tr>
                             <template v-for="contact in patients.data" :key="contact.id">
                                 <tr>
                                     <td>
                                         <div class="flex gap-1 items-center justify-center">
-                                            <Link v-can="'heal_pacientes_editar'" v-tippy:editar :href="route('heal_patients_edit',contact.person_id)" type="button" class="btn btn-sm btn-outline-primary">
+                                            <Link v-tippy:editar :href="route('heal_patients_edit',contact.person_id)" type="button" class="btn btn-sm btn-outline-primary">
                                                 <font-awesome-icon  :icon="faPencil" class="m-0" />
                                             </Link>
                                             <tippy target="editar" placement="bottom">Editar</tippy>
@@ -218,7 +204,7 @@
                                                 <font-awesome-icon :icon="faClock" />
                                             </button>
                                             <tippy target="citass" placement="bottom">Citas</tippy>
-                                            <button v-can="'heal_pacientes_eliminar'" v-tippy:eliminar type="button" class="btn btn-sm btn-outline-danger" @click="deleteUser(contact.id)">
+                                            <button v-tippy:eliminar type="button" class="btn btn-sm btn-outline-danger" @click="deleteUser(contact.id)">
                                                 <font-awesome-icon :icon="faTrash" />
                                             </button>
                                             <tippy target="eliminar" placement="bottom">Eliminar</tippy>
@@ -237,7 +223,6 @@
                                             <div>{{ contact.full_name }}</div>
                                         </Link>
                                     </td>
-                                    <td class="whitespace-nowrap">{{ contact.number }}</td>
                                     <td>{{ contact.email }}</td>
                                     <td class="whitespace-nowrap">{{ contact.address }}</td>
                                     <td class="whitespace-nowrap">{{ contact.telephone }}</td>
@@ -319,30 +304,27 @@
                             </div>
                             <div class="mt-6 grid grid-cols-1 gap-4 ltr:text-left rtl:text-right">
                                 <div class="flex items-center">
-                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Correo:</div>
+                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Email :</div>
                                     <div class="truncate text-white-dark">{{ contact.email }}</div>
                                 </div>
                                 <div class="flex items-center">
-                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Teléfono:</div>
+                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Phone :</div>
                                     <div class="text-white-dark">{{ contact.telephone }}</div>
                                 </div>
                                 <div class="flex items-center">
-                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Dirección:</div>
+                                    <div class="flex-none ltr:mr-2 rtl:ml-2">Address :</div>
                                     <div class="text-white-dark">{{ contact.address }}</div>
                                 </div>
                             </div>
                         </div>
                         <div class="mt-6 flex gap-4 absolute bottom-0 w-full ltr:left-0 rtl:right-0 p-6">
-                            <Link v-can="'heal_pacientes_editar'" :href="route('heal_patients_edit',contact.person_id)" type="button" class="btn btn-outline-primary w-1/2">Editar</Link>
-                            <button v-can="'heal_pacientes_eliminar'" type="button" class="btn btn-outline-danger w-1/2" @click="deleteUser(contact.id)">Eliminar</button>
+                            <Link :href="route('heal_patients_edit',contact.person_id)" type="button" class="btn btn-outline-primary w-1/2">Editar</Link>
+                            <button type="button" class="btn btn-outline-danger w-1/2" @click="deleteUser(contact.id)">Eliminar</button>
                         </div>
                     </div>
                 </template>
             </div>
         </template>
-        <div class="mt-5">
-            <Pagination :data="patients" />
-        </div>
     </div>
     <ModalLarge 
         :show="displayModalAppointments"

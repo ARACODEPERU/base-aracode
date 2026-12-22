@@ -87,22 +87,22 @@ import IconLoader from "@/Components/vristo/icon/icon-loader.vue";
     // Buscar estudiantes
     const searchStudents = async () => {
         if (!selectedCourse.value) {
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Advertencia',
                 text: 'Por favor seleccione un curso',
                 icon: 'warning',
                 padding: '2em',
-            }));
+            });
             return;
         }
 
         if (!selectedModule.value) {
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Advertencia',
                 text: 'Por favor seleccione un módulo',
                 icon: 'warning',
                 padding: '2em',
-            }));
+            });
             return;
         }
 
@@ -126,21 +126,21 @@ import IconLoader from "@/Components/vristo/icon/icon-loader.vue";
             }));
 
             if (studentsList.value.length === 0) {
-                Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Información',
                     text: 'No se encontraron estudiantes registrados en este curso',
                     icon: 'info',
                     padding: '2em',
-                }));
+                });
             }
         } catch (error) {
             console.error('Error searching students:', error);
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Error',
                 text: 'Ocurrió un error al buscar estudiantes',
                 icon: 'error',
                 padding: '2em',
-            }));
+            });
         } finally {
             loading.value = false;
         }
@@ -267,21 +267,21 @@ import IconLoader from "@/Components/vristo/icon/icon-loader.vue";
                 };
             }
 
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: '¡Éxito!',
                 text: response.data.message,
                 icon: 'success',
                 padding: '2em',
-            }));
+            });
 
         } catch (error) {
             console.error('Error saving participation:', error);
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Error',
                 text: 'Ocurrió un error al guardar la participación',
                 icon: 'error',
                 padding: '2em',
-            }));
+            });
         } finally {
             // Remover de la lista de loading
             savingIds.value = savingIds.value.filter(id => id !== student.id);

@@ -339,18 +339,18 @@ const save = async (manual = false) => {
         }
 
         if (manual) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 toast: true,
                 position: 'top-end',
                 icon: 'success',
                 title: 'Diseño guardado',
                 showConfirmButton: false,
                 timer: 1800,
-            }));
+            });
         }
     } catch (error) {
         const message = error.response?.data?.message || 'No se pudo guardar el diseño.';
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error al guardar', text: message }));
+        Swal2.fire({ icon: 'error', title: 'Error al guardar', text: message });
     } finally {
         saving.value = false;
     }
@@ -396,14 +396,14 @@ const uploadBackground = async (event) => {
         canvas.value = { width: response.data.width, height: response.data.height };
         backgroundUrl.value = `${response.data.url}?v=${Date.now()}`;
 
-        const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        const result = await Swal2.fire({
             icon: 'question',
             title: 'Fondo actualizado',
             text: '¿Quieres escalar los elementos al nuevo tamaño del lienzo?',
             showCancelButton: true,
             confirmButtonText: 'Escalar elementos',
             cancelButtonText: 'Mantener posiciones',
-        }));
+        });
 
         if (result.isConfirmed) {
             record();
@@ -412,11 +412,11 @@ const uploadBackground = async (event) => {
 
         markDirty();
     } catch (error) {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             icon: 'error',
             title: 'No se pudo subir el fondo',
             text: error.response?.data?.message || 'Verifica que sea una imagen de hasta 8 MB.',
-        }));
+        });
     } finally {
         uploading.value = false;
         if (backgroundInput.value) backgroundInput.value.value = '';
@@ -445,11 +445,11 @@ const uploadAsset = async (event) => {
             height: Number(response.data.height || 160),
         });
     } catch (error) {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             icon: 'error',
             title: 'No se pudo subir la imagen',
             text: error.response?.data?.message || 'Inténtalo con otra imagen.',
-        }));
+        });
     } finally {
         uploading.value = false;
         if (assetInput.value) assetInput.value.value = '';
@@ -462,9 +462,9 @@ const copyToken = async (token) => {
 
     try {
         await navigator.clipboard.writeText(text);
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  toast: true, position: 'top-end', icon: 'success', title: `${text} copiado`, showConfirmButton: false, timer: 1400 }));
+        Swal2.fire({ toast: true, position: 'top-end', icon: 'success', title: `${text} copiado`, showConfirmButton: false, timer: 1400 });
     } catch {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'info', title: 'Copia la variable', text: `Escribe ${text} en el texto del elemento.` }));
+        Swal2.fire({ icon: 'info', title: 'Copia la variable', text: `Escribe ${text} en el texto del elemento.` });
     }
 };
 
