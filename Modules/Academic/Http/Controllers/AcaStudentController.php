@@ -1164,7 +1164,10 @@ class AcaStudentController extends Controller
 
     public function invoice($id, $installments = 'not')
     {
-        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales();
+        // Se envía el catálogo de medios de pago de todas las monedas (cada uno
+        // con su currency_type_id); la vista filtra según la moneda elegida.
+        $payments = app(\Modules\Treasury\Services\TreasuryPaymentMethodService::class)->forSales(null, null);
+        $exchangeRateService = app(\Modules\Sales\Services\ExchangeRateService::class);
         $saleDocumentTypes = DB::table('sale_document_types')->whereIn('sunat_id', ['01', '03'])->get();
 
         $services = Product::where('is_product', false)->get();
@@ -1264,7 +1267,11 @@ class AcaStudentController extends Controller
             'standardIdentityDocument' => $standardIdentityDocument,
             'departments'       => $ubigeo,
             'installments'  => $installments,
-            'subscriptionsReactivated' => $subscriptionsReactivated
+            'subscriptionsReactivated' => $subscriptionsReactivated,
+            'multiCurrency' => [
+                'enabled' => $exchangeRateService->isMultiCurrencyEnabled(),
+                'currencies' => $exchangeRateService->getEnabledCurrencies(),
+            ],
         ]);
     }
 

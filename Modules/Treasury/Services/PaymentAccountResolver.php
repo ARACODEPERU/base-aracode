@@ -65,12 +65,21 @@ class PaymentAccountResolver
                 ->first();
         }
 
-        // 1) Método configurado con cuenta bancaria explícita
+        // 1) Cuenta de Tesorería asignada explícitamente desde el catálogo
+        //    de métodos de pago (Ventas > Administración).
+        if (filled($method->treasury_account_id)) {
+            return TreasuryAccount::query()
+                ->active()
+                ->whereKey((int) $method->treasury_account_id)
+                ->first();
+        }
+
+        // 2) Método configurado con cuenta bancaria explícita
         if (filled($method->bank_account_id)) {
             return $this->bankAccountFor((int) $method->bank_account_id);
         }
 
-        // 2) Método de billetera por nombre (Yape, Plin, MercadoPago...)
+        // 3) Método de billetera por nombre (Yape, Plin, MercadoPago...)
         return $this->walletForName($method->description);
     }
 

@@ -1,6 +1,6 @@
 <script setup>
     import AppLayout from "@/Layouts/Vristo/AppLayout.vue";
-    import { ref, onMounted, watch } from 'vue';
+    import { ref, computed, onMounted, watch } from 'vue';
     import InputError from "@/Components/InputError.vue";
     import IconX from '@/Components/vristo/icon/icon-x.vue';
     import IconSave from '@/Components/vristo/icon/icon-save.vue';
@@ -61,7 +61,11 @@
         subscriptionsReactivated: {
             type: Object,
             default: () => ({}),
-        }
+        },
+        multiCurrency: {
+            type: Object,
+            default: () => ({ enabled: false, currencies: [] }),
+        },
     });
 
 
@@ -100,6 +104,7 @@
         total_taxed: 0,
         additional_description: null,
         forma_pago: 'Contado',
+        currency: 'PEN',
         quotas: {
             number: 1,
             days: 15,
@@ -108,6 +113,87 @@
             amount: null
         }
     });
+
+    // ===== Moneda del comprobante (PTM0004) =====
+    // Los precios de cursos, servicios y suscripciones viven en soles: al
+    // elegir dólares se convierten con el TC vigente y el comprobante se
+    // guarda en la moneda elegida (el servidor resuelve el TC al guardar).
+    const baseCurrency = (props.multiCurrency?.currencies || []).find((c) => c.base) || { code: 'PEN', symbol: 'S/', base: true };
+    const selectedCurrency = ref('PEN');
+    const previousCurrency = ref('PEN');
+    const currentCurrency = computed(() =>
+        (props.multiCurrency?.currencies || []).find((c) => c.code === selectedCurrency.value) || baseCurrency
+    );
+    const currencySymbol = computed(() => currentCurrency.value.symbol || 'S/');
+    const isBaseCurrency = computed(() => !!currentCurrency.value.base);
+    const activeExchangeRate = computed(() => (isBaseCurrency.value ? null : currentCurrency.value.exchange_rate || null));
+
+    // Medios de pago según la moneda elegida. Con Tesorería activa cada medio
+    // trae su moneda; si no viene (Tesorería desactivada), se muestra igual.
+    const availablePayments = computed(() => {
+        const code = String(selectedCurrency.value || 'PEN').toUpperCase();
+        const list = Array.isArray(props.payments) ? props.payments : Object.values(props.payments || {});
+        const forCurrency = list.filter((payment) => {
+            const methodCurrency = payment?.currency_type_id;
+            return !methodCurrency || String(methodCurrency).toUpperCase() === code;
+        });
+        return forCurrency.length ? forCurrency : list;
+    });
+
+    // Convierte un precio entre monedas (rate null = moneda base PEN).
+    const convertPrice = (value, rateFrom, rateTo) => {
+        let v = parseFloat(value) || 0;
+        const inSoles = rateFrom ? v * rateFrom : v;
+        const converted = rateTo ? inSoles / rateTo : inSoles;
+        return rateFrom || rateTo ? parseFloat(converted.toFixed(2)) : converted;
+    };
+
+    // Convierte un monto en soles a la moneda del comprobante.
+    const convertFromBase = (value) => {
+        const rate = activeExchangeRate.value;
+        if (!rate || isBaseCurrency.value) {
+            return parseFloat(value) || 0;
+        }
+        return convertPrice(value, null, rate);
+    };
+
+    const onCurrencyChange = () => {
+        const next = selectedCurrency.value;
+        const prev = previousCurrency.value;
+        if (next === prev) {
+            return;
+        }
+
+        const nextCurrency = currentCurrency.value;
+        if (!nextCurrency.base && !nextCurrency.exchange_rate) {
+            window.alertaSistema('Tipo de cambio no disponible', 'No hay tipo de cambio vigente para dólares. Usa el botón «Cambio de moneda» del header para consultarlo a SUNAT.', 'warning');
+            selectedCurrency.value = prev;
+            return;
+        }
+
+        const rateFrom = prev === baseCurrency.code
+            ? null
+            : ((props.multiCurrency?.currencies || []).find((c) => c.code === prev)?.exchange_rate || null);
+        const rateTo = nextCurrency.base ? null : nextCurrency.exchange_rate;
+
+        form.items.forEach((item) => {
+            item.amount = convertPrice(item.amount, rateFrom, rateTo);
+            item.discount = convertPrice(item.discount, rateFrom, rateTo);
+        });
+
+        previousCurrency.value = next;
+        form.currency = next;
+        recalculateAllTotals();
+
+        // Si el medio elegido no pertenece a la nueva moneda, se limpia.
+        const validIds = new Set(availablePayments.value.map((payment) => payment.id));
+        form.payments.forEach((pago) => {
+            if (pago.type && !validIds.has(pago.type)) {
+                pago.type = null;
+            }
+        });
+        form.payments[0].amount = form.total;
+    };
 
     const getSeriesByDocumentType = () => {
         let did = form.sale_documenttype_id;
@@ -182,6 +268,9 @@
             xItemId = data.subscription.id
             unitType = 'ZZ';
         }
+
+        // El catálogo está en soles: se convierte a la moneda del comprobante.
+        price = convertFromBase(price);
 
         const ddata = {
             id: xItemId,
@@ -526,6 +615,9 @@
                     reference: null,
                     amount:0
                 }];
+                form.currency = 'PEN';
+                selectedCurrency.value = 'PEN';
+                previousCurrency.value = 'PEN';
                 getSeriesByDocumentType();
                 form.processing =  false;
                 form.forma_pago = 'Contado;'
@@ -1152,7 +1244,7 @@
                                             <input v-model="item.discount" @input="recalculateAllTotals()" type="number" step="0.01" min="0" class="form-input form-input-sm text-right w-24" placeholder="0" />
                                         </td>
                                         <td class="text-primary text-right border-b border-blue-400 font-semibold">
-                                            S/. {{ item.total || '0.00' }}
+                                            {{ currencySymbol }} {{ item.total || '0.00' }}
                                         </td>
                                     </tr>
                                 </template>
@@ -1163,11 +1255,11 @@
                         <div class="sm:w-2/5">
                             <div class="flex items-center justify-between">
                                 <div>Subtotal</div>
-                                <div>S/. {{ form.total_taxed }}</div>
+                                <div>{{ currencySymbol }} {{ form.total_taxed }}</div>
                             </div>
                             <div class="flex items-center justify-between mt-4">
                                 <div>IGV</div>
-                                <div>S/. {{ form.total_igv }}</div>
+                                <div>{{ currencySymbol }} {{ form.total_igv }}</div>
                             </div>
                             <!-- <div class="flex items-center justify-between mt-4">
                                 <div>Descuento</div>
@@ -1175,7 +1267,7 @@
                             </div> -->
                             <div class="flex items-center justify-between mt-4 font-semibold">
                                 <div>Total</div>
-                                <div> S/. {{ form.total }}</div>
+                                <div>{{ currencySymbol }} {{ form.total }}</div>
                             </div>
                             <InputError :message="form.errors.total" class="mt-2" />
                         </div>
@@ -1247,6 +1339,26 @@
                         </div>
                     </perfect-scrollbar>
                 </div>
+                <div v-if="multiCurrency.enabled" class="panel mb-5">
+                    <h4 class="font-bold uppercase mb-4">Tipo de moneda</h4>
+                    <select v-model="selectedCurrency" @change="onCurrencyChange" class="form-select">
+                        <option v-for="currency in multiCurrency.currencies" :key="currency.code" :value="currency.code">
+                            {{ currency.label }} ({{ currency.symbol }})
+                        </option>
+                    </select>
+                    <div v-if="!isBaseCurrency" class="mt-3 rounded-lg border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 px-4 py-3 flex items-center gap-3">
+                        <svg class="w-7 h-7 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div class="leading-tight">
+                            <div class="text-xs uppercase tracking-wide text-blue-700 dark:text-blue-300">Tipo de cambio aplicado</div>
+                            <div class="text-xl font-bold text-blue-900 dark:text-blue-100">S/ {{ activeExchangeRate }} <span class="text-xs font-normal text-blue-700 dark:text-blue-300">por US$ 1.00</span></div>
+                            <div class="text-xs text-blue-700 dark:text-blue-300">
+                                Fecha SUNAT: {{ currentCurrency.rate_date || 'n/d' }}<template v-if="currentCurrency.is_stale"> · TC del último día disponible</template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="panel mb-5">
                     <h4 class="font-bold">Medio de Pago <span @click="addPayment" class="text-primary italic" style="cursor: pointer;">(+) agregar</span></h4>
                     <div v-for="(pay, key) in form.payments" class="border rounded p-4 mt-4">
@@ -1254,7 +1366,8 @@
                             <div>
                                 <label for="reference">Tipo </label>
                                 <select id="type" name="type" class="form-select" v-model="pay.type">
-                                    <template v-for="(payment, i) in payments" :key="i">
+                                    <option :value="null" disabled>Seleccione medio de pago</option>
+                                    <template v-for="(payment, i) in availablePayments" :key="i">
                                         <option :value="payment.id">{{ payment.description }}</option>
                                     </template>
                                 </select>

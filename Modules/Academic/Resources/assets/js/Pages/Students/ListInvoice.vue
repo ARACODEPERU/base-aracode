@@ -349,7 +349,7 @@
         { data: null, render: '#created',title: 'Fecha Registrado' },
         { data: 'invoice_broadcast_date', title: 'Fecha Emitido' },
         { data: 'full_name', title: 'Cliente' },
-        { data: 'total', title: 'Total' },
+        { data: 'invoice_mto_imp_sale', title: 'Total' },
         { data: null, render: '#status', title: 'Estado' },
     ];
 

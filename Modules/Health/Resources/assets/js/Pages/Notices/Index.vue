@@ -413,8 +413,10 @@ const channelReady = computed(() => Boolean(props.channel.configured) && channel
                             <option v-for="block in blocks" :key="block.key" :value="block.key">{{ titleFor(block) }}</option>
                         </select>
                     </div>
-                    <div class="flex items-end">
-                        <button type="button" class="btn btn-secondary" @click="sendTest">Enviar prueba</button>
+                    <div class="flex flex-col">
+                        <!-- Etiqueta invisible para que el botón quede a la altura de los campos y no del texto de ayuda -->
+                        <label class="form-label hidden sm:block" aria-hidden="true">&nbsp;</label>
+                        <button type="button" class="btn btn-secondary self-start" @click="sendTest">Enviar prueba</button>
                     </div>
                 </div>
             </div>

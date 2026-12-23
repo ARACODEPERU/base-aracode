@@ -39,6 +39,10 @@ class Sale extends Model
         'payments' => 'array',
     ];
 
+    // Relación auxiliar del listado de comprobantes: se oculta al serializar
+    // porque el controlador la expone como "document".
+    protected $hidden = ['rowDocument'];
+
     public function saleProduct(): HasMany
     {
         return $this->hasMany(SaleProduct::class, 'sale_id', 'id');
@@ -62,6 +66,16 @@ class Sale extends Model
     public function document(): HasOne
     {
         return $this->hasOne(SaleDocument::class, 'sale_id', 'id');
+    }
+
+    /**
+     * Documento exacto de la fila del listado (sale_documents.id seleccionado
+     * como document_id). Una venta puede tener varios comprobantes (por ejemplo,
+     * una factura por cuota) y "document" devolvería solo el primero.
+     */
+    public function rowDocument(): HasOne
+    {
+        return $this->hasOne(SaleDocument::class, 'id', 'document_id');
     }
 
     public function establishment(): HasOne

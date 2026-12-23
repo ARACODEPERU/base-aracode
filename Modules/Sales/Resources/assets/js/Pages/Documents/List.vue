@@ -219,6 +219,17 @@
 
     }
 
+    // Total de la línea igual que en el comprobante (PDF/XML SUNAT):
+    // valor de venta + impuestos. Si faltan los campos, usa el total guardado.
+    const itemLineTotal = (item) => {
+        const base = parseFloat(item.mto_value_sale);
+        const tax = parseFloat(item.total_tax);
+        if (!isNaN(base) && !isNaN(tax)) {
+            return (base + tax).toFixed(2);
+        }
+        return Number(item.mto_total || 0).toFixed(2);
+    }
+
     const downloadDocument = (id,type,file,format = 'A4') => {
         let url = route('saledocuments_download',[id, type,file,format])
         window.open(url, "_blank");
@@ -685,7 +696,7 @@
                                     <input v-show="showteButtonSave" v-model="item.mto_discount" @input="calculateItemTotals(ko)"  class="form-input form-input-sm text-right" type="text" />
                                 </td>
                                 <td style="width: 120px;" class="px-4 py-2 text-right">
-                                    {{ item.mto_total }}
+                                    {{ showteButtonSave ? item.mto_total : itemLineTotal(item) }}
                                 </td>
                             </tr>
                         </tbody>

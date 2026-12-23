@@ -75,6 +75,12 @@ const menuSales = [
                     },
                     {
                         status: false,
+                        route: route("sale_payment_methods_list"),
+                        text: "Métodos de pago",
+                        permissions: "sale_medios_pago",
+                    },
+                    {
+                        status: false,
                         route: route("sales_print_templates_index"),
                         text: "Plantillas A4",
                         permissions: "productos",

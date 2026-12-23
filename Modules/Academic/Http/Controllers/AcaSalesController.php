@@ -33,11 +33,13 @@ use Modules\Academic\Entities\AcaSubscriptionType;
 use DataTables;
 use Modules\Academic\Entities\AcaSubscriptionPayment;
 use Modules\Sales\Entities\SaleDocumentQuota;
+use Modules\Sales\Services\Concerns\ResolvesDocumentCurrency;
 use Modules\Treasury\Services\TreasuryHooks;
 
 class AcaSalesController extends Controller
 {
     use ValidatesRequests;
+    use ResolvesDocumentCurrency;
 
     private $ubl;
     private $igv;
@@ -109,6 +111,10 @@ class AcaSalesController extends Controller
                 $student_id = $request->get('student_id');
                 $local_id = Auth::user()->local_id;
 
+                // Moneda del comprobante: PEN por defecto; USD requiere PTM0004
+                // activo y TC vigente (resuelto por el servidor).
+                [$currency, $exchangeRate] = $this->resolveDocumentCurrency($request);
+
                 $petty_cash = PettyCash::firstOrCreate([
                     'user_id' => Auth::id(),
                     'state' => 1,
@@ -149,7 +155,9 @@ class AcaSalesController extends Controller
                 ///creamos el documento de la venta para enviar a sunat
 
                 $typeOperation = '0101';
-                if ($request->get('total') > 700) {
+                // El umbral de S/ 700 se evalúa en soles: si el comprobante está
+                // en dólares se convierte con el TC resuelto por el servidor.
+                if ($this->totalInSoles((float) $request->get('total'), $exchangeRate) > 700) {
                     $typeOperation = '1001';
                 }
 
@@ -171,12 +179,13 @@ class AcaSalesController extends Controller
                     'invoice_type_doc'              => $tido->sunat_id,
                     'invoice_serie'                 => $serie->description,
                     'invoice_correlative'           => $serie->number,
-                    'invoice_type_currency'         => 'PEN',
+                    'invoice_type_currency'         => $currency,
+                    'exchange_rate'                 => $exchangeRate,
                     'invoice_broadcast_date'        => $request->get('date_issue'),
                     'invoice_due_date'              => $request->get('date_end'),
                     'invoice_send_date'             => Carbon::now()->format('Y-m-d'),
                     'invoice_legend_code'           => '1000',
-                    'invoice_legend_description'    => $numberletters->convertToLetter($request->get('total')),
+                    'invoice_legend_description'    => $numberletters->convertToLetter($request->get('total'), $this->currencyLetterDescription($currency)),
                     'invoice_status'                => 'registrado',
                     'user_id'                       => Auth::id(),
                     'additional_description'        => $request->get('additional_description'),
@@ -542,7 +551,11 @@ class AcaSalesController extends Controller
                 'sale_documents.client_email',
                 'sale_documents.invoice_broadcast_date',
                 'sale_documents.invoice_due_date',
-                'sale_documents.reason_cancellation'
+                'sale_documents.reason_cancellation',
+                // Total impreso en el comprobante (PDF/XML). Una venta puede tener
+                // varios comprobantes (por ejemplo, uno por cuota), por eso no se
+                // usa el total de la venta.
+                'sale_documents.invoice_mto_imp_sale'
             )
             ->whereIn('series.document_type_id', [1, 2])
             ->where('sales.client_id', $id)
@@ -685,6 +698,10 @@ class AcaSalesController extends Controller
                 $student_id = $request->get('student_id');
                 $local_id = Auth::user()->local_id;
 
+                // Moneda del comprobante: PEN por defecto; USD requiere PTM0004
+                // activo y TC vigente (resuelto por el servidor).
+                [$currency, $exchangeRate] = $this->resolveDocumentCurrency($request);
+
                 ///se crea la venta
                 $sale = Sale::find($request->get('sale_id'));
 
@@ -706,7 +723,9 @@ class AcaSalesController extends Controller
                 ///creamos el documento de la venta para enviar a sunat
 
                 $typeOperation = '0101';
-                if ($request->get('total') > 700) {
+                // El umbral de S/ 700 se evalúa en soles: si el comprobante está
+                // en dólares se convierte con el TC resuelto por el servidor.
+                if ($this->totalInSoles((float) $request->get('total'), $exchangeRate) > 700) {
                     $typeOperation = '1001';
                 }
 
@@ -728,12 +747,13 @@ class AcaSalesController extends Controller
                     'invoice_type_doc'              => $tido->sunat_id,
                     'invoice_serie'                 => $serie->description,
                     'invoice_correlative'           => $serie->number,
-                    'invoice_type_currency'         => 'PEN',
+                    'invoice_type_currency'         => $currency,
+                    'exchange_rate'                 => $exchangeRate,
                     'invoice_broadcast_date'        => $request->get('date_issue'),
                     'invoice_due_date'              => $request->get('date_end'),
                     'invoice_send_date'             => Carbon::now()->format('Y-m-d'),
                     'invoice_legend_code'           => '1000',
-                    'invoice_legend_description'    => $numberletters->convertToLetter($request->get('total')),
+                    'invoice_legend_description'    => $numberletters->convertToLetter($request->get('total'), $this->currencyLetterDescription($currency)),
                     'invoice_status'                => 'registrado',
                     'user_id'                       => Auth::id(),
                     'additional_description'        => $request->get('additional_description'),

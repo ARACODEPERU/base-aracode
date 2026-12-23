@@ -5,7 +5,7 @@
     import Keypad from '@/Components/Keypad.vue';
     import { Link, router, useForm } from '@inertiajs/vue3';
     import { Dropdown, Menu, MenuItem, Input, Select, Textarea, message } from 'ant-design-vue';
-    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import Navigation from '@/Components/vristo/layout/Navigation.vue';
     import iconSearch from '@/Components/vristo/icon/icon-search.vue';
     import iconPlus from '@/Components/vristo/icon/icon-plus.vue';
@@ -140,6 +140,14 @@
             : filas;
     });
 
+    // Si una búsqueda deja sin resultados al prefijo activo, se vuelve a
+    // «Todos» para no mostrar una tabla vacía.
+    watch(prefijos, (grupos) => {
+        if (prefijoActivo.value !== null && !grupos.some((grupo) => grupo.prefijo === prefijoActivo.value)) {
+            prefijoActivo.value = null;
+        }
+    });
+
     // Al elegir pestañas se abre la primera para que nunca queden vacías.
     const verPestanas = () => {
         vista.value = 'pestanas';
@@ -184,7 +192,7 @@
                                             type="text"
                                             autocomplete="off"
                                             class="form-input w-full ltr:pl-9 ltr:pr-9"
-                                            placeholder="Buscar por código o descripción"
+                                            placeholder="Código o descripción"
                                         >
                                         <button
                                             v-if="form.search"

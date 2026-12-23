@@ -20,9 +20,11 @@ class ParametersController extends Controller
         // La búsqueda cubre el código y la descripción; un término vacío no filtra.
         $search = trim((string) request()->input('search', ''));
         if ($search !== '') {
-            $parameters->where(function ($query) use ($search) {
-                $query->where('description', 'like', '%' . $search . '%')
-                    ->orWhere('parameter_code', 'like', '%' . $search . '%');
+            // Se escapan los comodines para que % y _ se busquen como texto.
+            $patron = '%' . addcslashes($search, '\\%_') . '%';
+            $parameters->where(function ($query) use ($patron) {
+                $query->where('description', 'like', $patron)
+                    ->orWhere('parameter_code', 'like', $patron);
             });
         }
         // Orden por prefijo del codigo (IA, P, PC, SC, ...) y luego por numero,

@@ -19,6 +19,7 @@ use Modules\Sales\Http\Controllers\AccountsReceivableDashboardController;
 use Modules\Sales\Http\Controllers\Facturador3ImportController;
 use Modules\Sales\Http\Controllers\GuiaRemisionController;
 use Modules\Sales\Http\Controllers\InvoiceReportsController;
+use Modules\Sales\Http\Controllers\PaymentMethodController;
 use Modules\Sales\Http\Controllers\PettyCashController;
 use Modules\Sales\Http\Controllers\ProductController;
 use Modules\Sales\Http\Controllers\ProviderController;
@@ -86,6 +87,20 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('sales')->g
     Route::middleware(['middleware' => 'permission:productos'])
         ->post('administration/print-templates', [SalesPrintTemplateController::class, 'update'])
         ->name('sales_print_templates_update');
+
+    // Mantenimiento de métodos de pago (Ventas > Administración)
+    Route::middleware(['middleware' => 'permission:sale_medios_pago'])
+        ->get('administration/payment-methods', [PaymentMethodController::class, 'index'])
+        ->name('sale_payment_methods_list');
+    Route::middleware(['middleware' => 'permission:sale_medios_pago_nuevo'])
+        ->post('administration/payment-methods', [PaymentMethodController::class, 'store'])
+        ->name('sale_payment_methods_store');
+    Route::middleware(['middleware' => 'permission:sale_medios_pago_editar'])
+        ->put('administration/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])
+        ->name('sale_payment_methods_update');
+    Route::middleware(['middleware' => 'permission:sale_medios_pago_eliminar'])
+        ->delete('administration/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])
+        ->name('sale_payment_methods_destroy');
 
     Route::post('local/series', [LocalSaleController::class, 'series'])->name('localseriesbyid');
 

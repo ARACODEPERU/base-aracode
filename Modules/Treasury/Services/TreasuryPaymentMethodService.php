@@ -68,17 +68,14 @@ class TreasuryPaymentMethodService
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $usedAccountIds = [];
         $methods = collect();
 
-        PaymentMethod::query()->orderBy('id')->get()->each(function (PaymentMethod $method) use (&$usedAccountIds, $methods, $activeAccountIds, $currency) {
+        // Varios métodos de pago pueden cobrar en la misma cuenta (por ejemplo,
+        // "Transferencia BCP" y "Tarjeta BCP"); se muestran todos.
+        PaymentMethod::query()->orderBy('id')->get()->each(function (PaymentMethod $method) use ($methods, $activeAccountIds, $currency) {
             $account = $this->resolver->resolveForMethodModel($method);
 
             if (! $account || ! in_array((int) $account->id, $activeAccountIds, true)) {
-                return;
-            }
-
-            if (isset($usedAccountIds[(int) $account->id])) {
                 return;
             }
 
@@ -88,7 +85,6 @@ class TreasuryPaymentMethodService
                 return;
             }
 
-            $usedAccountIds[(int) $account->id] = true;
             // La pantalla usa este dato cuando el comprobante permite elegir moneda.
             $method->setAttribute('currency_type_id', $accountCurrency);
             $methods->push($method);

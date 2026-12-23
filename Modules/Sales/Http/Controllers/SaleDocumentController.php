@@ -139,10 +139,13 @@ class SaleDocumentController extends Controller
             )
             ->whereIn('series.document_type_id', [1, 2])
             ->when(!$hasFullAccess, fn($q) => $q->where('sales.user_id', Auth::id()))
-            ->with(['document.items', 'document.note'])
+            ->with(['rowDocument.items', 'rowDocument.note'])
             ->orderBy('sale_documents.created_at', 'DESC');
 
         return DataTables::of($sales)
+            // El modal "Detalles de la venta" debe mostrar los items del
+            // comprobante de la fila, no los del primer documento de la venta.
+            ->addColumn('document', fn($sale) => $sale->rowDocument ? $sale->rowDocument->toArray() : null)
             ->addColumn('created_date', fn($sale) => $sale->created_date)
             ->toJson();
     }

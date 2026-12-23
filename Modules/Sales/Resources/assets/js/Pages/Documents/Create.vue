@@ -1180,10 +1180,19 @@
                                 </select>
                             </div>
                         </div>
-                        <div v-if="multiCurrency.enabled && !isBaseCurrency" class="grid sm:grid-cols-2 mt-1">
+                        <div v-if="multiCurrency.enabled && !isBaseCurrency" class="grid sm:grid-cols-2 mt-2">
                             <div></div>
-                            <div class="text-xs text-blue-600 dark:text-blue-400 sm:pl-2">
-                                TC aplicado: {{ activeExchangeRate }} · fecha SUNAT: {{ currentCurrency.rate_date || 'n/d' }}<template v-if="currentCurrency.is_stale"> — TC del último día disponible</template>
+                            <div class="rounded-lg border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 px-4 py-3 flex items-center gap-3">
+                                <svg class="w-6 h-6 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div class="leading-tight">
+                                    <div class="text-xs uppercase tracking-wide text-blue-700 dark:text-blue-300">Tipo de cambio aplicado</div>
+                                    <div class="text-xl font-bold text-blue-900 dark:text-blue-100">S/ {{ activeExchangeRate }} <span class="text-xs font-normal text-blue-700 dark:text-blue-300">por US$ 1.00</span></div>
+                                    <div class="text-xs text-blue-700 dark:text-blue-300">
+                                        Fecha SUNAT: {{ currentCurrency.rate_date || 'n/d' }}<template v-if="currentCurrency.is_stale"> · TC del último día disponible</template>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <table class="w-full ltr:text-left rtl:text-right text-gray-600">
