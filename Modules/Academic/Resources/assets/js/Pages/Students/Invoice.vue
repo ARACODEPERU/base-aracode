@@ -1346,11 +1346,11 @@
                             {{ currency.label }} ({{ currency.symbol }})
                         </option>
                     </select>
-                    <div v-if="!isBaseCurrency" class="mt-3 rounded-lg border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 px-4 py-3 flex items-center gap-3">
+                    <div v-if="!isBaseCurrency" class="mt-3 ml-auto w-fit max-w-full rounded-lg border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 px-4 py-3 flex items-center gap-3">
                         <svg class="w-7 h-7 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <div class="leading-tight">
+                        <div class="leading-tight text-right">
                             <div class="text-xs uppercase tracking-wide text-blue-700 dark:text-blue-300">Tipo de cambio aplicado</div>
                             <div class="text-xl font-bold text-blue-900 dark:text-blue-100">S/ {{ activeExchangeRate }} <span class="text-xs font-normal text-blue-700 dark:text-blue-300">por US$ 1.00</span></div>
                             <div class="text-xs text-blue-700 dark:text-blue-300">
