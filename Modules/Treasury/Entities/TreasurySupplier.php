@@ -2,6 +2,7 @@
 
 namespace Modules\Treasury\Entities;
 
+use App\Models\Bank;
 use App\Models\BankAccount;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,9 @@ class TreasurySupplier extends Model
         'phone',
         'address',
         'payment_terms_days',
+        'bank_id',
+        'bank_account_number',
+        'bank_cci',
         'bank_account_id',
         'notes',
         'status',
@@ -36,6 +40,44 @@ class TreasurySupplier extends Model
     public function bankAccount(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class, 'bank_account_id');
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class, 'bank_id');
+    }
+
+    /** Nombre del banco del proveedor (propio o heredado de la cuenta antigua). */
+    public function bankName(): ?string
+    {
+        $name = $this->bank?->short_name ?: $this->bank?->full_name;
+
+        return $name ?: $this->bankAccount?->bank?->short_name;
+    }
+
+    /** Número de cuenta del proveedor (propio o heredado de la cuenta antigua). */
+    public function accountNumber(): ?string
+    {
+        return $this->bank_account_number ?: $this->bankAccount?->number;
+    }
+
+    /** CCI de la cuenta del proveedor (propio o heredado de la cuenta antigua). */
+    public function cci(): ?string
+    {
+        return $this->bank_cci ?: $this->bankAccount?->cci;
+    }
+
+    /** "Banco · cuenta · CCI" para tablas y detalle de movimientos. */
+    public function bankAccountLabel(): ?string
+    {
+        $label = implode(' · ', array_filter([$this->bankName(), $this->accountNumber()]));
+        $cci = $this->cci();
+
+        if ($label === '' && ! $cci) {
+            return null;
+        }
+
+        return trim($label . ($cci ? ' · CCI ' . $cci : ''));
     }
 
     public function orders(): HasMany

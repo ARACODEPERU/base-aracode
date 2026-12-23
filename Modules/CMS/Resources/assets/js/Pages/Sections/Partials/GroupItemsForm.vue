@@ -42,11 +42,11 @@ const createGroupItems = () => {
         errorBag: 'createGroupItems',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Se registró correctamente',
                 icon: 'success',
-            }));
+            });
             form.description = null;
             form.contents = [{
                 type_id: null,
@@ -101,11 +101,11 @@ const saveChangeItem = (data,id) => {
     });
 
     axios.post(route('cms_pages_section_items_save'), formData).then((res) => {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: 'Enhorabuena',
             text: 'Se registró correctamente',
             icon: 'success',
-        }));
+        });
         btn.style.opacity = "";
         btn.disabled = false;
         spinner.style.display = "none";
@@ -114,7 +114,7 @@ const saveChangeItem = (data,id) => {
 }
 
 const destroyGroup = (id) => {
-    Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal2.fire({
         title: '¿Estas seguro?',
         text: "¡No podrás revertir esto!",
         icon: 'warning',
@@ -133,13 +133,13 @@ const destroyGroup = (id) => {
             });
         },
         allowOutsideClick: () => !Swal2.isLoading()
-    })).then((result) => {
+    }).then((result) => {
         if (result.isConfirmed) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Se Eliminó correctamente',
                 icon: 'success',
-            }));
+            });
             router.visit(route('cms_section_group_items',props.section.id), { replace: true, method: 'get' });
         }
     });

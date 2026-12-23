@@ -8,6 +8,7 @@ use Modules\Treasury\Console\RetryTreasuryIntegrationCommand;
 use Modules\Treasury\Console\RunTreasuryRecurringExpenses;
 use Modules\Treasury\Console\RunTreasuryScheduledCharges;
 use Modules\Treasury\Console\RunTreasuryWalletTransfers;
+use Modules\Treasury\Console\RunTreasuryTransferArrivals;
 use Modules\Treasury\Services\PaymentAccountResolver;
 use Modules\Treasury\Services\TreasuryIntegrationService;
 use Modules\Treasury\Services\TreasuryLedgerService;
@@ -43,6 +44,7 @@ class TreasuryServiceProvider extends ServiceProvider
                 RunTreasuryScheduledCharges::class,
                 RunTreasuryRecurringExpenses::class,
                 RunTreasuryWalletTransfers::class,
+                RunTreasuryTransferArrivals::class,
             ]);
         }
 
@@ -57,6 +59,12 @@ class TreasuryServiceProvider extends ServiceProvider
                 ->timezone('America/Lima');
 
             $schedule->command('treasury:run-recurring')
+                ->everyMinute()
+                ->withoutOverlapping()
+                ->timezone('America/Lima');
+
+            // Abona en las cuentas destino cuando vence el plazo hábil de llegada.
+            $schedule->command('treasury:run-transfer-arrivals')
                 ->everyMinute()
                 ->withoutOverlapping()
                 ->timezone('America/Lima');

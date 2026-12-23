@@ -15,6 +15,15 @@ class AiAgent extends Model
 {
     protected $table = 'ai_agents';
 
+    /**
+     * Avatar por defecto de cada agente especializado, relativo a public/.
+     */
+    public const DEFAULT_AVATARS = [
+        'contable' => '/img/agents/agente-contable.jpg',
+        'tributario' => '/img/agents/agente-tributario.jpg',
+        'laboral' => '/img/agents/agente-laboral.jpg',
+    ];
+
     protected $fillable = [
         'person_id',
         'name',
@@ -31,6 +40,21 @@ class AiAgent extends Model
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class, 'person_id');
+    }
+
+    /**
+     * Imagen visible del agente: conserva la foto personalizada de su persona
+     * y usa el robot de la especialidad cuando no tiene foto.
+     */
+    public function avatarPath(): ?string
+    {
+        $image = trim((string) ($this->person?->image ?? ''));
+
+        if ($image !== '') {
+            return $image;
+        }
+
+        return self::DEFAULT_AVATARS[strtolower(trim((string) $this->slug))] ?? null;
     }
 
     /**

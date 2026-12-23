@@ -69,7 +69,7 @@ const closeCopyModal = () => {
 const addItem = () => {
     const supply = props.supplies.find((s) => s.id === selectedSupplyId.value);
     if (!supply || !quantity.value || quantity.value <= 0) {
-        Swal2.fire(Swal2.fire({ title: 'Atención', html: 'Seleccione insumo y cantidad', icon: 'warning', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Atención', 'Seleccione insumo y cantidad', 'warning');
         return;
     }
     items.value.push({
@@ -96,11 +96,11 @@ const copyRecipe = async () => {
                 name: i.supply?.name,
                 unit: i.supply?.unit,
             }));
-            Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: res.data.message, icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire('Enhorabuena', res.data.message, 'success');
             closeCopyModal();
         }
     } catch (e) {
-        Swal2.fire(Swal2.fire({ title: 'Error', html: e.response?.data?.message || 'No se pudo copiar', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Error', e.response?.data?.message || 'No se pudo copiar', 'error');
     }
 };
 
@@ -111,10 +111,10 @@ const saveRecipe = async () => {
             items: items.value.map((i) => ({ supply_id: i.supply_id, quantity: i.quantity })),
         });
         if (res.data.success) {
-            Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: res.data.message, icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire('Enhorabuena', res.data.message, 'success');
         }
     } catch (e) {
-        Swal2.fire(Swal2.fire({ title: 'Error', html: e.response?.data?.message || 'No se pudo guardar', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Error', e.response?.data?.message || 'No se pudo guardar', 'error');
     } finally {
         saving.value = false;
     }

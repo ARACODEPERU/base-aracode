@@ -97,11 +97,11 @@ const saveConfig = () => {
         })),
     })
         .then(() => {
-            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'success', title: 'Guardado', text: 'Configuración UTM guardada.', timer: 1500, showConfirmButton: false }));
+            Swal.fire({ icon: 'success', title: 'Guardado', text: 'Configuración UTM guardada.', timer: 1500, showConfirmButton: false });
             loadStats();
         })
         .catch(() => {
-            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error', text: 'No se pudo guardar la configuración.' }));
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar la configuración.' });
         })
         .finally(() => { savingConfig.value = false; });
 };
@@ -275,23 +275,23 @@ const copyText = async (text) => {
 
 const copyUrl = async (url) => {
     if (!url) {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'warning', title: 'Canal inactivo', text: 'Activa el canal para generar el enlace.' }));
+        Swal.fire({ icon: 'warning', title: 'Canal inactivo', text: 'Activa el canal para generar el enlace.' });
         return;
     }
     const ok = await copyText(url);
-    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: ok ? 'success' : 'error', title: ok ? 'Copiado' : 'Error', text: ok ? '' : 'No se pudo copiar', timer: ok ? 1500 : 2000, showConfirmButton: !ok }));
+    Swal.fire({ icon: ok ? 'success' : 'error', title: ok ? 'Copiado' : 'Error', text: ok ? '' : 'No se pudo copiar', timer: ok ? 1500 : 2000, showConfirmButton: !ok });
 };
 
 const copyAllUrls = async () => {
     const activeChannels = channels.value.filter((ch) => ch.active !== false);
     if (activeChannels.length === 0) {
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'warning', title: 'Sin canales activos', text: 'Activa al menos un canal.' }));
+        Swal.fire({ icon: 'warning', title: 'Sin canales activos', text: 'Activa al menos un canal.' });
         return;
     }
     const lines = ['Canal\tOrigen\tURL'];
     activeChannels.forEach((ch) => lines.push(`${ch.label}\t${ch.origen}\t${buildUrl(ch)}`));
     const ok = await copyText(lines.join('\n'));
-    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: ok ? 'success' : 'error', title: ok ? 'Todas las URLs copiadas' : 'Error', text: ok ? 'Formato de tabla (canal / origen / url), pega directo en Excel.' : 'No se pudieron copiar', timer: ok ? 2500 : 2000, showConfirmButton: !ok }));
+    Swal.fire({ icon: ok ? 'success' : 'error', title: ok ? 'Todas las URLs copiadas' : 'Error', text: ok ? 'Formato de tabla (canal / origen / url), pega directo en Excel.' : 'No se pudieron copiar', timer: ok ? 2500 : 2000, showConfirmButton: !ok });
 };
 </script>
 

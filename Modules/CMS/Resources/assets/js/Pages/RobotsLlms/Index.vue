@@ -87,20 +87,20 @@ const save = () => {
             original.value[tab.value] = form.content;
             props.files[tab.value].exists = true;
             props.files[tab.value].content = form.content;
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'success',
                 title: 'Guardado',
                 text: current.value.name + ' se guardó correctamente.',
                 timer: 2000,
                 showConfirmButton: false,
-            }));
+            });
         },
         onError: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'error',
                 title: 'No se pudo guardar',
                 text: Object.values(form.errors)[0] || 'Revisa los datos.',
-            }));
+            });
         },
     });
 };

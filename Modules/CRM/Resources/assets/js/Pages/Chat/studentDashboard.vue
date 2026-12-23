@@ -1,11 +1,11 @@
 <script setup>
     import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
     import Navigation from '@/Components/vristo/layout/Navigation.vue';
-    import { usePage } from '@inertiajs/vue3';
+    import { Head, usePage } from '@inertiajs/vue3';
     import { onMounted, nextTick, ref, onUnmounted } from 'vue';
     import { useAppStore } from '@/stores/index';
-    import Swal from 'sweetalert2';
     import IconPencil from '@/Components/vristo/icon/icon-pencil.vue';
+    import AgentTypingIndicator from '../../Components/AgentTypingIndicator.vue';
     import { useMessageEdition } from '../../useMessageEdition';
     const store = useAppStore();
 
@@ -17,6 +17,14 @@
     const getImage = (path) => {
         return baseUrl + 'storage/'+ path;
     }
+
+    // Construye la URL del avatar del agente: rutas públicas (/img/...), URLs completas o archivos en storage.
+    const getAgentImage = (image) => {
+        if (!image) return `${baseUrl}img/default-avatar.png`;
+        if (image.startsWith('http://') || image.startsWith('https://')) return image;
+        if (image.startsWith('/img/')) return `${baseUrl}${image.replace(/^\/+/, '')}`;
+        return `${baseUrl}storage/${image.replace(/^\/+/, '')}`;
+    };
 
     const props = defineProps({
         participants: {
@@ -43,6 +51,10 @@
         agentMaxWaitMinutes: {
             type: Number,
             default: 7
+        },
+        agentTypingAnimation: {
+            type: String,
+            default: 'puntos'
         }
     });
 
@@ -172,7 +184,7 @@
         isWaitingAgent.value = true;
 
         agentNoticeTimer = setTimeout(() => {
-            agentWaitNotice.value = `Espera un momento, el Agente está recabando información para responderte. Esto podría tomar hasta ${props.agentMaxWaitMinutes} minutos. Sé paciente.`;
+            agentWaitNotice.value = 'Un momento, en breve tendrás una respuesta.';
         }, Math.max(1, props.agentWaitNoticeSeconds) * 1000);
 
         agentPollTimer = setInterval(pollAgentMessages, 10000);
@@ -232,18 +244,7 @@
     };
 
     const showMessage = (msg = '', type = 'success') => {
-        const toast = Swal.mixin({
-            toast: true,
-            position: 'top',
-            showConfirmButton: false,
-            timer: 3000,
-            customClass: { container: 'toast' },
-        });
-        toast.fire({
-            icon: type,
-            title: msg,
-            padding: '10px 20px',
-        });
+        window.alertaSistema(msg, '', type, { duration: 3000 });
     };
 
     // Edición de mensajes propios durante los primeros 90 segundos.
@@ -272,6 +273,9 @@
 </script>
 <template>
     <AppLayout title="Contactos">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <Navigation>
             <li class="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
                 <span>Asesorias</span>
@@ -283,11 +287,16 @@
                 <div  class="py-10 lg:py-14">
 
 
-                    <!-- Nombre del agente: siempre visible para saber con quién se habla. -->
+                    <!-- Identidad del agente: avatar y nombre siempre visibles, incluso con historial. -->
                     <div
                         v-if="agent"
-                        class="mb-6 flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700"
+                        class="mb-6 flex flex-col items-center gap-3 border-b border-gray-200 pb-5 text-center dark:border-gray-700"
                     >
+                        <img
+                            :src="getAgentImage(agent.image)"
+                            :alt="agent.name"
+                            class="h-28 w-28 rounded-full object-cover ring-1 ring-gray-200 dark:ring-gray-700"
+                        />
                         <span class="text-sm font-semibold uppercase tracking-wide text-primary">
                             {{ agent.name.toUpperCase() }}
                         </span>
@@ -378,7 +387,7 @@
                             <div class="max-w-2xl flex gap-x-2 sm:gap-x-2">
                                 <div class="ltr:mr-4 rtl:ml-4">
                                     <div class="bg-gray-100 items-center rounded-full px-2 py-2 dark:bg-gray-700">
-                                        <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
+                                        <AgentTypingIndicator :animation-type="agentTypingAnimation" />
                                     </div>
                                 </div>
                                 <div class="flex-1">
@@ -391,7 +400,7 @@
                     </ul>
                     <!-- Title -->
                     <div v-else class="max-w-4xl px-4 sm:px-6 lg:px-8 mx-auto text-center">
-                        <a class="inline-block mb-4 flex-none focus:outline-hidden focus:opacity-80" href="../examples/html/ai-with-sidebar.html" aria-label="Preline">
+                        <a v-if="!agent" class="inline-block mb-4 flex-none focus:outline-hidden focus:opacity-80" href="../examples/html/ai-with-sidebar.html" aria-label="Preline">
                             <img class="w-28 h-auto mx-auto" :src="getImage(company.isotipo)" />
                         </a>
 

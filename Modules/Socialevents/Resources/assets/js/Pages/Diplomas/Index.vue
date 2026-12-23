@@ -58,7 +58,7 @@ const openCreate = () => {
 
 const submit = () => {
     if (!form.value.file) {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'info', title: 'Falta el fondo', text: 'Sube la imagen que define el tamaño del diploma.' }));
+        Swal2.fire({ icon: 'info', title: 'Falta el fondo', text: 'Sube la imagen que define el tamaño del diploma.' });
         return;
     }
 
@@ -90,12 +90,12 @@ const toggleActive = async (template) => {
         );
         router.reload({ only: ['templates'] });
     } catch (error) {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo actualizar', text: firstError(error, 'Inténtalo de nuevo.') }));
+        Swal2.fire({ icon: 'error', title: 'No se pudo actualizar', text: firstError(error, 'Inténtalo de nuevo.') });
     }
 };
 
 const destroy = async (template) => {
-    const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    const result = await Swal2.fire({
         icon: 'warning',
         title: '¿Eliminar este modelo?',
         text: template.in_use
@@ -105,7 +105,7 @@ const destroy = async (template) => {
         confirmButtonText: 'Sí, continuar',
         cancelButtonText: 'Cancelar',
         confirmButtonColor: '#dc2626',
-    }));
+    });
 
     if (!result.isConfirmed) return;
 
@@ -116,13 +116,13 @@ const destroy = async (template) => {
 
         router.reload({ only: ['templates'] });
 
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             icon: data.deactivated ? 'info' : 'success',
             title: data.deactivated ? 'Modelo desactivado' : 'Modelo eliminado',
             text: data.message,
-        }));
+        });
     } catch (error) {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'No se pudo eliminar', text: firstError(error, 'Inténtalo de nuevo.') }));
+        Swal2.fire({ icon: 'error', title: 'No se pudo eliminar', text: firstError(error, 'Inténtalo de nuevo.') });
     }
 };
 </script>

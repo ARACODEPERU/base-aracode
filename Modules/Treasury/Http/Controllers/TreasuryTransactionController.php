@@ -36,8 +36,9 @@ class TreasuryTransactionController extends Controller
         $this->authorizePermission('treasury_movimientos');
 
         $accountId = $request->integer('account_id') ?: null;
-        $from = $request->get('from');
-        $to = $request->get('to');
+        // Rango por defecto: del primer día del mes hasta hoy.
+        $from = $request->get('from') ?: now()->startOfMonth()->toDateString();
+        $to = $request->get('to') ?: now()->toDateString();
 
         $accounts = TreasuryAccount::query()->active()->with(['bankAccount.bank', 'companyBilletera.billetera'])->get()
             ->map(fn (TreasuryAccount $account) => [

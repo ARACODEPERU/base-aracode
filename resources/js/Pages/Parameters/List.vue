@@ -1,17 +1,25 @@
 <script setup>
     import AppLayout from '@/Layouts/Vristo/AppLayout.vue';
+    import { Head } from '@inertiajs/vue3';
     import { faGears } from "@fortawesome/free-solid-svg-icons";
     import Pagination from '@/Components/Pagination.vue';
     import Keypad from '@/Components/Keypad.vue';
+<<<<<<< HEAD
     import { Link, router, useForm } from '@inertiajs/vue3';
     import { Dropdown, Menu, MenuItem, Input, Select, Textarea, message } from 'ant-design-vue';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+=======
+    import { Link, useForm } from '@inertiajs/vue3';
+    import { Dropdown, Menu, MenuItem, Input, Select, Textarea } from 'ant-design-vue';
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+>>>>>>> a1036bed0bb4b07e426af508e620b67a0327d112
     import Navigation from '@/Components/vristo/layout/Navigation.vue';
     import iconSearch from '@/Components/vristo/icon/icon-search.vue';
     import iconPlus from '@/Components/vristo/icon/icon-plus.vue';
     import iconX from '@/Components/vristo/icon/icon-x.vue';
     // Ayuda de las credenciales de Google Calendar (boton "?" + guia).
     import GoogleCalendarCredentialHelp from 'Modules/Health/Resources/assets/js/Components/GoogleCalendarCredentialHelp.vue';
+    import AgentTypingIndicator from 'Modules/CRM/Resources/assets/js/Components/AgentTypingIndicator.vue';
     import { agruparPorPrefijo, filtrarPorPrefijo, ordenarPorCodigo } from '@/utils/agruparParametros';
 
     const props = defineProps({
@@ -40,7 +48,7 @@
             value_default: value
         }).then(()=>{
             lastSavedValues[id] = value;
-            message.success('Se actualizó correctamente');
+            window.alertaSistema('Enhorabuena', 'El parámetro se actualizó correctamente.', 'success');
         });
     }
 
@@ -51,7 +59,7 @@
         const value = String(parameter.value_default ?? '').trim();
 
         if (value === '') {
-            message.warning('Escribe el valor nuevo para reemplazar el que ya está guardado');
+            window.alertaSistema('Atención', 'Escribe el valor nuevo para reemplazar el que ya está guardado.', 'warning');
             return;
         }
 
@@ -61,9 +69,9 @@
             parameter.value_default = '';
             parameter.has_value = Boolean(data?.has_value ?? true);
             lastSavedValues[parameter.id] = null;
-            message.success('Credencial guardada. No se volverá a mostrar.');
+            window.alertaSistema('Enhorabuena', 'La credencial se guardó. No se volverá a mostrar.', 'success');
         }).catch(() => {
-            message.error('No se pudo guardar la credencial');
+            window.alertaSistema('Error', 'No se pudo guardar la credencial.', 'error');
         });
     }
 
@@ -125,6 +133,13 @@
     const criterio = ref('prefijo'); // prefijo | codigo
     const vista = ref('lista'); // lista | pestanas
     const prefijoActivo = ref(null);
+    const agentTypingAnimations = [
+        { value: 'puntos', label: 'Puntos progresivos' },
+        { value: 'rebote', label: 'Puntos con rebote' },
+        { value: 'onda', label: 'Barras en onda' },
+        { value: 'cursor', label: 'Texto con cursor' },
+        { value: 'pulso', label: 'Puntos con pulso' },
+    ];
 
     // Una pestaña por prefijo, en el orden en que llegan (alfabético por
     // prefijo), con cuántos parámetros tiene cada uno.
@@ -160,6 +175,9 @@
 
 <template>
     <AppLayout title="Parametros">
+        <Head>
+            <meta name="aracodito-view" content="new" />
+        </Head>
         <Navigation >
             <li class="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
                 <span>Configuraciones</span>
@@ -343,7 +361,21 @@
                                         {{ parameter.description }}
                                     </td>
                                     <td>
-                                        <template v-if="parameter.control_type == 'in'">
+                                        <template v-if="parameter.parameter_code === 'PC00002'">
+                                            <div class="max-w-md space-y-2">
+                                                <Select
+                                                    v-model:value="parameter.value_default"
+                                                    class="w-full"
+                                                    :options="agentTypingAnimations"
+                                                    @change="updateDefaultValue(parameter.id, parameter.value_default)"
+                                                />
+                                                <div class="flex min-h-12 items-center gap-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                                                    <span class="text-xs text-gray-500 dark:text-gray-400">Vista previa</span>
+                                                    <AgentTypingIndicator :animation-type="parameter.value_default" />
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <template v-else-if="parameter.control_type == 'in'">
                                             <Input
                                                 v-model:value="parameter.value_default"
                                                 @pressEnter="updateDefaultValue(parameter.id, parameter.value_default)"

@@ -46,7 +46,7 @@
                 form.clients = res.data.persons;
                 displayResultSearchClient.value = true
             } else {
-                Swal.fire(Swal.fire({ title: res.data.alert, padding: '2em', customClass: 'sweet-alerts' }));
+                Swal.fire(res.data.alert);
             }
         });
     }
@@ -74,7 +74,7 @@
             } else {
                 // form.errors.document_type = res.data.document_type;
                 // form.errors.number = res.data.number;
-                Swal.fire(Swal.fire({ title: res.data.alert, padding: '2em', customClass: 'sweet-alerts' }));
+                Swal.fire(res.data.alert);
             }
 
         }).finally(()=>{
@@ -121,10 +121,10 @@
                 //form.search = res.data.person['razonSocial'];
             }else{
                 console.log(res.data)
-                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal.fire({
                     icon: 'error',
                     text: res.data.error
-                }))
+                })
             }
 
         }).finally(()=> {

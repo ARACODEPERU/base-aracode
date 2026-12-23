@@ -21,6 +21,12 @@ class TreasuryTransfer extends Model
         'from_account_id',
         'to_account_id',
         'transfer_date',
+        'arrival_mode',
+        'arrival_date',
+        'arrival_business_days',
+        'arrival_status',
+        'destination_arrived_at',
+        'arrival_error',
         'amount',
         'from_currency',
         'to_currency',
@@ -45,6 +51,9 @@ class TreasuryTransfer extends Model
 
     protected $casts = [
         'transfer_date' => 'date',
+        'arrival_date' => 'date',
+        'arrival_business_days' => 'integer',
+        'destination_arrived_at' => 'datetime',
         'amount' => 'decimal:2',
         'exchange_rate' => 'decimal:4',
         'amount_destination' => 'decimal:2',
@@ -85,5 +94,15 @@ class TreasuryTransfer extends Model
     public function isVoided(): bool
     {
         return $this->voided_at !== null;
+    }
+
+    public function arrivalStatusLabel(): string
+    {
+        return match ($this->arrival_status) {
+            'pending' => 'Pendiente de llegada',
+            'failed' => 'Error al registrar llegada',
+            'cancelled' => 'Anulada',
+            default => 'Recibido',
+        };
     }
 }

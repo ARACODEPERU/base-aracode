@@ -464,8 +464,10 @@ class TreasuryIntegrationService
             : ($bridge->payment_method_id ? $this->resolver->resolveForMethod((int) $bridge->payment_method_id) : null);
 
         // El efectivo no entra al libro bancario: se controla con la caja chica
-        // (TreasuryCashService). Así no se duplican saldos.
-        if ($account && $account->type === TreasuryAccount::TYPE_CASH) {
+        // (TreasuryCashService). Así no se duplican saldos. La excepción es el pago
+        // de una orden desde Efectivo/Caja, que sí descuenta esa cuenta de tesorería.
+        if ($account && $account->type === TreasuryAccount::TYPE_CASH
+            && $bridge->source_type !== 'payment_order') {
             return null;
         }
 

@@ -146,7 +146,7 @@
 
     const toggleAttendance = async (student) => {
         if (student.is_present) {
-            const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            const result = await Swal2.fire({
                 title: 'Quitar asistencia',
                 text: `¿Estás seguro de quitar la asistencia a ${student.name}?`,
                 icon: 'question',
@@ -155,7 +155,7 @@
                 cancelButtonColor: '#6b7280',
                 confirmButtonText: 'Sí, quitar',
                 cancelButtonText: 'Cancelar'
-            }));
+            });
 
             if (!result.isConfirmed) return;
 
@@ -297,14 +297,14 @@
     });
 
     const showAlert = (msg, icon = 'success') => {
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             icon: icon,
             title: msg,
             toast: true,
             position: 'top-end',
             showConfirmButton: false,
             timer: 3000
-        }));
+        });
     };
 </script>
 

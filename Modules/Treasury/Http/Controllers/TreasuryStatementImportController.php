@@ -30,10 +30,19 @@ class TreasuryStatementImportController extends Controller
         $data = $request->validate([
             // La extensión se valida en el servicio: los extractos OFX no tienen
             // un MIME estándar y la regla `mimes` los rechazaría.
-            'file' => ['required', 'file', 'max:10240'],
+            'file' => ['required_without:token', 'nullable', 'file', 'max:10240'],
+            // Token de una lectura previa: al corregir el mapeo no se vuelve a
+            // consultar la IA ni a pedir la contraseña.
+            'token' => ['nullable', 'string', 'max:80'],
             'treasury_account_id' => ['required', 'integer', 'exists:treasury_accounts,id'],
             // Mapeo corregido por el usuario para volver a leer la vista previa.
             'mapping' => ['nullable', 'string', 'max:2000'],
+            // Contraseña con la que se abre el PDF. No se guarda.
+            'password' => ['nullable', 'string', 'max:200'],
+            // La opción «Usar IA para analizar estados de cuenta».
+            'use_ai' => ['nullable', 'boolean'],
+            // Envía el PDF descifrado como documento a la IA en vez de su texto.
+            'send_pdf_direct' => ['nullable', 'boolean'],
         ]);
 
         $account = TreasuryAccount::query()->active()->findOrFail($data['treasury_account_id']);
@@ -45,7 +54,16 @@ class TreasuryStatementImportController extends Controller
         }
 
         try {
-            return response()->json($this->imports->preview($request->file('file'), $account, $mapping));
+            return response()->json($this->imports->preview(
+                $request->file('file'),
+                $account,
+                $mapping,
+                $data['token'] ?? null,
+                $data['password'] ?? null,
+                (bool) ($data['use_ai'] ?? false),
+                auth()->id(),
+                (bool) ($data['send_pdf_direct'] ?? false),
+            ));
         } catch (TreasuryOperationException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {

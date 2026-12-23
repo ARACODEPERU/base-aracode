@@ -387,7 +387,7 @@
                 showReviewScreen.value = true;
             }
         } catch (error) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Error', text: 'Error al guardar la respuesta', icon: 'error' }));
+            Swal2.fire({ title: 'Error', text: 'Error al guardar la respuesta', icon: 'error' });
         } finally {
             savingAnswer.value = false;
         }
@@ -469,21 +469,21 @@
                     method: 'get'
                 });
             } else {
-                Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: 'Error',
                     text: response.data.message || 'No se pudo reintentar el examen',
                     icon: 'error',
                     padding: '2em',
-                }));
+                });
             }
         } catch (error) {
             console.error('Error al reintentar:', error);
-            Swal2.fire(Swal2.fire({ customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Error',
                 text: error.response?.data?.message || 'Ocurrió un error al reintentar el examen',
                 icon: 'error',
                 padding: '2em',
-            }));
+            });
         } finally {
             isRetrying.value = false;
         }

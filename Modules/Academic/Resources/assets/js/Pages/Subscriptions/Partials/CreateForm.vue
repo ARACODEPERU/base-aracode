@@ -188,6 +188,15 @@ const removePrice = (indexToRemove) => {
                 <InputError :message="form.errors.show_public" class="mt-2" />
             </div>
             <div class="col-span-6">
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input v-model="form.can_use_specialized_agents" type="checkbox" class="form-checkbox mt-0.5" />
+                    <span>
+                        <span class="block font-medium">Agentes especializados</span>
+                        <span class="block text-xs text-gray-500">Muestra en el chat los contactos Agente contable, Agente tributario y Agente laboral.</span>
+                    </span>
+                </label>
+            </div>
+            <div class="col-span-6">
                 <div class="p-4 border border-[#888ea8] dark:border-[#1b2e4b] rounded">
                     <h5 class="font-semibold text-lg dark:text-white-light mb-1">Acceso a cursos</h5>
                     <p class="text-xs text-gray-500 mb-4">Define qué categorías del catálogo incluye esta suscripción. No depende del nombre del plan.</p>
@@ -233,13 +242,6 @@ const removePrice = (indexToRemove) => {
                             <span>
                                 <span class="block font-medium">Acceso a contenido Webinar</span>
                                 <span class="block text-xs text-gray-500">Habilita los contenidos tipo Webinar dentro de los programas de especialización.</span>
-                            </span>
-                        </label>
-                        <label class="flex items-start gap-3 cursor-pointer">
-                            <input v-model="form.can_use_specialized_agents" type="checkbox" class="form-checkbox mt-0.5" />
-                            <span>
-                                <span class="block font-medium">Agentes especializados</span>
-                                <span class="block text-xs text-gray-500">Muestra en el chat los contactos Agente contable, Agente tributario y Agente laboral.</span>
                             </span>
                         </label>
                     </div>

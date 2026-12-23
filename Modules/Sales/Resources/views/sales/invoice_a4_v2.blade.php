@@ -880,7 +880,7 @@
                     @if ($document->getFecVencimiento())
                         <div class="date">Fecha de vencimiento: {{ $document->getFecVencimiento()->format('d/m/Y') }}</div>
                     @endif
-                    <div class="date">Moneda: {{ $document->getTipoMoneda() ?: 'PEN' }}</div>
+                    <div class="date">Moneda: PEN</div>
                 </div>
             </div>
 
@@ -912,8 +912,7 @@
                             </td>
                             <td class="unit">{{ $item->getUnidad() }}</td>
                             <td class="qty">{{ $item->getCantidad() }}</td>
-                            {{-- Total de la linea: base + impuestos (incluye ICBPER) --}}
-                            <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoValorVenta() + $item->getTotalImpuestos(), 2, '.', ',') }}</td>
+                            <td class="total">{{ $currencySymbol }} {{ number_format($item->getMtoPrecioUnitario(), 2, '.', ',') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -1032,13 +1031,7 @@
 
                 @if ($document->getMtoImpVenta() > 0 && $document->getDetraccion())
                     @php
-                        $moDeta = $document->getDetraccion()->getMount();
-                        // La detraccion va en soles; en factura USD se convierte al TC.
-                        $tipoCambio = (float) ($exchangeRate ?? 0);
-                        $detraccionEnMoneda = ($document->getTipoMoneda() ?? 'PEN') !== 'PEN' && $tipoCambio > 0
-                            ? $moDeta / $tipoCambio
-                            : $moDeta;
-                        $netPayment = $document->getMtoImpVenta() - $detraccionEnMoneda;
+                        $netPayment = $document->getMtoImpVenta() - $document->getDetraccion()->getMount();
                     @endphp
                     <div class="notice-card">
                         <div class="title">DETRACCION</div>
@@ -1056,7 +1049,7 @@
                                     </tr>
                                     <tr>
                                         <td>Monto</td>
-                                        <td>S/ {{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
+                                        <td>{{ number_format($document->getDetraccion()->getMount(), 2, '.', ',') }}</td>
                                     </tr>
                                     <tr>
                                         <td>Porcentaje</td>

@@ -34,25 +34,25 @@
         axios.patch(route('res_sales_kitchen_update', saleId), withCsrfPayload({ details }))
             .then((res) => {
                 if (!res.data.success) {
-                    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error', text: res.data.message }));
+                    Swal.fire({ icon: 'error', title: 'Error', text: res.data.message });
                     return;
                 }
-                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal.fire({
                     icon: 'success',
                     title: 'Guardado',
                     text: res.data.message,
                     timer: 1500,
                     showConfirmButton: false,
-                }));
+                });
                 salesData.value[index].edit = false;
                 router.reload({ only: ['comandas'] });
             })
             .catch((error) => {
-                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal.fire({
                     icon: 'error',
                     title: 'Error',
                     text: error.response?.data?.message || 'No se pudo guardar el estado',
-                }));
+                });
             })
             .finally(() => {
                 savingIndex.value = null;

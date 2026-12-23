@@ -460,11 +460,14 @@ class CrmContactsController extends Controller
 
         $docents = [];
 
-        $existeActiva = AcaStudentSubscription::where('student_id', $student->id)
+        // Los docentes siguen sujetos al permiso general de consultas IA;
+        // los agentes especializados se autorizan por la suscripcion del plan.
+        $canViewDocents = Auth::user()->can('crm_clientes_preguntas_ia');
+        $existeActiva = $canViewDocents && AcaStudentSubscription::where('student_id', $student->id)
             ->where('status', true)
             ->exists();
 
-        if($existeActiva){
+        if ($existeActiva) {
             // usuariosConRol tolera que el rol Asistente aun no exista en la
             // instalacion (Spatie lanzaria RoleDoesNotExist).
             $docents = $this->usuariosConRol('Asistente')
@@ -482,7 +485,7 @@ class CrmContactsController extends Controller
                 'person' => [
                     'id' => $agent->person_id,
                     'full_name' => $agent->name,
-                    'image' => $agent->person?->image,
+                    'image' => $agent->avatarPath(),
                 ],
             ])
             ->values()

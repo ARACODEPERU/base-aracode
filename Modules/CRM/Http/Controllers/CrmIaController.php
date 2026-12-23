@@ -32,14 +32,29 @@ class CrmIaController extends Controller
     public function clientDashboard()
     {
         $conversationId = null;
+        $contactId = request()->get('cont');
         $agent = null;
+
+        if ($contactId) {
+            $agent = AiAgent::query()
+                ->with('person')
+                ->where('person_id', (int) $contactId)
+                ->where('active', true)
+                ->first();
+        }
+
+        if ($agent) {
+            $student = AcaStudent::where('person_id', Auth::user()->person_id)->first();
+            abort_unless(SpecializedAgentsAccess::forStudent($student), 403);
+        } else {
+            abort_unless(Auth::user()->can('crm_clientes_preguntas_ia'), 403);
+        }
 
         if (request()->has('conv')) {
             $conversationId = request()->get('conv');
         }
 
-        if (request()->get('cont')) {
-            $contactId = request()->get('cont');
+        if ($contactId && $agent) {
             $personId = Auth::user()->person_id;
 
             // Un agente no tiene cuenta de usuario. Su conversación se busca por
@@ -81,6 +96,19 @@ class CrmIaController extends Controller
             }
         }
 
+        if ($agent && $conversationId) {
+            $hasStudentParticipant = CrmParticipant::query()
+                ->where('conversation_id', $conversationId)
+                ->where('person_id', Auth::user()->person_id)
+                ->exists();
+            $hasAgentParticipant = CrmParticipant::query()
+                ->where('conversation_id', $conversationId)
+                ->where('person_id', $agent->person_id)
+                ->exists();
+
+            abort_unless($hasStudentParticipant && $hasAgentParticipant, 403);
+        }
+
         $participants = CrmParticipant::with('user')
             ->where('conversation_id', $conversationId)
             ->where('user_id', '<>', Auth::id())
@@ -98,21 +126,6 @@ class CrmIaController extends Controller
                 && $message->updated_at->gt($message->created_at);
         });
 
-        // Si el contacto es un agente especializado, el chat usa la cola y el
-        // aviso de espera. Sin la casilla del plan, el agente no se abre.
-        if (request()->get('cont')) {
-            $agent = AiAgent::query()
-                ->where('person_id', (int) request()->get('cont'))
-                ->where('active', true)
-                ->first();
-
-            if ($agent) {
-                $student = AcaStudent::where('person_id', Auth::user()->person_id)->first();
-
-                abort_unless(SpecializedAgentsAccess::forStudent($student), 403);
-            }
-        }
-
         return Inertia::render('CRM::Chat/studentDashboard', [
             'messages' => $messages,
             'participants' => $participants,
@@ -121,11 +134,13 @@ class CrmIaController extends Controller
                 'id' => $agent->id,
                 'name' => $agent->name,
                 'person_id' => $agent->person_id,
+                'image' => $agent->avatarPath(),
             ] : null,
             // Aviso de espera: a los 5 segundos el chat avisa que el agente
             // esta recabando informacion.
             'agentWaitNoticeSeconds' => 5,
             'agentMaxWaitMinutes' => app(OpenAiAssistantService::class)->agentTimeoutMinutes(),
+            'agentTypingAnimation' => (string) (Parameter::where('parameter_code', 'PC00002')->value('value_default') ?: 'puntos'),
         ]);
     }
 

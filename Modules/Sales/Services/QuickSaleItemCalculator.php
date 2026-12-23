@@ -74,31 +74,24 @@ class QuickSaleItemCalculator
             $icbper = $quantity * $porcentageItemIcbper;
         }
 
-        // El total de la línea se calcula con los importes ya redondeados a
-        // dos decimales: base + IGV + ICBPER. Así el total del comprobante
-        // coincide exactamente con la suma de sus líneas (y con el XML).
-        $valueSale = round($valueSale, 2);
-        $igv = round($igv, 2);
-        $icbper = round($icbper, 2);
-        $totalTax = round($igv + $icbper, 2);
-        $totalItem = round($valueSale + $igv + $icbper, 2);
+        $totalTax = $igv + $icbper;
 
         return [
             'value_unit' => round($valueUnit, 2),
-            'igv' => $igv,
-            'icbper' => $icbper,
+            'igv' => round($igv, 2),
+            'icbper' => round($icbper, 2),
             'porcentage_item_icbper' => $porcentageItemIcbper,
-            'value_sale' => $valueSale,
-            'total_item' => $totalItem,
+            'value_sale' => round($valueSale, 2),
+            'total_item' => round($totalItem, 2),
             'mto_base_igv' => round($mtoBaseIgv, 2),
             'mto_discount' => round($mtoDiscount, 2),
             'unit_price' => round($unitPrice, 2),
             'price_sale' => round($discountMode === ElectronicDiscountMode::ITEM_DISCOUNT ? $priceSale : $effectivePriceSale, 2),
             'discount_unit' => round($discount, 2),
             'discount_mode' => $discountMode,
-            'total_tax' => $totalTax,
+            'total_tax' => round($totalTax, 2),
             'array_discounts' => $arrayDiscounts,
-            'line_total' => $totalItem,
+            'line_total' => round($unitPrice * $quantity, 2),
         ];
     }
 }

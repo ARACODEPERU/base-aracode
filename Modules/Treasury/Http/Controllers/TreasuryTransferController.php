@@ -61,6 +61,12 @@ class TreasuryTransferController extends Controller
             ->map(fn (TreasuryTransfer $transfer) => [
                 'id' => $transfer->id,
                 'transfer_date' => $transfer->transfer_date?->format('Y-m-d'),
+                'arrival_date' => $transfer->arrival_date?->format('Y-m-d'),
+                'arrival_mode' => $transfer->arrival_mode ?: 'immediate',
+                'arrival_business_days' => (int) $transfer->arrival_business_days,
+                'arrival_status' => $transfer->arrival_status ?: 'received',
+                'arrival_status_label' => $transfer->arrivalStatusLabel(),
+                'arrival_error' => $transfer->arrival_error,
                 'from' => $transfer->fromAccount?->displayName(),
                 'to' => $transfer->toAccount?->displayName(),
                 'amount' => (float) $transfer->amount,
@@ -99,6 +105,7 @@ class TreasuryTransferController extends Controller
             'rates' => (object) $rates,
             'itfThreshold' => (float) config('treasury.itf_threshold', 1000),
             'canVoid' => auth()->user()?->hasPermissionTo('treasury_cuentas_editar'),
+            'today' => now()->toDateString(),
         ]);
     }
 
@@ -132,7 +139,10 @@ class TreasuryTransferController extends Controller
         $data = $request->validate([
             'from_account_id' => ['required', 'integer', 'exists:treasury_accounts,id', 'different:to_account_id'],
             'to_account_id' => ['required', 'integer', 'exists:treasury_accounts,id'],
-            'transfer_date' => ['required', 'date'],
+            'transfer_date' => ['required', 'date', 'before_or_equal:today'],
+            'arrival_mode' => ['required', 'in:immediate,business_days,received'],
+            'arrival_business_days' => ['exclude_unless:arrival_mode,business_days', 'required_if:arrival_mode,business_days', 'integer', 'min:1', 'max:365'],
+            'arrival_date' => ['exclude_unless:arrival_mode,received', 'required_if:arrival_mode,received', 'date', 'after_or_equal:transfer_date', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'reference' => ['nullable', 'string', 'max:255'],
             'to_fixed_fee' => ['nullable', 'numeric', 'min:0'],
@@ -161,6 +171,9 @@ class TreasuryTransferController extends Controller
                     'own_account_itf_free' => (bool) ($data['own_account_itf_free'] ?? false),
                     'charge_origin_fee' => (bool) ($data['charge_origin_fee'] ?? false),
                     'exchange_rate' => isset($data['exchange_rate']) ? (float) $data['exchange_rate'] : null,
+                    'arrival_mode' => $data['arrival_mode'],
+                    'arrival_business_days' => (int) ($data['arrival_business_days'] ?? 0),
+                    'arrival_date' => $data['arrival_date'] ?? null,
                 ],
                 $data['reference'] ?? null,
                 auth()->id(),

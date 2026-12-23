@@ -267,6 +267,22 @@ class TreasuryTransactionOriginService
             ['label' => 'Monto transferido', 'value' => $this->money($transfer->amount, $currency)],
         ];
 
+        if (($transfer->arrival_mode ?? 'immediate') !== 'immediate') {
+            $meta[] = [
+                'label' => 'Fecha de llegada',
+                'value' => $transfer->arrival_date?->format('d/m/Y'),
+            ];
+            $meta[] = [
+                'label' => 'Estado de llegada',
+                'value' => match ($transfer->arrival_status) {
+                    'pending' => 'Pendiente de llegada',
+                    'failed' => 'Error al registrar la llegada',
+                    'cancelled' => 'Anulada',
+                    default => 'Llegó',
+                },
+            ];
+        }
+
         $received = (float) $transfer->amount_destination ?: (float) $transfer->net_received;
 
         if ($received > 0 && round($received, 2) !== round((float) $transfer->amount, 2)) {
@@ -404,13 +420,18 @@ class TreasuryTransactionOriginService
     private function paymentOrderDetail(TreasurySourceMovement $bridge): array
     {
         $order = TreasuryPaymentOrder::query()
-            ->with('supplier')
+            ->with(['supplier.bank', 'supplier.bankAccount.bank'])
             ->find((int) $bridge->source_id);
+
+        $supplier = $order?->supplier;
 
         $meta = [
             ['label' => 'Código de orden', 'value' => $order?->code ?: $bridge->reference],
             ['label' => 'Tipo', 'value' => $order?->typeLabel()],
-            ['label' => 'Proveedor / beneficiario', 'value' => $order?->supplier?->name],
+            ['label' => 'Proveedor / beneficiario', 'value' => $supplier?->name],
+            ['label' => 'Banco del proveedor', 'value' => $supplier?->bankName()],
+            ['label' => 'Cuenta del proveedor', 'value' => $supplier?->accountNumber()],
+            ['label' => 'CCI del proveedor', 'value' => $supplier?->cci()],
             ['label' => 'Vencimiento', 'value' => $order?->due_date?->format('d/m/Y')],
             ['label' => 'Estado de la orden', 'value' => $order?->statusLabel()],
         ];
@@ -731,7 +752,6 @@ class TreasuryTransactionOriginService
         $total = null;
         $moneda = null;
         $detraccion = null;
-        $detraccionSoles = null;
         $detraccionPercent = null;
 
         if ($document) {
@@ -740,29 +760,18 @@ class TreasuryTransactionOriginService
 
             // Solo las facturas marcadas con detracción muestran su importe.
             if ((bool) $document->detraccion || (float) $document->detraccion_amount > 0) {
-                $detractionService = app(TreasuryDetractionService::class);
-                $detraccionPercent = $detractionService->percent($document);
-                // En moneda del comprobante (US$ 36.20) y en soles como lo
-                // exige SUNAT (S/ 124.00) para facturas en dólares.
-                $detraccion = $detractionService->amount($document);
-                $detraccionSoles = $detractionService->amountInPEN($document);
+                $detraccionPercent = (float) ($document->detraccion_percent ?? 0)
+                    ?: (float) config('treasury.detraction_percent', 12);
+                $detraccion = (float) ($document->detraccion_amount ?? 0)
+                    ?: round($total * $detraccionPercent / 100, 2);
             }
-        }
-
-        $meta = $this->commercialContractMeta($document);
-
-        if ($moneda !== null && $moneda !== 'PEN' && $detraccionSoles !== null) {
-            $meta[] = [
-                'label' => 'Detracción en soles (SUNAT)',
-                'value' => 'S/ ' . number_format($detraccionSoles, 2, '.', ','),
-            ];
         }
 
         return [
             'tipo' => $tipo,
             'document_id' => $document?->id,
             'detraccion_pendiente' => false,
-            'meta' => $meta,
+            'meta' => $this->commercialContractMeta($document),
             'url' => $document ? route('saledocuments_list') : null,
             'url_label' => 'Ver comprobantes',
             'comprobante' => $this->documentNumber($document),
@@ -775,7 +784,6 @@ class TreasuryTransactionOriginService
             'total' => $total > 0 ? $total : null,
             'moneda' => $moneda,
             'detraccion' => $detraccion,
-            'detraccion_soles' => $detraccionSoles,
             'detraccion_porcentaje' => $detraccionPercent,
             'detraccion_auto' => (bool) ($document?->detraccion_auto),
         ];

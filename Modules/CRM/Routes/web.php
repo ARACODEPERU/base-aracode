@@ -96,8 +96,7 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('crm')->gro
         ->post('conversations/messages/upload/file', [CrmMessagesController::class, 'uploadMessagesFile'])
         ->name('crm_upload_message_file');
 
-    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
-        ->get('contacts/docents/chat', [CrmContactsController::class, 'contactsDocentsChat'])
+    Route::get('contacts/docents/chat', [CrmContactsController::class, 'contactsDocentsChat'])
         ->name('crm_contacts_docents_chat');
 
     Route::get('download-file/{message_id}', [CrmMessagesController::class, 'downloadMessageFile'])->name('crm_download_message_file');
@@ -148,8 +147,7 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('crm')->gro
         ->name('crm_companies_employees');
 
 
-    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
-        ->get('application-ai-prompt', [CrmIaController::class, 'clientDashboard'])
+    Route::get('application-ai-prompt', [CrmIaController::class, 'clientDashboard'])
         ->name('crm_application_ai_prompt');
 
     /*
@@ -166,12 +164,10 @@ Route::middleware(['auth', 'verified', 'user_activity_log'])->prefix('crm')->gro
      * va a la cola, para que la respuesta llegue aunque el alumno cierre la
      * ventana.
      */
-    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
-        ->post('application-ai-prompt/agent/send', [CrmAgentChatController::class, 'send'])
+    Route::post('application-ai-prompt/agent/send', [CrmAgentChatController::class, 'send'])
         ->name('crm_agent_chat_send');
 
-    Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])
-        ->get('application-ai-prompt/agent/messages', [CrmAgentChatController::class, 'messages'])
+    Route::get('application-ai-prompt/agent/messages', [CrmAgentChatController::class, 'messages'])
         ->name('crm_agent_chat_messages');
 
     Route::middleware(['middleware' => 'permission:crm_clientes_preguntas_ia'])

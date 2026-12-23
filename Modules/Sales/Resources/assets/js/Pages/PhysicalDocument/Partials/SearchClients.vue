@@ -74,7 +74,7 @@
             } else {
                 form.errors.document_type = res.data.document_type;
                 form.errors.number = res.data.number;
-                Swal2.fire(Swal2.fire({ title: 'Información Importante', html: res.data.alert, icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
+                Swal2.fire('Información Importante',res.data.alert,'info');
                 disabledBtnSelect.value = true;
             }
 
@@ -88,7 +88,7 @@
     const saveNewSearchClient = () => {
         axios.post(route('save_person_update_create'), form).then((res) => {
             disabledBtnSelect.value = false;
-            Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: 'Se registró correctamente', icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire('Enhorabuena','Se registró correctamente','success');
             person.value = res.data;
         });
     }

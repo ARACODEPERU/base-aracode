@@ -55,7 +55,7 @@ const closeAddModal = () => {
 const addLine = () => {
     const supply = selectedSupply.value;
     if (!supply || !quantity.value || quantity.value <= 0) {
-        Swal2.fire(Swal2.fire({ title: 'Atención', html: 'Seleccione un insumo y cantidad válida', icon: 'warning', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Atención', 'Seleccione un insumo y cantidad válida', 'warning');
         return;
     }
     const existing = lines.value.find((l) => l.supply_id === supply.id);
@@ -78,7 +78,7 @@ const removeLine = (index) => lines.value.splice(index, 1);
 
 const savePurchase = async () => {
     if (!lines.value.length) {
-        Swal2.fire(Swal2.fire({ title: 'Atención', html: 'Agregue al menos un insumo a la compra', icon: 'warning', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Atención', 'Agregue al menos un insumo a la compra', 'warning');
         return;
     }
     saving.value = true;
@@ -92,13 +92,13 @@ const savePurchase = async () => {
             })),
         });
         if (res.data.success) {
-            Swal2.fire(Swal2.fire({ title: 'Enhorabuena', html: res.data.message, icon: 'success', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire('Enhorabuena', res.data.message, 'success');
             router.visit(route('res_supplies_list'));
         } else {
-            Swal2.fire(Swal2.fire({ title: 'Error', html: res.data.message, icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal2.fire('Error', res.data.message, 'error');
         }
     } catch (e) {
-        Swal2.fire(Swal2.fire({ title: 'Error', html: e.response?.data?.message || 'No se pudo registrar la compra', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal2.fire('Error', e.response?.data?.message || 'No se pudo registrar la compra', 'error');
     } finally {
         saving.value = false;
     }

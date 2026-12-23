@@ -100,6 +100,10 @@ Route::middleware(['auth', 'verified', 'user_activity_log', EnsureTreasuryEnable
         ->post('suppliers/update/{id}', [TreasurySupplierController::class, 'update'])->name('treasury_suppliers_update');
     Route::middleware(['middleware' => 'permission:treasury_proveedores'])
         ->delete('suppliers/destroy/{id}', [TreasurySupplierController::class, 'destroy'])->name('treasury_suppliers_destroy');
+    // Consulta RUC/DNI en la API del sistema para llenar los datos del proveedor.
+    Route::middleware(['middleware' => 'permission:treasury_proveedores', 'throttle:30,1'])
+        ->post('suppliers/consult-document', [TreasurySupplierController::class, 'consultDocument'])
+        ->name('treasury_suppliers_consult_document');
 
     // Gastos recurrentes (cola database)
     Route::middleware(['middleware' => 'permission:treasury_recurrentes'])

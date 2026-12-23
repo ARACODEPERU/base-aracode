@@ -29,11 +29,11 @@ const updateSupply = () => {
     form.post(route('res_supplies_update'), {
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Insumo actualizado correctamente',
                 icon: 'success',
-            }));
+            });
         },
     });
 };

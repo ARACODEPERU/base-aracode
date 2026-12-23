@@ -133,12 +133,12 @@ const correctWithIa = (mode) => {
         })
         .then((response) => {
             if (!response.data.success) {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     icon: 'error',
                     title: 'No se pudo corregir',
                     text: response.data.message || 'Inténtalo nuevamente.',
                     confirmButtonText: 'Entendido',
-                }));
+                });
                 return;
             }
 
@@ -146,21 +146,21 @@ const correctWithIa = (mode) => {
             iaMode.value = mode;
             form.ia_correction_mode = mode;
 
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'success',
                 title: 'Texto corregido',
                 text: 'Revisa la corrección y guarda para aplicarla.',
                 timer: 2000,
                 showConfirmButton: false,
-            }));
+            });
         })
         .catch(() => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'error',
                 title: 'No se pudo corregir',
                 text: 'Hubo un problema al conectar con la IA.',
                 confirmButtonText: 'Entendido',
-            }));
+            });
         })
         .finally(() => {
             iaLoading.value = false;
@@ -178,20 +178,20 @@ const save = () => {
         onSuccess: () => {
             emit('saved');
             emit('close');
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'success',
                 title: 'Testimonio actualizado',
                 timer: 1600,
                 showConfirmButton: false,
-            }));
+            });
         },
         onError: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'error',
                 title: 'Revisa el formulario',
                 text: 'Hubo un problema al guardar. Revisa los campos marcados.',
                 confirmButtonText: 'Entendido',
-            }));
+            });
         },
     });
 };

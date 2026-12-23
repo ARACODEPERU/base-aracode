@@ -9,7 +9,7 @@
     import InputLabel from '@/Components/InputLabel.vue';
     import InputError from '@/Components/InputError.vue';
     import PrimaryButton from '@/Components/PrimaryButton.vue';
-    import { ref, computed } from 'vue';
+    import { ref, computed, watch } from 'vue';
     import { faPlus, faFileArrowUp, faFilter, faCircleInfo, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 
     const props = defineProps({
@@ -71,6 +71,17 @@
         from: props.from,
         to: props.to,
     });
+
+    // Mantiene los inputs iguales al rango aplicado en el servidor
+    // (por ejemplo, cuando se envía vacío y vuelve el rango por defecto).
+    watch(
+        () => [props.selectedAccountId, props.from, props.to],
+        ([accountId, from, to]) => {
+            filters.value.account_id = accountId;
+            filters.value.from = from;
+            filters.value.to = to;
+        }
+    );
 
     const applyFilters = () => {
         router.get(route('treasury_transactions_index'), filters.value, {
@@ -238,9 +249,7 @@
     // Auto-detracción de una factura desde su cobro.
     const autoDetraction = async (tx) => {
         const detail = tx.detail || {};
-        const monto = detail.moneda && detail.moneda !== 'PEN' && detail.detraccion_soles
-            ? currency(detail.detraccion_soles, 'PEN')
-            : currency(detail.detraccion || 0, detail.moneda || props.accountCurrency);
+        const monto = currency(detail.detraccion || 0, detail.moneda || props.accountCurrency);
 
         const result = await window.alertaSistema(
             'Hacer auto-detracción',

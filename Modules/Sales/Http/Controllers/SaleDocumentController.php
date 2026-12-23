@@ -326,9 +326,7 @@ class SaleDocumentController extends Controller
                 // /creamos el documento de la venta para enviar a sunat
 
                 $typeOperation = $request->get('type_operation');
-                // El umbral de S/ 700 se evalúa en soles: si el comprobante está
-                // en dólares se convierte con el TC resuelto por el servidor.
-                if ($this->totalInSoles((float) $request->get('total'), $exchangeRate) > 700) {
+                if ($request->get('total') > 700) {
                     $typeOperation = '1001';
                 }
 
@@ -442,9 +440,15 @@ class SaleDocumentController extends Controller
                         $item = $new_product;
                     }
 
-                    // El frontend envía los precios en la moneda del comprobante
-                    // (soles o dólares), ya convertidos en pantalla con el TC
-                    // vigente. El servidor no vuelve a convertirlos.
+                    // Conversion de moneda: los precios llegan en soles; si el
+                    // comprobante es en USD se convierte el precio unitario con
+                    // el TC del servidor antes de calcular impuestos.
+                    if ($exchangeRate !== null) {
+                        $produc['unit_price'] = $this->convertUnitPrice((float) $produc['unit_price'], $exchangeRate);
+                        if (isset($produc['discount'])) {
+                            $produc['discount'] = $this->convertUnitPrice((float) $produc['discount'], $exchangeRate);
+                        }
+                    }
 
                     $tax = $this->calculateElectronicItemTaxes($produc);
                     $quantity = $produc['quantity'];
@@ -519,17 +523,9 @@ class SaleDocumentController extends Controller
                 // totales de la cabesera del documento
                 $total_taxes = $mto_igv + $total_icbper;
                 $subtotal = $total_taxes + $mto_oper_taxed;
-                // Se redondea a dos decimales (los centavos de la moneda) para
-                // que el total coincida con la suma de las líneas y con el XML.
-                $ttotal = round($total, 2);
+                $ttotal = round($total, 1);
                 $difference = abs($ttotal - $subtotal);
                 $rounding = number_format($difference, 2);
-
-                // La operación sujeta a detracción se decide con el total en soles.
-                $typeOperation = $request->get('type_operation');
-                if ($this->totalInSoles($ttotal, $exchangeRate) > 700) {
-                    $typeOperation = '1001';
-                }
 
                 // Obtener la forma de pago del request
                 $status_pay = true;
@@ -581,9 +577,6 @@ class SaleDocumentController extends Controller
                 $document->invoice_mto_discount = $total_discount;
                 $document->invoice_rounding = $rounding;
                 $document->invoice_mto_imp_sale = $ttotal;
-                $document->invoice_type_operation = $typeOperation;
-                $document->overall_total = $ttotal;
-                $document->invoice_legend_description = $numberletters->convertToLetter($ttotal, $this->currencyLetterDescription($currency));
                 $document->invoice_sunat_points = null;
                 $document->invoice_status = 'Pendiente';
                 $document->forma_pago = $forma_pago;
@@ -838,8 +831,7 @@ class SaleDocumentController extends Controller
             // totales de la cabesera del documento
             $total_taxes = $mto_igv + $total_icbper;
             $subtotal = $total_taxes + $mto_oper_taxed;
-            // Total con dos decimales para que cuadre con las líneas y el XML.
-            $ttotal = round($total, 2);
+            $ttotal = round($total, 1);
             $difference = abs($ttotal - $subtotal);
             $rounding = number_format($difference, 2);
 
@@ -855,7 +847,6 @@ class SaleDocumentController extends Controller
                 'invoice_mto_discount' => $total_discount,
                 'invoice_rounding' => $rounding,
                 'invoice_mto_imp_sale' => $ttotal,
-                'overall_total' => $ttotal,
                 'invoice_sunat_points' => null,
                 'invoice_status' => 'Pendiente',
                 'invoice_legend_description' => $numberletters->convertToLetter($ttotal, $this->currencyLetterDescription($currency ?? 'PEN')),
@@ -1216,9 +1207,15 @@ class SaleDocumentController extends Controller
                     $product_id = $produc['id'];
                     $interne = $produc['interne'];
 
-                    // El frontend envía los precios en la moneda del comprobante
-                    // (soles o dólares), ya convertidos en pantalla con el TC
-                    // vigente. El servidor no vuelve a convertirlos.
+                    // Conversion de moneda: los precios llegan en soles; si el
+                    // comprobante es en USD se convierte el precio unitario con
+                    // el TC del servidor antes de calcular impuestos.
+                    if ($exchangeRate !== null) {
+                        $produc['unit_price'] = $this->convertUnitPrice((float) $produc['unit_price'], $exchangeRate);
+                        if (isset($produc['discount'])) {
+                            $produc['discount'] = $this->convertUnitPrice((float) $produc['discount'], $exchangeRate);
+                        }
+                    }
 
                     $tax = $this->calculateElectronicItemTaxes($produc);
                     $quantity = $produc['quantity'];
@@ -1269,16 +1266,9 @@ class SaleDocumentController extends Controller
                 // totales de la cabesera del documento
                 $total_taxes = $mto_igv + $total_icbper;
                 $subtotal = $total_taxes + $mto_oper_taxed;
-                // Total con dos decimales para que cuadre con las líneas y el XML.
-                $ttotal = round($total, 2);
+                $ttotal = round($total, 1);
                 $difference = abs($ttotal - $subtotal);
                 $rounding = number_format($difference, 2);
-
-                // La operación sujeta a detracción se decide con el total en soles.
-                $typeOperation = $request->get('type_operation');
-                if ($this->totalInSoles($ttotal, $exchangeRate) > 700) {
-                    $typeOperation = '1001';
-                }
 
                 $document->update([
                     'invoice_mto_oper_taxed' => $mto_oper_taxed,
@@ -1290,11 +1280,8 @@ class SaleDocumentController extends Controller
                     'invoice_mto_discount' => $total_discount,
                     'invoice_rounding' => $rounding,
                     'invoice_mto_imp_sale' => $ttotal,
-                    'invoice_type_operation' => $typeOperation,
-                    'overall_total' => $ttotal,
                     'invoice_sunat_points' => null,
                     'invoice_status' => 'Pendiente',
-                    'invoice_legend_description' => $numberletters->convertToLetter($ttotal, $this->currencyLetterDescription($currency)),
                 ]);
 
                 $sale->update([

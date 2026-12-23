@@ -143,10 +143,10 @@ const searchClientApies = async () => {
             clientForm.value.full_name = response.data.person.razonSocial || response.data.person.nombres || '';
             clientForm.value.address = response.data.person.direccion || '';
         } else {
-            Swal.fire(Swal.fire({ title: 'Error', html: response.data.error || 'No se encontrÃ³ el cliente', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal.fire('Error', response.data.error || 'No se encontrÃ³ el cliente', 'error');
         }
     } catch (error) {
-        Swal.fire(Swal.fire({ title: 'Error', html: 'Error al consultar API', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal.fire('Error', 'Error al consultar API', 'error');
     } finally {
         clientApiesLoading.value = false;
     }
@@ -167,10 +167,10 @@ const searchClientInternal = async () => {
             clientForm.value.email = response.data.person.email;
             clientForm.value.address = response.data.person.address;
         } else {
-            Swal.fire(Swal.fire({ title: 'Info', html: 'Cliente no encontrado, puedes registrarlo', icon: 'info', padding: '2em', customClass: 'sweet-alerts' }));
+            Swal.fire('Info', 'Cliente no encontrado, puedes registrarlo', 'info');
         }
     } catch (error) {
-        Swal.fire(Swal.fire({ title: 'Error', html: 'Error en la bÃºsqueda', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal.fire('Error', 'Error en la bÃºsqueda', 'error');
     } finally {
         clientSearchLoading.value = false;
     }
@@ -186,22 +186,22 @@ const saveClient = async () => {
             number: clientForm.value.number
         };
         showClientModal.value = false;
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             icon: 'success',
             title: 'Cliente seleccionado',
             text: selectedClient.value.full_name,
             timer: 1500,
             showConfirmButton: false
-        }));
+        });
     } catch (error) {
-        Swal.fire(Swal.fire({ title: 'Error', html: 'Error al guardar cliente', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal.fire('Error', 'Error al guardar cliente', 'error');
     }
 };
 
 // Procesar venta
 const checkout = async () => {
     if (cart.value.length === 0) {
-        Swal.fire(Swal.fire({ title: 'Error', html: 'El carrito estÃ¡ vacÃ­o', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal.fire('Error', 'El carrito estÃ¡ vacÃ­o', 'error');
         return;
     }
 
@@ -225,28 +225,28 @@ const checkout = async () => {
             if (printOption.value === 'auto') {
                 window.open(response.data.ticket_url, '_blank');
             } else if (printOption.value === 'ask') {
-                const result = await Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                const result = await Swal.fire({
                     icon: 'question',
                     title: 'Â¿Imprimir ticket?',
                     showCancelButton: true,
                     confirmButtonText: 'SÃ­, imprimir',
                     cancelButtonText: 'No'
-                }));
+                });
                 if (result.isConfirmed) {
                     window.open(response.data.ticket_url, '_blank');
                 }
             }
 
-            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Venta realizada',
                 text: 'La venta se registrÃ³ correctamente',
                 timer: 2000,
                 showConfirmButton: false
-            }));
+            });
         }
     } catch (error) {
-        Swal.fire(Swal.fire({ title: 'Error', html: error.response?.data?.message || 'No se pudo procesar la venta', icon: 'error', padding: '2em', customClass: 'sweet-alerts' }));
+        Swal.fire('Error', error.response?.data?.message || 'No se pudo procesar la venta', 'error');
     } finally {
         saving.value = false;
     }

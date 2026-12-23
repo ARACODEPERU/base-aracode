@@ -98,9 +98,8 @@ class TreasuryTransferService
     }
 
     /**
-     * Registra la transferencia: guarda el perfil del par y crea los dos
-     * movimientos. El descuento del origen y el abono del destino ocurren en
-     * la misma transacción de base de datos.
+     * Registra la salida y los gastos de origen; el abono al destino se registra
+     * en la misma transacción si ya llegó, o al vencer la fecha programada.
      *
      * @param  array{from_fixed_fee: float, from_percent_fee: float, to_fixed_fee: float, to_percent_fee: float, own_account_itf_free: bool, charge_origin_fee: bool, exchange_rate?: float|null}  $data
      */
@@ -124,10 +123,32 @@ class TreasuryTransferService
 
         $fromCurrency = $this->currency->accountCurrency($from);
         $toCurrency = $this->currency->accountCurrency($to);
-        $dateValue = $date instanceof Carbon ? $date : Carbon::parse($date);
+        $dateValue = $date instanceof Carbon ? $date->copy() : Carbon::parse($date);
+        $arrivalMode = (string) ($data['arrival_mode'] ?? 'immediate');
+        $arrivalBusinessDays = max(0, (int) ($data['arrival_business_days'] ?? 0));
+        $arrivalDateValue = match ($arrivalMode) {
+            'business_days' => app(TreasuryWalletTransferService::class)->addBusinessDays($dateValue, $arrivalBusinessDays),
+            'received' => Carbon::parse((string) ($data['arrival_date'] ?? $dateValue->toDateString()))->startOfDay(),
+            default => $dateValue->copy()->startOfDay(),
+        };
+        // Solo queda pendiente si la llegada todavía está en el futuro. Si se está
+        // registrando una transferencia histórica, se acreditará en la fecha pasada elegida.
+        $isDeferredArrival = $arrivalMode !== 'immediate' && $arrivalDateValue->gt(now()->startOfDay());
+
+        // El dinero debe salir hoy o en una fecha pasada; nunca se registra salida futura.
+        if ($dateValue->gt(now()->startOfDay())) {
+            throw new TreasuryOperationException('La fecha de salida no puede ser futura. Si ya se hizo la transferencia, indica la fecha en que salió el dinero.');
+        }
+
+        if ($arrivalDateValue->lt($dateValue->copy()->startOfDay())) {
+            throw new TreasuryOperationException('La fecha de llegada no puede ser anterior a la fecha de salida.');
+        }
 
         // Periodo cerrado: la transferencia tampoco entra.
         app(TreasuryPeriodService::class)->ensureDateIsOpen($dateValue->toDateString());
+        if ($isDeferredArrival) {
+            app(TreasuryPeriodService::class)->ensureDateIsOpen($arrivalDateValue->toDateString());
+        }
 
         if (! config('treasury.allow_future_dates', false) && $dateValue->isAfter(now()->startOfDay())) {
             throw new TreasuryOperationException('No se permiten transferencias con fecha futura.');
@@ -169,7 +190,10 @@ class TreasuryTransferService
             }
         }
 
-        return DB::transaction(function () use ($from, $to, $amount, $dateValue, $data, $reference, $userId, $preview, $totalOut) {
+        return DB::transaction(function () use (
+            $from, $to, $amount, $dateValue, $arrivalDateValue, $arrivalMode,
+            $arrivalBusinessDays, $isDeferredArrival, $data, $reference, $userId, $preview, $totalOut
+        ) {
             // Se guarda la elección del par para proponerla en la siguiente transferencia
             TreasuryTransferProfile::updateOrCreate(
                 ['from_account_id' => $from->id, 'to_account_id' => $to->id],
@@ -186,6 +210,12 @@ class TreasuryTransferService
                 'from_account_id' => $from->id,
                 'to_account_id' => $to->id,
                 'transfer_date' => $dateValue->toDateString(),
+                'arrival_mode' => $arrivalMode,
+                'arrival_date' => $arrivalDateValue->toDateString(),
+                'arrival_business_days' => $arrivalBusinessDays,
+                'arrival_status' => $isDeferredArrival ? 'pending' : 'received',
+                'destination_arrived_at' => $isDeferredArrival ? null : now(),
+                'arrival_error' => null,
                 'amount' => $amount,
                 'from_currency' => $preview['from_currency'],
                 'to_currency' => $preview['to_currency'],
@@ -292,55 +322,10 @@ class TreasuryTransferService
                 ]);
             }
 
-            $amountBaseIn = $preview['to_currency'] === 'PEN'
-                ? $preview['monto_destino']
-                : $this->currency->toBase($preview['monto_destino'], $preview['to_currency'], $dateValue->toDateString());
-
-            // Entrada en el destino por el monto convertido completo.
-            TreasuryTransaction::create([
-                'treasury_account_id' => $to->id,
-                'transaction_date' => $dateValue->toDateString(),
-                // La hora de la transferencia acompaña a la fecha en el libro.
-                'transaction_time' => $dateValue->isToday() ? now()->format('H:i:s') : null,
-                'type' => TreasuryTransaction::TYPE_INCOME,
-                'origin_type' => 'treasury_transfer',
-                'origin_id' => $transfer->id,
-                'transfer_id' => $transfer->id,
-                'amount' => $preview['monto_destino'],
-                'currency' => $preview['to_currency'],
-                'exchange_rate' => $preview['tipo_cambio'],
-                'amount_base' => $amountBaseIn,
-                'reference' => $reference,
-                'description' => 'Transferencia desde ' . $from->displayName(),
-                'source' => TreasuryTransaction::SOURCE_MANUAL,
-                'user_id' => $userId,
-            ]);
-
-            // Comisión del destino: gasto separado que explica el neto recibido.
-            if ($preview['gastos_destino'] > 0) {
-                TreasuryTransaction::create([
-                    'treasury_account_id' => $to->id,
-                    'transaction_date' => $dateValue->toDateString(),
-                    // La hora de la transferencia acompaña a la fecha en el libro.
-                    'transaction_time' => $dateValue->isToday() ? now()->format('H:i:s') : null,
-                    'type' => TreasuryTransaction::TYPE_EXPENSE,
-                    'treasury_category_id' => $feeCategoryId,
-                    'origin_type' => 'treasury_transfer_fee',
-                    'origin_id' => $transfer->id,
-                    'transfer_id' => $transfer->id,
-                    'amount' => $preview['gastos_destino'],
-                    'currency' => $preview['to_currency'],
-                    'exchange_rate' => $preview['tipo_cambio'],
-                    'amount_base' => $preview['to_currency'] === 'PEN'
-                        ? $preview['gastos_destino']
-                        : $this->currency->toBase($preview['gastos_destino'], $preview['to_currency'], $dateValue->toDateString()),
-                    'fee_amount' => $preview['comision_destino'],
-                    'igv_amount' => 0,
-                    'reference' => $reference,
-                    'description' => 'Comisión de recepción desde ' . $from->displayName(),
-                    'source' => TreasuryTransaction::SOURCE_MANUAL,
-                    'user_id' => $userId,
-                ]);
+            // El abono destino y su comisión se crean ahora si ya llegó; en caso
+            // contrario los registra el proceso programado al llegar la fecha.
+            if (! $isDeferredArrival) {
+                $this->registerDestinationArrival($transfer, $arrivalDateValue, $userId);
             }
 
             $this->audit->log('transfer', $transfer->id, 'created', [], [
@@ -350,10 +335,163 @@ class TreasuryTransferService
                 'from_currency' => $preview['from_currency'],
                 'to_currency' => $preview['to_currency'],
                 'destination_amount' => $preview['neto_recibido'],
+                'arrival_date' => $arrivalDateValue->toDateString(),
+                'arrival_status' => $transfer->arrival_status,
             ]);
 
             return $transfer;
         });
+    }
+
+    /**
+     * Registra el abono al destino y la comisión al momento en que llega el dinero.
+     */
+    private function registerDestinationArrival(
+        TreasuryTransfer $transfer,
+        Carbon $arrivalDate,
+        ?int $userId,
+    ): void {
+        $transfer->loadMissing('fromAccount', 'toAccount');
+        $to = $transfer->toAccount;
+
+        if (! $to || ! $to->status) {
+            throw new TreasuryOperationException('La cuenta destino no está activa para recibir la transferencia.');
+        }
+
+        $arrivalDate = $arrivalDate->copy()->startOfDay();
+        app(TreasuryPeriodService::class)->ensureDateIsOpen($arrivalDate->toDateString());
+
+        $currency = strtoupper((string) ($transfer->to_currency ?: 'PEN'));
+
+        // El ingreso es el neto que recibe el destino más la comisión descontada;
+        // esa comisión se registra después como egreso aparte.
+        $fee = round((float) $transfer->to_fee_amount + (float) $transfer->to_fee_igv, 2);
+        $amount = round((float) ($transfer->amount_destination ?? $transfer->net_received) + $fee, 2);
+        $amountBase = $currency === 'PEN'
+            ? $amount
+            : $this->currency->toBase($amount, $currency, $arrivalDate->toDateString());
+
+        // Idempotencia: si el abono ya está en el libro, no se duplica.
+        $alreadyBooked = TreasuryTransaction::query()
+            ->where('transfer_id', $transfer->id)
+            ->where('treasury_account_id', $to->id)
+            ->where('origin_type', 'treasury_transfer')
+            ->whereNull('voided_at')
+            ->exists();
+
+        if ($alreadyBooked) {
+            $transfer->forceFill([
+                'arrival_status' => 'received',
+                'destination_arrived_at' => $transfer->destination_arrived_at ?: now(),
+                'arrival_error' => null,
+            ])->save();
+
+            return;
+        }
+
+        TreasuryTransaction::create([
+            'treasury_account_id' => $to->id,
+            'transaction_date' => $arrivalDate->toDateString(),
+            'transaction_time' => $arrivalDate->isToday() ? now()->format('H:i:s') : null,
+            'type' => TreasuryTransaction::TYPE_INCOME,
+            'origin_type' => 'treasury_transfer',
+            'origin_id' => $transfer->id,
+            'transfer_id' => $transfer->id,
+            'amount' => $amount,
+            'currency' => $currency,
+            'exchange_rate' => $transfer->exchange_rate,
+            'amount_base' => $amountBase,
+            'reference' => $transfer->reference,
+            'description' => 'Transferencia desde ' . ($transfer->fromAccount?->displayName() ?? 'cuenta origen'),
+            'source' => TreasuryTransaction::SOURCE_MANUAL,
+            'user_id' => $userId,
+        ]);
+
+        if ($fee > 0) {
+            $feeBase = $currency === 'PEN'
+                ? $fee
+                : $this->currency->toBase($fee, $currency, $arrivalDate->toDateString());
+
+            TreasuryTransaction::create([
+                'treasury_account_id' => $to->id,
+                'transaction_date' => $arrivalDate->toDateString(),
+                'transaction_time' => $arrivalDate->isToday() ? now()->format('H:i:s') : null,
+                'type' => TreasuryTransaction::TYPE_EXPENSE,
+                'treasury_category_id' => app(TreasuryLedgerService::class)
+                    ->systemCategoryId('Comisión/mantenimiento bancario'),
+                'origin_type' => 'treasury_transfer_fee',
+                'origin_id' => $transfer->id,
+                'transfer_id' => $transfer->id,
+                'amount' => $fee,
+                'currency' => $currency,
+                'exchange_rate' => $transfer->exchange_rate,
+                'amount_base' => $feeBase,
+                'fee_amount' => $transfer->to_fee_amount,
+                'igv_amount' => $transfer->to_fee_igv,
+                'reference' => $transfer->reference,
+                'description' => 'Comisión de recepción desde ' . ($transfer->fromAccount?->displayName() ?? 'cuenta origen'),
+                'source' => TreasuryTransaction::SOURCE_MANUAL,
+                'user_id' => $userId,
+            ]);
+        }
+
+        $transfer->forceFill([
+            'arrival_status' => 'received',
+            'destination_arrived_at' => now(),
+            'arrival_error' => null,
+        ])->save();
+    }
+
+    /**
+     * Procesa abonos al destino cuya fecha programada ya llegó.
+     * Cada transferencia se procesa en su propia transacción para permitir reintentos.
+     *
+     * @return array{processed:int,failed:int}
+     */
+    public function processDueArrivals(int $limit = 200): array
+    {
+        $transfers = TreasuryTransfer::query()
+            ->whereIn('arrival_status', ['pending', 'failed'])
+            ->whereNull('voided_at')
+            ->whereDate('arrival_date', '<=', today()->toDateString())
+            ->orderBy('arrival_date')
+            ->orderBy('id')
+            ->limit(max(1, $limit))
+            ->get();
+
+        $result = ['processed' => 0, 'failed' => 0];
+
+        foreach ($transfers as $transfer) {
+            try {
+                $processed = DB::transaction(function () use ($transfer): bool {
+                    $locked = TreasuryTransfer::query()->lockForUpdate()->find($transfer->id);
+
+                    if (! $locked || ! in_array($locked->arrival_status, ['pending', 'failed'], true) || $locked->voided_at) {
+                        return false;
+                    }
+
+                    $this->registerDestinationArrival(
+                        $locked,
+                        Carbon::parse($locked->arrival_date),
+                        $locked->user_id,
+                    );
+
+                    return true;
+                });
+
+                if ($processed) {
+                    $result['processed']++;
+                }
+            } catch (\Throwable $e) {
+                $transfer->forceFill([
+                    'arrival_status' => 'failed',
+                    'arrival_error' => mb_substr($e->getMessage(), 0, 1000),
+                ])->save();
+                $result['failed']++;
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -367,6 +505,12 @@ class TreasuryTransferService
         }
 
         return DB::transaction(function () use ($transfer, $userId) {
+            $transfer = TreasuryTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+
+            if ($transfer->voided_at) {
+                return true;
+            }
+
             $transactions = TreasuryTransaction::query()
                 ->where('transfer_id', $transfer->id)
                 ->whereNull('voided_at')
@@ -383,6 +527,8 @@ class TreasuryTransferService
             $transfer->voided_at = now();
             $transfer->voided_by = $userId;
             $transfer->save();
+
+            $transfer->forceFill(['arrival_status' => 'cancelled'])->save();
 
             $this->audit->log('transfer', $transfer->id, 'voided', [], [
                 'transactions' => $transactions->pluck('id')->all(),

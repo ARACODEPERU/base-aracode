@@ -7,10 +7,11 @@
     import InputLabel from '@/Components/InputLabel.vue';
     import InputError from '@/Components/InputError.vue';
     import PrimaryButton from '@/Components/PrimaryButton.vue';
-    import { ref, computed } from 'vue';
+    import { ref, computed, watch } from 'vue';
     import { faPlus, faCheck, faMoneyBillTransfer, faBan, faRotateRight, faPen, faFileExport } from '@fortawesome/free-solid-svg-icons';
 
     const props = defineProps({
+        today: { type: String, default: '' },
         orders: { type: Array, default: () => [] },
         suppliers: { type: Array, default: () => [] },
         recurring: { type: Array, default: () => [] },
@@ -18,14 +19,27 @@
         accounts: { type: Array, default: () => [] },
         costCenters: { type: Array, default: () => [] },
         paymentMethods: { type: Array, default: () => [] },
-        bankAccounts: { type: Array, default: () => [] },
+        banks: { type: Array, default: () => [] },
         options: { type: Object, default: () => ({}) },
+        multiCurrencyEnabled: { type: Boolean, default: false },
         bulk: { type: Object, default: () => ({ candidates: [], formats: [] }) },
         can: { type: Object, default: () => ({}) },
     });
 
     const tab = ref('orders');
-    const today = () => new Date().toISOString().slice(0, 10);
+    // Fecha de hoy segun el servidor (America/Lima); si no llega, la fecha local del navegador.
+    const today = () => {
+        if (props.today) return props.today;
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+
+        return `${year}-${month}-${day}`;
+    };
+
+    const currencyName = (code) => (String(code || 'PEN').toUpperCase() === 'USD' ? 'dólares' : 'soles');
 
     const money = (value, currency = 'PEN') => {
         try {
@@ -97,7 +111,35 @@
     const openOrder = () => {
         orderForm.defaults(emptyOrder());
         orderForm.reset();
+        closeCostCenterForm();
         orderModal.value = true;
+    };
+
+    // Alta rapida de centro de costo desde la orden (solo Administrador o admin).
+    const showCostCenterForm = ref(false);
+    const costCenterForm = useForm({ code: '', name: '' });
+
+    const closeCostCenterForm = () => {
+        showCostCenterForm.value = false;
+        costCenterForm.reset();
+        costCenterForm.clearErrors();
+    };
+
+    const saveCostCenter = () => {
+        costCenterForm.post(route('treasury_cost_centers_store'), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: (page) => {
+                notifyFlash(page);
+                const code = String(costCenterForm.code || '').trim().toUpperCase();
+                const created = (page.props.costCenters || []).find(
+                    (center) => String(center.code || '').toUpperCase() === code
+                );
+                if (created) orderForm.cost_center_id = created.id;
+                closeCostCenterForm();
+            },
+            onError: () => window.alertaSistema('Revisa el formulario', 'El código debe ser único y el nombre es obligatorio.', 'warning'),
+        });
     };
 
     const saveOrder = () => {
@@ -112,6 +154,26 @@
             onError: () => window.alertaSistema('Revisa el formulario', 'Hay campos obligatorios sin completar.', 'warning'),
         });
     };
+
+    // Cuentas que pueden ser origen de un pago: bancos y efectivo/caja, de la
+    // misma moneda. Se excluyen detracción y billeteras (como MercadoPago).
+    const isOriginAccount = (account, currency) => {
+        const allowedTypes = ['bank', 'cash'];
+        const sameCurrency = String(account.currency || 'PEN').toUpperCase() === String(currency || 'PEN').toUpperCase();
+
+        return sameCurrency && allowedTypes.includes(String(account.type || ''));
+    };
+
+    const orderAccounts = computed(() => props.accounts.filter(
+        (account) => isOriginAccount(account, orderForm.currency)
+    ));
+
+    watch(() => orderForm.currency, () => {
+        const ids = new Set(orderAccounts.value.map((account) => Number(account.id)));
+        if (orderForm.treasury_account_id && !ids.has(Number(orderForm.treasury_account_id))) {
+            orderForm.treasury_account_id = null;
+        }
+    });
 
     const confirmAndAct = async (title, text, url, payload = {}) => {
         const result = await window.alertaSistema(title, text, 'warning', {
@@ -136,12 +198,51 @@
         route('treasury_payments_approve', order.id)
     );
 
-    const pay = (order) => confirmAndAct(
-        'Pagar orden',
-        `Se registrará el egreso de ${money(order.amount, order.currency)} en el libro de tesorería.`,
-        route('treasury_payments_pay', order.id),
-        { date: today() }
-    );
+    // Pagar una orden: se elige la cuenta de origen (si la orden no la trae) y la fecha.
+    const payModal = ref(false);
+    const payForm = useForm({
+        order_id: null,
+        code: '',
+        amount: null,
+        currency: 'PEN',
+        date: today(),
+        treasury_account_id: null,
+    });
+
+    const payAccounts = computed(() => props.accounts.filter(
+        (account) => isOriginAccount(account, payForm.currency)
+    ));
+
+    const openPay = (order) => {
+        payForm.clearErrors();
+        payForm.order_id = order.id;
+        payForm.code = order.code;
+        payForm.amount = order.amount;
+        payForm.currency = order.currency || 'PEN';
+        payForm.date = today();
+        payForm.treasury_account_id = order.treasury_account_id || null;
+        payModal.value = true;
+    };
+
+    const closePay = () => {
+        payModal.value = false;
+    };
+
+    const submitPay = () => {
+        if (!payForm.treasury_account_id) {
+            window.alertaSistema('Falta la cuenta de pago', 'Elige la cuenta de pago (origen) de donde saldrá el dinero.', 'warning');
+            return;
+        }
+
+        payForm.post(route('treasury_payments_pay', payForm.order_id), {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                notifyFlash(page);
+                payModal.value = false;
+            },
+            onError: () => window.alertaSistema('No se pudo pagar', 'Revisa los datos e inténtalo otra vez.', 'error'),
+        });
+    };
 
     const voidOrder = (order) => confirmAndAct(
         'Anular orden',
@@ -260,29 +361,116 @@
         trade_name: '',
         email: '',
         phone: '',
+        address: '',
         payment_terms_days: 0,
-        bank_account_id: null,
+        bank_id: null,
+        bank_account_number: '',
+        bank_cci: '',
         notes: '',
         status: true,
     });
+
+    // Consulta RUC/DNI en la API del sistema (SUNAT/RENIEC) para llenar los datos.
+    const supplierConsulting = ref(false);
+    const supplierDocLength = computed(() => (String(supplierForm.doc_type) === '6' ? 11 : (String(supplierForm.doc_type) === '1' ? 8 : 0)));
+
+    const onSupplierDocTypeChange = () => {
+        supplierForm.doc_number = String(supplierForm.doc_type) === '0'
+            ? ''
+            : String(supplierForm.doc_number || '').replace(/\D/g, '');
+        supplierForm.clearErrors('doc_number');
+    };
+
+    const onSupplierDocInput = () => {
+        supplierForm.doc_number = String(supplierForm.doc_number || '').replace(/\D/g, '');
+
+        if (supplierDocLength.value > 0 && supplierForm.doc_number.length === supplierDocLength.value) {
+            consultSupplierDocument();
+        }
+    };
+
+    const consultSupplierDocument = () => {
+        if (supplierConsulting.value || supplierDocLength.value === 0) return;
+
+        supplierForm.clearErrors('doc_number');
+        supplierForm.doc_number = String(supplierForm.doc_number || '').replace(/\D/g, '');
+
+        if (supplierForm.doc_number.length !== supplierDocLength.value) {
+            window.alertaSistema(
+                'Documento incompleto',
+                String(supplierForm.doc_type) === '6' ? 'Ingresa los 11 dígitos del RUC.' : 'Ingresa los 8 dígitos del DNI.',
+                'warning'
+            );
+            return;
+        }
+
+        supplierConsulting.value = true;
+
+        window.axios.post(route('treasury_suppliers_consult_document'), {
+            doc_type: supplierForm.doc_type,
+            doc_number: supplierForm.doc_number,
+        }).then((res) => {
+            if (!res.data.success) {
+                window.alertaSistema('Sin resultados', res.data.error || 'No se encontraron datos para el documento.', 'error');
+                return;
+            }
+
+            const data = res.data.supplier || {};
+
+            if (data.name) supplierForm.name = data.name;
+            if (data.trade_name && !supplierForm.trade_name) supplierForm.trade_name = data.trade_name;
+            if (data.address) supplierForm.address = data.address;
+            if (data.document_number) supplierForm.doc_number = data.document_number;
+
+            window.alertaSistema(
+                'Datos del proveedor cargados',
+                String(supplierForm.doc_type) === '6' ? 'Se consultó SUNAT correctamente.' : 'Se consultó RENIEC correctamente.',
+                'success'
+            );
+        }).catch((error) => {
+            const data = error.response?.data;
+            const message = data?.errors?.doc_number?.[0]
+                || data?.error
+                || 'No se pudo consultar el documento. Revisa el token de la API en Parámetros.';
+
+            window.alertaSistema('No se pudo consultar', message, 'error');
+        }).finally(() => {
+            supplierConsulting.value = false;
+        });
+    };
 
     const openSupplier = (supplier = null) => {
         supplierEditing.value = supplier?.id || null;
         supplierForm.clearErrors();
 
         if (supplier) {
-            supplierForm.doc_type = supplier.doc_type || '6';
+            supplierForm.doc_type = String(supplier.doc_type || '6');
             supplierForm.doc_number = supplier.doc_number || '';
-            supplierForm.name = supplier.name;
+            supplierForm.name = supplier.name || '';
             supplierForm.trade_name = supplier.trade_name || '';
             supplierForm.email = supplier.email || '';
             supplierForm.phone = supplier.phone || '';
+            supplierForm.address = supplier.address || '';
             supplierForm.payment_terms_days = supplier.payment_terms_days || 0;
-            supplierForm.bank_account_id = supplier.bank_account_id || null;
+            supplierForm.bank_id = supplier.bank_id || null;
+            supplierForm.bank_account_number = supplier.bank_account_number || '';
+            supplierForm.bank_cci = supplier.bank_cci || '';
+            supplierForm.notes = supplier.notes || '';
             supplierForm.status = !!supplier.status;
         } else {
             supplierForm.reset();
             supplierForm.doc_type = '6';
+            supplierForm.doc_number = '';
+            supplierForm.name = '';
+            supplierForm.trade_name = '';
+            supplierForm.email = '';
+            supplierForm.phone = '';
+            supplierForm.address = '';
+            supplierForm.payment_terms_days = 0;
+            supplierForm.bank_id = null;
+            supplierForm.bank_account_number = '';
+            supplierForm.bank_cci = '';
+            supplierForm.notes = '';
             supplierForm.status = true;
         }
 
@@ -329,6 +517,26 @@
         auto_pay: false,
         status: true,
         notes: '',
+    });
+
+    // Solo se ofrecen las cuentas de tesorería de la misma moneda del gasto recurrente.
+    const recurringAccounts = computed(() => props.accounts.filter(
+        (account) => isOriginAccount(account, recurringForm.currency)
+    ));
+
+    watch(() => recurringForm.currency, () => {
+        const ids = new Set(recurringAccounts.value.map((account) => Number(account.id)));
+        if (recurringForm.treasury_account_id && !ids.has(Number(recurringForm.treasury_account_id))) {
+            recurringForm.treasury_account_id = null;
+        }
+    });
+
+    // Si se deshabilita el uso de dolares en el sistema, los formularios vuelven a soles.
+    watch(() => props.multiCurrencyEnabled, (enabled) => {
+        if (!enabled) {
+            orderForm.currency = 'PEN';
+            recurringForm.currency = 'PEN';
+        }
     });
 
     const openRecurring = (expense = null) => {
@@ -484,6 +692,9 @@
                                             {{ order.supplier || 'Sin proveedor' }}
                                             <template v-if="order.cost_center"> · {{ order.cost_center }}</template>
                                         </p>
+                                        <p v-if="order.supplier_account" class="text-xs text-gray-500">
+                                            Cuenta destino: {{ order.supplier_account }}
+                                        </p>
                                     </td>
                                     <td class="text-sm">{{ order.due_date || order.scheduled_date || order.issue_date }}</td>
                                     <td class="text-right font-semibold">{{ money(order.amount, order.currency) }}</td>
@@ -508,7 +719,7 @@
                                                 type="button"
                                                 class="btn btn-sm btn-outline-success"
                                                 title="Pagar"
-                                                @click="pay(order)"
+                                                @click="openPay(order)"
                                             >
                                                 <font-awesome-icon :icon="faMoneyBillTransfer" />
                                             </button>
@@ -623,7 +834,14 @@
                                         <p class="text-sm">{{ order.supplier }}</p>
                                         <p class="text-xs text-gray-500">{{ order.document || 'Sin documento' }}</p>
                                     </td>
-                                    <td class="font-mono text-xs">{{ order.bank_account || 'Sin cuenta' }}</td>
+                                    <td class="text-xs">
+                                        <template v-if="order.bank_account || order.bank">
+                                            <p class="font-medium text-gray-700 dark:text-gray-200">{{ order.bank || 'Banco no indicado' }}</p>
+                                            <p class="font-mono">{{ order.bank_account || '—' }}</p>
+                                            <p v-if="order.cci" class="font-mono text-gray-500">CCI {{ order.cci }}</p>
+                                        </template>
+                                        <span v-else class="text-gray-400">Sin cuenta</span>
+                                    </td>
                                     <td class="text-sm">{{ order.due_date || order.scheduled_date || '—' }}</td>
                                     <td class="text-right font-semibold">{{ money(order.amount, order.currency) }}</td>
                                 </tr>
@@ -652,6 +870,7 @@
                                     <th>Documento</th>
                                     <th>Proveedor</th>
                                     <th>Contacto</th>
+                                    <th>Cuenta bancaria</th>
                                     <th class="text-center">Días de crédito</th>
                                     <th class="text-center">Órdenes</th>
                                     <th class="text-right">Acciones</th>
@@ -659,7 +878,7 @@
                             </thead>
                             <tbody>
                                 <tr v-if="suppliers.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-sm text-gray-500">Sin proveedores registrados.</td>
+                                    <td colspan="7" class="py-8 text-center text-sm text-gray-500">Sin proveedores registrados.</td>
                                 </tr>
                                 <tr v-for="supplier in suppliers" :key="supplier.id">
                                     <td class="font-mono text-xs">{{ supplier.doc_type }}-{{ supplier.doc_number || '—' }}</td>
@@ -670,6 +889,14 @@
                                     <td class="text-sm text-gray-600 dark:text-gray-400">
                                         {{ supplier.email || '—' }}<br />
                                         <span class="text-xs">{{ supplier.phone || '' }}</span>
+                                    </td>
+                                    <td class="text-xs text-gray-600 dark:text-gray-400">
+                                        <template v-if="supplier.bank_account_label">
+                                            <p class="font-medium text-gray-700 dark:text-gray-200">{{ supplier.bank_name || '—' }}</p>
+                                            <p class="font-mono">{{ supplier.bank_account_number || '—' }}</p>
+                                            <p v-if="supplier.bank_cci" class="font-mono">CCI {{ supplier.bank_cci }}</p>
+                                        </template>
+                                        <span v-else class="text-gray-400">Sin cuenta</span>
                                     </td>
                                     <td class="text-center text-sm">{{ supplier.payment_terms_days }}</td>
                                     <td class="text-center text-sm">{{ supplier.orders_count }}</td>
@@ -762,6 +989,45 @@
             </div>
         </div>
 
+        <!-- Modal pagar orden -->
+        <ModalMedium :show="payModal" :on-close="closePay" :icon="'/img/cuenta-bancaria.png'">
+            <template #title>Pagar orden {{ payForm.code }}</template>
+            <template #message>
+                <span>Se registrará el egreso de {{ money(payForm.amount, payForm.currency) }} en el libro de tesorería.</span>
+            </template>
+            <template #content>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div class="md:col-span-2">
+                        <InputLabel value="Cuenta de pago (origen) *" class="mb-1.5" />
+                        <select v-model="payForm.treasury_account_id" class="form-select w-full">
+                            <option :value="null" disabled>Selecciona la cuenta</option>
+                            <option v-for="account in payAccounts" :key="account.id" :value="account.id">{{ account.label }} ({{ account.currency }})</option>
+                        </select>
+                        <p v-if="payAccounts.length" class="mt-1 text-xs text-gray-500">Es la cuenta de tesorería de donde saldrá el dinero.</p>
+                        <div v-if="!payAccounts.length" class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                            <p class="font-semibold">No hay cuentas de banco ni caja en {{ currencyName(payForm.currency) }}.</p>
+                            <p class="mt-1">Para corregirlo:</p>
+                            <ol class="mt-1 list-decimal space-y-0.5 pl-4">
+                                <li>Crea la cuenta bancaria en <strong>Configuraciones &gt; Empresa &gt; Bancos y Cuentas Bancarias</strong> con moneda {{ currencyName(payForm.currency) }}.</li>
+                                <li>Luego crea o activa su cuenta en <strong>Tesorería &gt; Cuentas</strong> (tipo Banco, moneda {{ currencyName(payForm.currency) }}).</li>
+                            </ol>
+                        </div>
+                        <InputError :message="payForm.errors.treasury_account_id" />
+                    </div>
+                    <div>
+                        <InputLabel value="Fecha de pago" class="mb-1.5" />
+                        <input v-model="payForm.date" type="date" class="form-input w-full" :max="today()" />
+                        <InputError :message="payForm.errors.date" />
+                    </div>
+                </div>
+            </template>
+            <template #buttons>
+                <PrimaryButton :disabled="payForm.processing || !payAccounts.length" @click="submitPay">
+                    Confirmar pago
+                </PrimaryButton>
+            </template>
+        </ModalMedium>
+
         <!-- Modal orden -->
         <ModalLarge :show="orderModal" :on-close="() => (orderModal = false)" :icon="'/img/cuenta-bancaria.png'">
             <template #title>Nueva orden de pago</template>
@@ -797,18 +1063,56 @@
                         </select>
                     </div>
                     <div>
-                        <InputLabel value="Centro de costo" class="mb-1.5" />
+                        <div class="mb-1.5 flex items-center justify-between gap-2">
+                            <InputLabel value="Centro de costo" />
+                            <button
+                                v-can="'treasury_reportes'"
+                                type="button"
+                                class="text-xs font-medium text-primary hover:underline"
+                                @click="showCostCenterForm ? closeCostCenterForm() : (showCostCenterForm = true)"
+                            >
+                                <font-awesome-icon :icon="faPlus" class="mr-1" />Agregar centro de costo
+                            </button>
+                        </div>
                         <select v-model="orderForm.cost_center_id" class="form-select w-full">
                             <option :value="null">Sin centro de costo</option>
                             <option v-for="center in costCenters" :key="center.id" :value="center.id">{{ center.code }} · {{ center.name }}</option>
                         </select>
+                        <p class="mt-1 text-xs text-gray-500">
+                            Sirve para saber a qué área o proyecto corresponde el gasto (ej.: Académico, Marketing, Administración). Se usa en los reportes y presupuestos de Tesorería.
+                        </p>
+                        <div
+                            v-if="showCostCenterForm"
+                            class="mt-2 space-y-2 rounded-md border border-gray-200 p-3 dark:border-gray-700"
+                        >
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div>
+                                    <InputLabel value="Código *" class="mb-1" />
+                                    <input v-model="costCenterForm.code" type="text" maxlength="20" class="form-input w-full" placeholder="Ej: ADMIN" />
+                                    <InputError :message="costCenterForm.errors.code" />
+                                </div>
+                                <div>
+                                    <InputLabel value="Nombre *" class="mb-1" />
+                                    <input v-model="costCenterForm.name" type="text" maxlength="120" class="form-input w-full" placeholder="Ej: Administración" />
+                                    <InputError :message="costCenterForm.errors.name" />
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-primary btn-sm" :disabled="costCenterForm.processing" @click="saveCostCenter">
+                                    Guardar centro de costo
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @click="closeCostCenterForm">Cancelar</button>
+                            </div>
+                        </div>
                     </div>
                     <div>
                         <InputLabel value="Moneda" class="mb-1.5" />
-                        <select v-model="orderForm.currency" class="form-select w-full">
+                        <select v-if="multiCurrencyEnabled" v-model="orderForm.currency" class="form-select w-full">
                             <option value="PEN">Soles (PEN)</option>
                             <option value="USD">Dólares (USD)</option>
                         </select>
+                        <input v-else type="text" class="form-input w-full" value="Soles (PEN)" disabled />
+                        <p v-if="!multiCurrencyEnabled" class="mt-1 text-xs text-gray-500">El uso de dólares no está habilitado en el sistema.</p>
                     </div>
                     <div>
                         <InputLabel value="Monto *" class="mb-1.5" />
@@ -829,11 +1133,20 @@
                         <input v-model="orderForm.scheduled_date" type="date" class="form-input w-full" />
                     </div>
                     <div>
-                        <InputLabel value="Cuenta de pago" class="mb-1.5" />
+                        <InputLabel value="Cuenta de pago (origen)" class="mb-1.5" />
                         <select v-model="orderForm.treasury_account_id" class="form-select w-full">
                             <option :value="null">Elegir al pagar</option>
-                            <option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.label }} ({{ account.currency }})</option>
+                            <option v-for="account in orderAccounts" :key="account.id" :value="account.id">{{ account.label }} ({{ account.currency }})</option>
                         </select>
+                        <p v-if="orderAccounts.length" class="mt-1 text-xs text-gray-500">Es la cuenta de tesorería de donde saldrá el dinero.</p>
+                        <div v-if="!orderAccounts.length" class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                            <p class="font-semibold">No hay cuentas de banco ni caja en {{ currencyName(orderForm.currency) }}.</p>
+                            <p class="mt-1">Para corregirlo:</p>
+                            <ol class="mt-1 list-decimal space-y-0.5 pl-4">
+                                <li>Crea la cuenta bancaria en <strong>Configuraciones &gt; Empresa &gt; Bancos y Cuentas Bancarias</strong> con moneda {{ currencyName(orderForm.currency) }}.</li>
+                                <li>Luego crea o activa su cuenta en <strong>Tesorería &gt; Cuentas</strong> (tipo Banco, moneda {{ currencyName(orderForm.currency) }}).</li>
+                            </ol>
+                        </div>
                     </div>
                     <div>
                         <InputLabel value="Medio de pago" class="mb-1.5" />
@@ -865,7 +1178,7 @@
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                         <InputLabel value="Tipo de documento" class="mb-1.5" />
-                        <select v-model="supplierForm.doc_type" class="form-select w-full">
+                        <select v-model="supplierForm.doc_type" class="form-select w-full" @change="onSupplierDocTypeChange">
                             <option value="6">RUC</option>
                             <option value="1">DNI</option>
                             <option value="0">Sin documento</option>
@@ -873,8 +1186,30 @@
                     </div>
                     <div>
                         <InputLabel value="Número" class="mb-1.5" />
-                        <input v-model="supplierForm.doc_number" type="text" class="form-input w-full" />
+                        <div class="flex gap-2">
+                            <input
+                                v-model="supplierForm.doc_number"
+                                type="text"
+                                class="form-input w-full"
+                                inputmode="numeric"
+                                :disabled="String(supplierForm.doc_type) === '0'"
+                                @input="onSupplierDocInput"
+                                @keyup.enter.prevent="consultSupplierDocument"
+                            />
+                            <button
+                                v-if="String(supplierForm.doc_type) !== '0'"
+                                type="button"
+                                class="btn btn-outline-primary shrink-0"
+                                :disabled="supplierConsulting"
+                                @click="consultSupplierDocument"
+                            >
+                                {{ supplierConsulting ? 'Consultando…' : 'Consultar' }}
+                            </button>
+                        </div>
                         <InputError :message="supplierForm.errors.doc_number" />
+                        <p class="mt-1 text-xs text-gray-500">
+                            Consulta SUNAT (RUC) o RENIEC (DNI) para llenar los datos.
+                        </p>
                     </div>
                     <div class="md:col-span-2">
                         <InputLabel value="Razón social *" class="mb-1.5" />
@@ -898,11 +1233,34 @@
                         <input v-model="supplierForm.payment_terms_days" type="number" min="0" max="365" class="form-input w-full" />
                     </div>
                     <div class="md:col-span-2">
-                        <InputLabel value="Cuenta bancaria" class="mb-1.5" />
-                        <select v-model="supplierForm.bank_account_id" class="form-select w-full">
-                            <option :value="null">Sin cuenta</option>
-                            <option v-for="account in bankAccounts" :key="account.id" :value="account.id">{{ account.label }}</option>
-                        </select>
+                        <InputLabel value="Dirección" class="mb-1.5" />
+                        <input v-model="supplierForm.address" type="text" class="form-input w-full" />
+                        <InputError :message="supplierForm.errors.address" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                            <p class="mb-3 text-sm font-medium text-gray-800 dark:text-gray-100">Cuenta bancaria del proveedor</p>
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                <div>
+                                    <InputLabel value="Banco" class="mb-1.5" />
+                                    <select v-model="supplierForm.bank_id" class="form-select w-full">
+                                        <option :value="null">Sin banco</option>
+                                        <option v-for="bank in banks" :key="bank.id" :value="bank.id">{{ bank.short_name }} · {{ bank.full_name }}</option>
+                                    </select>
+                                    <InputError :message="supplierForm.errors.bank_id" />
+                                </div>
+                                <div>
+                                    <InputLabel value="Número de cuenta" class="mb-1.5" />
+                                    <input v-model="supplierForm.bank_account_number" type="text" class="form-input w-full" placeholder="Ej: 191-1234567-0-12" />
+                                    <InputError :message="supplierForm.errors.bank_account_number" />
+                                </div>
+                                <div>
+                                    <InputLabel value="CCI" class="mb-1.5" />
+                                    <input v-model="supplierForm.bank_cci" type="text" class="form-input w-full" maxlength="40" placeholder="20 dígitos" />
+                                    <InputError :message="supplierForm.errors.bank_cci" />
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </template>
@@ -941,10 +1299,12 @@
                     </div>
                     <div>
                         <InputLabel value="Moneda" class="mb-1.5" />
-                        <select v-model="recurringForm.currency" class="form-select w-full">
+                        <select v-if="multiCurrencyEnabled" v-model="recurringForm.currency" class="form-select w-full">
                             <option value="PEN">Soles (PEN)</option>
                             <option value="USD">Dólares (USD)</option>
                         </select>
+                        <input v-else type="text" class="form-input w-full" value="Soles (PEN)" disabled />
+                        <p v-if="!multiCurrencyEnabled" class="mt-1 text-xs text-gray-500">El uso de dólares no está habilitado en el sistema.</p>
                     </div>
                     <div>
                         <InputLabel value="Día del mes" class="mb-1.5" />
@@ -961,11 +1321,19 @@
                         <input v-model="recurringForm.end_date" type="date" class="form-input w-full" />
                     </div>
                     <div>
-                        <InputLabel value="Cuenta de pago" class="mb-1.5" />
+                        <InputLabel value="Cuenta de pago (origen)" class="mb-1.5" />
                         <select v-model="recurringForm.treasury_account_id" class="form-select w-full">
                             <option :value="null">Elegir al pagar</option>
-                            <option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.label }} ({{ account.currency }})</option>
+                            <option v-for="account in recurringAccounts" :key="account.id" :value="account.id">{{ account.label }} ({{ account.currency }})</option>
                         </select>
+                        <div v-if="!recurringAccounts.length" class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                            <p class="font-semibold">No hay cuentas de banco ni caja en {{ currencyName(recurringForm.currency) }}.</p>
+                            <p class="mt-1">Para corregirlo:</p>
+                            <ol class="mt-1 list-decimal space-y-0.5 pl-4">
+                                <li>Crea la cuenta bancaria en <strong>Configuraciones &gt; Empresa &gt; Bancos y Cuentas Bancarias</strong> con moneda {{ currencyName(recurringForm.currency) }}.</li>
+                                <li>Luego crea o activa su cuenta en <strong>Tesorería &gt; Cuentas</strong> (tipo Banco, moneda {{ currencyName(recurringForm.currency) }}).</li>
+                            </ol>
+                        </div>
                     </div>
                     <div>
                         <InputLabel value="Categoría" class="mb-1.5" />

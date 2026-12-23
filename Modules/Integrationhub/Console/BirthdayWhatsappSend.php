@@ -4,6 +4,7 @@ namespace Modules\Integrationhub\Console;
 
 use Illuminate\Console\Command;
 use App\Models\Person;
+use Modules\Integrationhub\Entities\IntegrationBirthdaySend;
 use Modules\Integrationhub\Jobs\ProcessBirthdayWhatsapp;
 
 class BirthdayWhatsappSend extends Command
@@ -67,6 +68,7 @@ class BirthdayWhatsappSend extends Command
         $this->info('Consultando personas que cumplen años hoy...');
 
         $today = now();
+        $sentOn = $today->toDateString();
 
         $people = Person::query()
             ->with(['country', 'user.roles'])
@@ -79,14 +81,34 @@ class BirthdayWhatsappSend extends Command
         $count = $people->count();
         $this->info("Se encontraron {$count} persona(s) que cumplen años hoy.");
 
+        $queued = 0;
+
         foreach ($people as $person) {
+            // Reservar el saludo del día. La clave única (person_id, sent_on)
+            // impide encolar dos veces al mismo cumpleañero si el comando se
+            // ejecuta más de una vez en el día.
+            $reserved = IntegrationBirthdaySend::insertOrIgnore([
+                'person_id' => $person->id,
+                'sent_on' => $sentOn,
+                'status' => 'queued',
+                'created_at' => $today,
+                'updated_at' => $today,
+            ]);
+
+            if ($reserved === 0) {
+                $this->line("  → {$person->short_name} ya tiene un saludo encolado hoy; se omite.");
+                continue;
+            }
+
             $role = $person->user?->roles->pluck('name')->first();
             $formattedPhone = $this->formatPhoneWithCountryCode($person->telephone, $person->country);
-            ProcessBirthdayWhatsapp::dispatch($formattedPhone, $person->email, $person->short_name, $role);
+            ProcessBirthdayWhatsapp::dispatch($formattedPhone, $person->email, $person->short_name, $role, $person->id)
+                ->onQueue('birthdays');
+            $queued++;
             $this->line("  → Job encolado para teléfono: {$person->telephone} → {$formattedPhone} (rol: {$role})");
         }
 
-        $this->info("{$count} job(s) enviados al queue:work correctamente.");
+        $this->info("{$queued} job(s) enviados al queue:work correctamente.");
 
         return 0;
     }

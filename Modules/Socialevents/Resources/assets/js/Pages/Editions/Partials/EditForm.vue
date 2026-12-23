@@ -120,15 +120,15 @@
     const copyLandingUrl = async () => {
         try {
             await navigator.clipboard.writeText(landingUrl.value);
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Copiado',
                 text: 'Enlace de la landing copiado al portapapeles',
                 icon: 'success',
                 timer: 1800,
                 showConfirmButton: false,
-            }));
+            });
         } catch {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts',  title: 'Error', text: 'No se pudo copiar el enlace', icon: 'error' }));
+            Swal2.fire({ title: 'Error', text: 'No se pudo copiar el enlace', icon: 'error' });
         }
     };
 

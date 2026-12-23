@@ -439,11 +439,11 @@
                     cadena += array[i] + "<br>";
                 }
 
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     title: `${result.value.data.message}`,
                     html: `${cadena}`,
                     icon: 'success',
-                })).then(() => {
+                }).then(() => {
                     router.visit(route('saledocuments_list'),{
                         method: 'get'
                     });

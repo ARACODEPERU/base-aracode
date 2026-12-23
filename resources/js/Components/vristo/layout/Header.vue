@@ -2,6 +2,7 @@
 <script setup>
     import { ref, onMounted, computed, reactive, watch, toRefs } from 'vue';
     import { Link, router, usePage } from '@inertiajs/vue3';
+    import axios from 'axios';
     import { useI18n } from 'vue-i18n';
     import { useAppStore } from '@/stores/index';
 
@@ -81,6 +82,38 @@
         showExchangeRateModal.value = false;
     };
 
+    // Resumen del TC vigente que se muestra en el botón del header:
+    // compra, venta y fecha de la consulta (fecha SUNAT del tipo de cambio).
+    const exchangeRateInfo = ref(null);
+    const canViewExchangeRate = computed(() =>
+        (pageProps.auth?.permissions ?? []).includes('invo_tipo_cambio')
+    );
+    const loadExchangeRateInfo = async () => {
+        if (!multiCurrencyEnabled.value || !canViewExchangeRate.value) {
+            exchangeRateInfo.value = null;
+            return;
+        }
+        try {
+            const response = await axios.get(route('sale_exchange_rates_current'), {
+                params: { currency: 'USD' },
+            });
+            exchangeRateInfo.value = response.data?.rates?.USD || null;
+        } catch (error) {
+            exchangeRateInfo.value = null;
+        }
+    };
+    const onRatesUpdated = (rate) => {
+        exchangeRateInfo.value = rate || null;
+    };
+    // 3.4730 y 19/12/2026
+    const formatRateValue = (value) =>
+        (value === null || value === undefined) ? '-' : Number(value).toFixed(4);
+    const formatRateDate = (value) => {
+        if (!value) return '';
+        const parts = String(value).split('-');
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
+    };
+
     // multi language
     const i18n = reactive(useI18n());
 
@@ -92,6 +125,7 @@
         if(modoAlumno.value){
             loadTeachers();
         }
+        loadExchangeRateInfo();
     });
 
     watch(route, (to, from) => {
@@ -210,9 +244,17 @@
                         <li v-can="'invo_tipo_cambio'" v-show="multiCurrencyEnabled">
                             <button type="button"
                                 class="flex items-center px-4 py-1.5 text-sm font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-full hover:bg-white hover:text-blue-600 hover:shadow-sm dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 transition-all"
+                                :title="exchangeRateInfo
+                                    ? 'Compra S/ ' + formatRateValue(exchangeRateInfo.purchase) + ' · Venta S/ ' + formatRateValue(exchangeRateInfo.sale) + ' · Fecha de la consulta: ' + formatRateDate(exchangeRateInfo.date)
+                                    : 'Cambio de moneda'"
                                 @click="showExchangeRateModal = true">
                                 <icon-dollar-sign-circle class="w-4 h-4 mr-2" />
-                                <span>Cambio de moneda</span>
+                                <span class="whitespace-nowrap">Cambio de moneda</span>
+                                <!-- TC compra, venta y fecha de la consulta (desde xl para no apretar el header) -->
+                                <span v-if="exchangeRateInfo"
+                                    class="hidden xl:inline-flex items-center ml-2 pl-2 border-l border-slate-300 dark:border-slate-600 font-normal whitespace-nowrap">
+                                    Compra S/ {{ formatRateValue(exchangeRateInfo.purchase) }} · Venta S/ {{ formatRateValue(exchangeRateInfo.sale) }} · {{ formatRateDate(exchangeRateInfo.date) }}
+                                </span>
                             </button>
 
                         </li>
@@ -232,27 +274,31 @@
                         </li> -->
                     </ul>
                 </div>
-                <div class="sm:flex-1 ltr:sm:ml-0 ltr:ml-auto sm:rtl:mr-0 rtl:mr-auto flex items-center space-x-1.5 lg:space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
+                <div class="sm:flex-1 min-w-0 ltr:sm:ml-0 ltr:ml-auto sm:rtl:mr-0 rtl:mr-auto flex items-center justify-end space-x-1 lg:space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
                     <div class="sm:ltr:mr-auto sm:rtl:ml-auto">
                     </div>
-                    <div>
+                    <div class="shrink-0">
                         <a
                             href="javascript:;"
                             v-show="store.theme === 'light'"
-                            class="flex items-center px-4 py-1.5 text-sm font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-full hover:bg-white hover:text-blue-600 hover:shadow-sm dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 transition-all"
+                            class="flex items-center justify-center p-2 lg:px-4 lg:py-1.5 text-sm font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-full hover:bg-white hover:text-blue-600 hover:shadow-sm dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 transition-all"
+                            aria-label="Cambiar a tema oscuro"
+                            title="Cambiar a tema oscuro"
                             @click="store.toggleTheme('dark')"
                         >
-                            <icon-sun class="w-4 h-4 mr-2" />
-                            <span>Claro</span>
+                            <icon-sun class="w-4 h-4 lg:mr-2" />
+                            <span class="hidden lg:inline">Claro</span>
                         </a>
                         <a
                             href="javascript:;"
                             v-show="store.theme === 'dark'"
-                            class="flex items-center px-4 py-1.5 text-sm font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-full hover:bg-white hover:text-blue-600 hover:shadow-sm dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 transition-all"
+                            class="flex items-center justify-center p-2 lg:px-4 lg:py-1.5 text-sm font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-full hover:bg-white hover:text-blue-600 hover:shadow-sm dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700 transition-all"
+                            aria-label="Cambiar a tema claro"
+                            title="Cambiar a tema claro"
                             @click="store.toggleTheme('light')"
                         >
-                            <icon-moon class="w-4 h-4 mr-2" />
-                            <span>Oscuro</span>
+                            <icon-moon class="w-4 h-4 lg:mr-2" />
+                            <span class="hidden lg:inline">Oscuro</span>
                         </a>
                         <!-- <a
                             href="javascript:;"
@@ -439,6 +485,6 @@
                 </template>
             </ul>
         </div>
-        <ExchangeRateButton :show="showExchangeRateModal" :on-close="closeExchangeRateModal" />
+        <ExchangeRateButton :show="showExchangeRateModal" :on-close="closeExchangeRateModal" @rates-updated="onRatesUpdated" />
     </header>
 </template>

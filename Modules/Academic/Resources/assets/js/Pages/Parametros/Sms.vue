@@ -93,24 +93,24 @@ const save = async () => {
         preserveScroll: true,
         onSuccess: () => {
             form.password = '';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Parámetros guardados',
                 text: 'Se aplican a los próximos avisos de asistencia.',
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
                 buttonsStyling: false,
-            }));
+            });
         },
         onError: (errors) => {
             const message = Object.values(errors).flat().join(' ');
 
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'No se pudo guardar',
                 text: message || 'Revisa los datos e inténtalo de nuevo.',
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         },
     });
 };
@@ -124,21 +124,21 @@ const sendTest = async () => {
             event: testForm.event,
         });
 
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'success',
             title: 'SMS de prueba enviado',
             text: data.message,
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
             buttonsStyling: false,
-        }));
+        });
     } catch (error) {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'error',
             title: 'No se pudo enviar',
             text: firstError(error) || 'Revisa el número y la configuración del canal.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
-        }));
+        });
     } finally {
         testing.value = false;
     }

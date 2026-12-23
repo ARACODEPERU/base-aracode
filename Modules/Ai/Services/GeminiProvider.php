@@ -37,13 +37,36 @@ class GeminiProvider implements AiProvider
         $model = trim((string) ($options['model'] ?? $this->model()));
         $model = $model !== '' ? $model : $this->model();
 
+        // Archivos adjuntos (por ejemplo un PDF descifrado) como parte de la
+        // consulta, junto con el texto.
+        $parts = [];
+
+        foreach ($options['attachments'] ?? [] as $attachment) {
+            if (! is_array($attachment)) {
+                continue;
+            }
+
+            $data = (string) ($attachment['data'] ?? '');
+
+            if ($data === '') {
+                continue;
+            }
+
+            $parts[] = [
+                'inline_data' => [
+                    'mime_type' => (string) ($attachment['mime_type'] ?? 'application/pdf'),
+                    'data' => $data,
+                ],
+            ];
+        }
+
+        $parts[] = ['text' => $message];
+
         $payload = [
             'contents' => [
                 [
                     'role' => 'user',
-                    'parts' => [
-                        ['text' => $message],
-                    ],
+                    'parts' => $parts,
                 ],
             ],
             'generationConfig' => [

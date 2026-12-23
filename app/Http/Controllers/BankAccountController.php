@@ -19,7 +19,9 @@ class BankAccountController extends Controller
         ]);
 
         if ($request->get('id')) {
-            BankAccount::find($request->get('id'))->update([
+            $account = BankAccount::find($request->get('id'));
+
+            $account->update([
                 'bank_id'               => $request->get('bank_id'),
                 'description'           => $request->get('description'),
                 'number'                => $request->get('number'),
@@ -29,7 +31,7 @@ class BankAccountController extends Controller
                 'invoice_show'          => $request->get('invoice_show') ? true : false,
             ]);
         } else {
-            $bankAccount = BankAccount::create([
+            $account = BankAccount::create([
                 'bank_id'               => $request->get('bank_id'),
                 'description'           => $request->get('description'),
                 'number'                => $request->get('number'),
@@ -38,13 +40,20 @@ class BankAccountController extends Controller
                 'status'                => true,
                 'invoice_show'          => $request->get('invoice_show') ? true : false,
             ]);
+        }
 
-            // Crea su cuenta de Tesorería; si falla, la cuenta bancaria igual queda creada
-            try {
-                app(\Modules\Treasury\Services\TreasuryAccountSyncService::class)->ensureForBankAccount($bankAccount);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('[Treasury] No se pudo crear la cuenta de tesorería del banco', ['error' => $e->getMessage()]);
-            }
+        // La cuenta bancaria necesita su cuenta de tesorería para poder usarse como
+        // origen de pagos. Se crea si falta y se alinea moneda y estado con la bancaria.
+        try {
+            $treasuryAccount = app(\Modules\Treasury\Services\TreasuryAccountSyncService::class)
+                ->ensureForBankAccount($account);
+
+            $treasuryAccount->update([
+                'currency_type_id' => $account->currency_type_id ?: 'PEN',
+                'status' => (bool) $account->status,
+            ]);
+        } catch (\Throwable $e) {
+            // Sin el módulo de Tesorería la cuenta bancaria igual queda guardada.
         }
     }
 

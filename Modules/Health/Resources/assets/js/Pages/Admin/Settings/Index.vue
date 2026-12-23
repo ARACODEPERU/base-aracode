@@ -79,13 +79,13 @@ const addTimeRange = () => {
 
 const removeTimeRange = (index) => {
     if (workingHours.value.length <= 1) {
-        Swal.fire(Swal.fire({ padding: '2em', 
+        Swal.fire({
             icon: 'warning',
             title: 'Debe haber al menos un rango',
             text: 'Se requiere al menos un rango de horario de atención.',
             customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-warning' },
             buttonsStyling: false,
-        }));
+        });
         return;
     }
     workingHours.value.splice(index, 1);
@@ -100,23 +100,23 @@ const submit = () => {
         .post(route('heal_settings_update'), {
             preserveScroll: true,
             onSuccess: () => {
-                Swal.fire(Swal.fire({ padding: '2em', 
+                Swal.fire({
                     icon: 'success',
                     title: 'Configuración guardada',
                     text: 'Los cambios se aplicarán en toda la aplicación.',
                     customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
                     buttonsStyling: false,
-                }));
+                });
             },
             onError: (errors) => {
                 const message = Object.values(errors).flat().join(' ');
-                Swal.fire(Swal.fire({ padding: '2em', 
+                Swal.fire({
                     icon: 'error',
                     title: 'Error',
                     text: message || 'No se pudo guardar la configuración.',
                     customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                     buttonsStyling: false,
-                }));
+                });
             },
         });
 };
@@ -132,24 +132,24 @@ const handleLogoUpload = (event) => {
     axios.post(route('heal_settings_upload_logo'), formData)
         .then((response) => {
             establishmentLogo.value = response.data.logo_url;
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Logo actualizado',
                 timer: 2000,
                 showConfirmButton: false,
                 customClass: { popup: 'sweet-alerts' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .catch((error) => {
             const message = error.response?.data?.message || 'No se pudo subir el logo.';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'Error',
                 text: message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .finally(() => {
             uploadingLogo.value = false;
@@ -163,13 +163,13 @@ const removeLogo = () => {
         })
         .catch((error) => {
             const message = error.response?.data?.message || 'No se pudo eliminar el logo.';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'Error',
                 text: message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         });
 };
 
@@ -192,7 +192,7 @@ const refreshTestDataSummary = () => {
 };
 
 const confirmPassword = async (title, text, confirmButtonText, confirmButtonClass) => {
-    const result = await Swal.fire(Swal.fire({ padding: '2em', 
+    const result = await Swal.fire({
         icon: 'warning',
         title,
         text,
@@ -220,7 +220,7 @@ const confirmPassword = async (title, text, confirmButtonText, confirmButtonClas
 
             return password;
         },
-    }));
+    });
 
     return result.isConfirmed ? result.value : null;
 };
@@ -239,25 +239,25 @@ const generateTestData = async () => {
     axios.post(route('heal_test_data_generate'), { password })
         .then((response) => {
             testDataSummary.value = response.data.summary;
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Datos generados',
                 text: response.data.message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .catch((error) => {
             const message = error.response?.data?.message
                 || Object.values(error.response?.data?.errors || {}).flat().join(' ')
                 || 'No se pudieron generar los datos de prueba.';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'Error',
                 text: message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .finally(() => {
             testDataProcessing.value = false;
@@ -278,25 +278,25 @@ const destroyTestData = async () => {
     axios.delete(route('heal_test_data_destroy'), { data: { password } })
         .then((response) => {
             testDataSummary.value = response.data.summary;
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'success',
                 title: 'Datos eliminados',
                 text: response.data.message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-success' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .catch((error) => {
             const message = error.response?.data?.message
                 || Object.values(error.response?.data?.errors || {}).flat().join(' ')
                 || 'No se pudieron eliminar los datos de prueba.';
-            Swal.fire(Swal.fire({ padding: '2em', 
+            Swal.fire({
                 icon: 'error',
                 title: 'Error',
                 text: message,
                 customClass: { popup: 'sweet-alerts', confirmButton: 'btn btn-danger' },
                 buttonsStyling: false,
-            }));
+            });
         })
         .finally(() => {
             testDataProcessing.value = false;

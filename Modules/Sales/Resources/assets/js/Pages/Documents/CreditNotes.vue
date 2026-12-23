@@ -75,7 +75,7 @@ const closeModalDetails = async () => {
 };
 
 const sendSunatDocument = (document) => {
-    Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+    Swal.fire({
         title: document.serie + "-" + document.number,
         text: "Enviar documento",
         showCancelButton: true,
@@ -102,7 +102,7 @@ const sendSunatDocument = (document) => {
                 });
         },
         allowOutsideClick: () => !Swal.isLoading(),
-    })).then((result) => {
+    }).then((result) => {
         if (result.isConfirmed) {
             var cadena = "";
             let array = JSON.parse(result.value.data.notes);

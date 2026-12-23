@@ -3,6 +3,7 @@
     // y lo guarda en sales_exchange_rates. Requiere permiso invo_tipo_cambio.
     import { ref, watch } from 'vue';
     import axios from 'axios';
+    import { router } from '@inertiajs/vue3';
     import Swal from 'sweetalert2';
     import ModalSmall from '@/Components/ModalSmall.vue';
 
@@ -12,6 +13,8 @@
         show: { type: Boolean, default: false },
         onClose: { type: Function, default: () => {} },
     });
+    // Avisa al header para que el botón muestre el TC recién cargado o consultado.
+    const emit = defineEmits(['rates-updated']);
 
     const currencies = [
         { code: 'USD', label: 'Dólares Americanos' },
@@ -30,6 +33,7 @@
             });
             currentRate.value = response.data.rates[selectedCurrency.value] || null;
             multiCurrencyEnabled.value = response.data.multi_currency_enabled;
+            emit('rates-updated', currentRate.value);
         } catch (error) {
             currentRate.value = null;
         } finally {
@@ -50,6 +54,9 @@
                     customClass: 'sweet-alerts',
                 });
                 await loadCurrent();
+                // Refresca el TC que usan las pantallas abiertas (por ejemplo,
+                // el formulario de boleta o factura) sin perder lo escrito.
+                router.reload({ only: ['multiCurrency', 'multiCurrencyEnabled'] });
             } else {
                 Swal.fire({
                     icon: 'error',

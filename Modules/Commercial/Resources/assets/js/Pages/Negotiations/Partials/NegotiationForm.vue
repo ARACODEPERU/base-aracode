@@ -120,8 +120,11 @@ const currencyOptions = computed(() => {
 
 // El catalogo incluye 'gratis' para las etiquetas del listado y el detalle, pero no es una
 // opcion elegible: solo se ofrece mientras la negociacion no tiene cobro (y esta bloqueada).
+// 'mercadopago' tampoco se ofrece: el medio de pago es transferencia, billetera digital o
+// efectivo. Solo se conserva al editar una negociacion antigua que ya lo tenia guardado.
 const paymentMethodOptions = computed(() => props.paymentMethods
     .filter((item) => isFree.value || item.value !== FREE_PAYMENT_METHOD)
+    .filter((item) => item.value !== "mercadopago" || props.negotiation?.payment_method === "mercadopago")
     .map((item) => ({
         value: item.value,
         label: item.label,
@@ -140,21 +143,64 @@ const equivalentPenSchedule = computed(() => {
     return (Number(scheduleSum.value || 0) * Number(props.exchangeRate)).toFixed(2);
 });
 
-const billeteraOptions = computed(() => props.companyBilleteras.map((item) => ({
+// Moneda elegida en la negociacion (PEN o USD): filtra billeteras y cuentas bancarias.
+const currentCurrency = computed(() => String(form.currency || "PEN").toUpperCase());
+const itemCurrency = (item) => String(item?.currency || "PEN").toUpperCase();
+
+const filteredCompanyBilleteras = computed(() => props.companyBilleteras
+    .filter((item) => itemCurrency(item) === currentCurrency.value));
+
+const filteredBankAccounts = computed(() => props.bankAccounts
+    .filter((item) => itemCurrency(item) === currentCurrency.value));
+
+const billeteraOptions = computed(() => filteredCompanyBilleteras.value.map((item) => ({
     value: item.id,
     label: `${item.nombre || 'Billetera'} - ${item.titular || ''}`.trim(),
 })));
 
 // Hay al menos una billetera elegida que permite pago mediante enlace.
-const billeteraConEnlace = computed(() => props.companyBilleteras.some(
+const billeteraConEnlace = computed(() => filteredCompanyBilleteras.value.some(
     (item) => item.tiene_enlace_pago && (form.company_billetera_ids || []).includes(item.id)
 ));
 
-// Cuentas bancarias para elegir la recomendada: banco, descripcion, numero y CCI.
-const bankAccountOptions = computed(() => props.bankAccounts.map((item) => ({
+// Cuentas bancarias de la misma moneda, para elegir la recomendada: banco, descripcion, numero y CCI.
+const bankAccountOptions = computed(() => filteredBankAccounts.value.map((item) => ({
     value: item.id,
     label: `${item.banco || 'Banco'} - ${item.descripcion || ''} (${item.numero || ''})`.trim(),
 })));
+
+// Al cambiar la moneda se quitan las billeteras y la cuenta que ya no corresponden.
+watch(currentCurrency, () => {
+    const walletIds = new Set(filteredCompanyBilleteras.value.map((item) => Number(item.id)));
+    form.company_billetera_ids = (form.company_billetera_ids || [])
+        .filter((id) => walletIds.has(Number(id)));
+
+    const bankIds = new Set(filteredBankAccounts.value.map((item) => Number(item.id)));
+    if (form.recommended_bank_account_id !== null
+        && form.recommended_bank_account_id !== undefined
+        && !bankIds.has(Number(form.recommended_bank_account_id))) {
+        form.recommended_bank_account_id = null;
+    }
+});
+
+// Segun el medio de pago solo se conservan los datos que ese medio usa.
+watch(() => form.payment_method, (method) => {
+    if (method !== "billetera_digital") {
+        form.company_billetera_ids = [];
+        form.payment_link = null;
+    }
+
+    if (method !== "transferencia") {
+        form.recommended_bank_account_id = null;
+    }
+});
+
+// Si ninguna billetera elegida permite enlace, el enlace de pago ya no aplica.
+watch(billeteraConEnlace, (allowed) => {
+    if (!allowed && form.payment_method === "billetera_digital") {
+        form.payment_link = null;
+    }
+});
 
 const contactChannelOptions = computed(() => props.contactChannels.map((item) => ({
     value: item.value,
@@ -630,6 +676,9 @@ const submit = async () => {
                     style="width: 100%"
                 />
                 <InputError :message="form.errors.company_billetera_ids" class="mt-2" />
+                <p v-if="!filteredCompanyBilleteras.length" class="text-xs text-amber-600 mt-1">
+                    No hay billeteras digitales activas para la moneda seleccionada.
+                </p>
                 <p class="text-xs text-gray-500 mt-1">En la confirmacion del cliente se mostrara el titular de cada billetera seleccionada, y su codigo QR si la tiene.</p>
             </div>
 
@@ -651,15 +700,16 @@ const submit = async () => {
                     style="width: 100%"
                 />
                 <InputError :message="form.errors.recommended_bank_account_id" class="mt-2" />
-                <p class="text-xs text-gray-500 mt-1">Al cliente se le mostraran todas las cuentas de la empresa; esta aparecera destacada como Recomendada.</p>
+                <p v-if="!filteredBankAccounts.length" class="text-xs text-amber-600 mt-1">
+                    No hay cuentas bancarias activas para la moneda seleccionada.
+                </p>
+                <p class="text-xs text-gray-500 mt-1">Al cliente se le mostraran las cuentas de la empresa de esta moneda; esta aparecera destacada como Recomendada.</p>
             </div>
 
-            <div v-if="!isFree && form.payment_method !== 'billetera_digital' && form.payment_method !== 'transferencia'" class="col-span-6 sm:col-span-3">
+            <!-- Medios legados: solo aparecen al editar negociaciones antiguas con esos datos. -->
+            <div v-if="!isFree && (form.payment_method === 'mercadopago' || form.payment_method === 'enlace')" class="col-span-6 sm:col-span-3">
                 <div class="pt-5 text-xs text-gray-500">
-                    <template v-if="form.payment_method === 'efectivo'">
-                        El cliente pagara en efectivo; el asesor registrara el cobro.
-                    </template>
-                    <template v-else-if="form.payment_method === 'mercadopago'">
+                    <template v-if="form.payment_method === 'mercadopago'">
                         El cliente pagara con su tarjeta (Mercado Pago) directamente en la confirmacion.
                     </template>
                     <template v-else>

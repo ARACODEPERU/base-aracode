@@ -120,23 +120,23 @@
     const copyUrl = async (channel) => {
         const url = buildUrl(channel);
         if (!url) {
-            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'warning', title: 'Canal inactivo', text: 'Activa el canal para generar el enlace.' }));
+            Swal.fire({ icon: 'warning', title: 'Canal inactivo', text: 'Activa el canal para generar el enlace.' });
             return;
         }
         const ok = await copyText(url);
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             icon: ok ? 'success' : 'error',
             title: ok ? 'Copiado' : 'Error',
             text: ok ? '' : 'No se pudo copiar el enlace.',
             timer: ok ? 1200 : 2000,
             showConfirmButton: !ok,
-        }));
+        });
     };
 
     const copyAllUrls = async () => {
         const active = channels.filter((ch) => config.channels[ch.id]?.active !== false);
         if (!active.length) {
-            Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'warning', title: 'Sin canales activos', text: 'Activa al menos un canal.' }));
+            Swal.fire({ icon: 'warning', title: 'Sin canales activos', text: 'Activa al menos un canal.' });
             return;
         }
 
@@ -144,13 +144,13 @@
         active.forEach((ch) => lines.push(`${ch.label}\t${ch.origen}\t${buildUrl(ch)}`));
 
         const ok = await copyText(lines.join('\n'));
-        Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal.fire({
             icon: ok ? 'success' : 'error',
             title: ok ? 'Todas las URLs copiadas' : 'Error',
             text: ok ? 'Formato de tabla (canal / origen / url), pega directo en Excel.' : 'No se pudieron copiar',
             timer: ok ? 2500 : 2000,
             showConfirmButton: !ok,
-        }));
+        });
     };
 
     const saveConfig = () => {
@@ -166,10 +166,10 @@
         })
             .then(() => {
                 config.campaign = campaignName();
-                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'success', title: 'Guardado', text: 'Configuración UTM guardada.', timer: 1500, showConfirmButton: false }));
+                Swal.fire({ icon: 'success', title: 'Guardado', text: 'Configuración UTM guardada.', timer: 1500, showConfirmButton: false });
             })
             .catch(() => {
-                Swal.fire(Swal.fire({ padding: '2em', customClass: 'sweet-alerts',  icon: 'error', title: 'Error', text: 'No se pudo guardar la configuración UTM.' }));
+                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar la configuración UTM.' });
             })
             .finally(() => { saving.value = false; });
     };

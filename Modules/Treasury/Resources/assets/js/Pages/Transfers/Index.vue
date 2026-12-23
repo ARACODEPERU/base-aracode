@@ -14,6 +14,7 @@
         rates: { type: Object, default: () => ({}) },
         itfThreshold: { type: Number, default: 1000 },
         canVoid: { type: Boolean, default: false },
+        today: { type: String, default: () => new Date().toISOString().slice(0, 10) },
     });
 
     const money = (value, currency = 'PEN') => {
@@ -27,7 +28,10 @@
     const form = useForm({
         from_account_id: null,
         to_account_id: null,
-        transfer_date: new Date().toISOString().slice(0, 10),
+        transfer_date: props.today,
+        arrival_mode: 'immediate',
+        arrival_business_days: 1,
+        arrival_date: props.today,
         amount: null,
         reference: '',
         to_fixed_fee: 0,
@@ -134,7 +138,13 @@
     const submit = () => {
         form.post(route('treasury_transfers_store'), {
             preserveScroll: true,
-            onSuccess: () => form.reset('amount', 'reference'),
+            onSuccess: () => {
+                form.reset('amount', 'reference');
+                form.arrival_mode = 'immediate';
+                form.arrival_business_days = 1;
+                form.arrival_date = props.today;
+                form.transfer_date = props.today;
+            },
             onError: () => window.alertaSistema('Revisa el formulario', 'Hay datos que no son válidos.', 'warning'),
         });
     };
@@ -217,9 +227,37 @@
                 </div>
 
                 <div>
-                    <InputLabel for="transfer_date" value="Fecha" />
-                    <input id="transfer_date" v-model="form.transfer_date" type="date" class="form-input" />
+                    <InputLabel for="transfer_date" value="Fecha de salida" />
+                    <input id="transfer_date" v-model="form.transfer_date" type="date" :max="today" class="form-input" />
                     <InputError :message="form.errors.transfer_date" />
+                </div>
+
+                <div class="md:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <InputLabel for="arrival_mode" value="Cuándo llega el dinero" />
+                        <select id="arrival_mode" v-model="form.arrival_mode" class="form-select">
+                            <option value="immediate">Inmediato</option>
+                            <option value="business_days">Después de días hábiles</option>
+                            <option value="received">Ya llegó (registrar fecha real)</option>
+                        </select>
+                        <InputError :message="form.errors.arrival_mode" />
+                    </div>
+                    <div v-if="form.arrival_mode === 'business_days'">
+                        <InputLabel for="arrival_business_days" value="Días hábiles para la llegada" />
+                        <input id="arrival_business_days" v-model="form.arrival_business_days" type="number" min="1" max="365" step="1" class="form-input" />
+                        <InputError :message="form.errors.arrival_business_days" />
+                    </div>
+                    <div v-else-if="form.arrival_mode === 'received'">
+                        <InputLabel for="arrival_date" value="Fecha real de llegada" />
+                        <input id="arrival_date" v-model="form.arrival_date" type="date" :min="form.transfer_date" :max="today" class="form-input" />
+                        <InputError :message="form.errors.arrival_date" />
+                    </div>
+                    <p v-if="form.arrival_mode === 'business_days'" class="self-end text-sm text-gray-600 dark:text-gray-300">
+                        El origen se descuenta en la fecha de salida y el destino se acredita al llegar.
+                    </p>
+                    <p v-else-if="form.arrival_mode === 'received'" class="self-end text-sm text-gray-600 dark:text-gray-300">
+                        Se registrarán ambos movimientos usando sus fechas reales.
+                    </p>
                 </div>
 
                 <div v-if="crossCurrency" class="md:col-span-2 rounded border border-primary/30 bg-primary/5 p-4">
@@ -312,7 +350,7 @@
                             <th>Origen</th>
                             <th>Destino</th>
                             <th class="text-right">Sale</th>
-                            <th class="text-right">Llega</th>
+                            <th>Llegada</th>
                             <th class="text-right">Comisión</th>
                             <th class="text-right">ITF</th>
                             <th class="text-right">Acciones</th>
@@ -330,7 +368,12 @@
                                 {{ money(t.amount, t.from_currency) }}
                                 <p v-if="t.exchange_rate" class="text-xs text-gray-500">TC {{ t.exchange_rate }}</p>
                             </td>
-                            <td class="text-right">{{ money(t.amount_destination, t.to_currency) }}</td>
+                            <td>
+                                {{ t.arrival_date || t.transfer_date }}
+                                <p class="text-xs text-gray-500">{{ t.arrival_status_label || 'Recibido' }}</p>
+                                <p class="text-xs">{{ money(t.amount_destination, t.to_currency) }}</p>
+                                <p v-if="t.arrival_error" class="text-xs text-danger">{{ t.arrival_error }}</p>
+                            </td>
                             <td class="text-right">{{ money((t.from_fee_amount || 0) + (t.to_fee_amount || 0), t.from_currency) }}</td>
                             <td class="text-right">{{ t.itf_applies ? money(t.itf_amount, t.from_currency) : 'Libre' }}</td>
                             <td class="text-right">

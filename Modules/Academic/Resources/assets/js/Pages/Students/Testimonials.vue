@@ -164,26 +164,26 @@
         form.clearErrors();
 
         if (!form.rating || form.rating < 1) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'warning',
                 title: 'Falta tu calificación',
                 text: 'Selecciona de 1 a 5 estrellas.',
                 confirmButtonText: 'Entendido',
-            }));
+            });
             return;
         }
 
         if (!form.comment || form.comment.trim().length < 20) {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 icon: 'warning',
                 title: 'Cuéntanos un poco más',
                 text: 'El comentario debe tener al menos 20 caracteres.',
                 confirmButtonText: 'Entendido',
-            }));
+            });
             return;
         }
 
-        const result = await Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        const result = await Swal2.fire({
             title: 'Autorización para publicar',
             html: `<p class="text-left text-sm leading-relaxed">${escapeHtml(
                 props.consentText
@@ -199,7 +199,7 @@
             cancelButtonColor: '#d33',
             reverseButtons: true,
             allowOutsideClick: false,
-        }));
+        });
 
         if (result.isDenied) {
             // "Modificar algo": se queda en el formulario con todo lo escrito.
@@ -235,20 +235,20 @@
                 editing.value = null;
                 photoPreview.value = null;
                 form.reset();
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     icon: 'success',
                     title: wasEditing ? 'Testimonio actualizado' : '¡Gracias por tu testimonio!',
                     text: 'Tu testimonio fue enviado y será revisado antes de publicarse.',
                     confirmButtonText: 'Listo',
-                }));
+                });
             },
             onError: () => {
-                Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+                Swal2.fire({
                     icon: 'error',
                     title: 'Revisa el formulario',
                     text: 'Hubo un problema al enviar tu testimonio. Revisa los campos marcados.',
                     confirmButtonText: 'Entendido',
-                }));
+                });
             },
         });
     };
@@ -257,7 +257,7 @@
         const testimony = course.testimony;
         if (!testimony) return;
 
-        Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+        Swal2.fire({
             title: '¿Eliminar tu testimonio?',
             text: 'Podrás volver a registrarlo mientras el curso siga culminado.',
             icon: 'warning',
@@ -276,7 +276,7 @@
                     });
             },
             allowOutsideClick: () => !Swal2.isLoading(),
-        })).then((result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
                 window.location.reload();
             }

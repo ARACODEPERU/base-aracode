@@ -129,11 +129,11 @@ const createExpense = () => {
         errorBag: 'createExpense',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Se Registro correctamente',
                 icon: 'success',
-            }));
+            });
             closeModalExpense()
         },
     });
@@ -166,11 +166,11 @@ const editCash = () => {
         errorBag: 'editCash',
         preserveScroll: true,
         onSuccess: () => {
-            Swal2.fire(Swal2.fire({ padding: '2em', customClass: 'sweet-alerts', 
+            Swal2.fire({
                 title: 'Enhorabuena',
                 text: 'Se Actualizado correctamente',
                 icon: 'success',
-            }));
+            });
             closeModalEdit()
         },
     });
